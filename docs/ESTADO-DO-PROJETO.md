@@ -1,6 +1,6 @@
 # Decifrae-MusicForge — Estado do Projeto (visão geral consolidada)
 
-> Documento-panorama gerado em **2026-09-02**, após a fase 5b. Reúne, num lugar só,
+> Documento-panorama gerado em **2026-09-02** e atualizado em **2026-12-26**. Reúne, num lugar só,
 > o que o projeto é, o que já foi feito (com os commits), as decisões tomadas, e o
 > que falta — em ordem. Quando algo aqui conflitar com o código, o código vence.
 
@@ -54,7 +54,7 @@ Persistence         → src/db/  (database.ts + módulos de acesso, SQLite via p
 **Comandos:** `npm run tauri dev` (app desktop) · `npm run dev` (web, sem Tauri/SQLite —
 há fallback em memória) · `npm test -- --run` · `npx tsc --noEmit` · `npm run lint`.
 
-**Estado atual da suíte:** **359 testes verdes em 29 arquivos**, `tsc` limpo, lint
+**Estado atual da suíte:** **389 testes verdes em 31 arquivos**, `tsc` limpo, lint
 0 errors (12 warnings deliberados — regras do React Compiler sobre padrões conscientes).
 
 ---
@@ -107,8 +107,9 @@ direto pelo usuário.
 | **3.1** | Aba Exercícios: tabela agregada + BarChart (estreia do Recharts) + heatmap 12 semanas | `5889719` |
 | **5a** | Diário de Prática: cadastro de exercícios + registro/listagem de sessões (+ `deleteSession`) | `b647647` |
 | **5b** | Sugestão adaptativa: painel compartilhado, deep-link app→Tap / diary→registrar sessão, dispensa em memória | `620bcbe` |
+| **3.2** | Trilha de estudo: cadastro de livros/capítulos/exercícios, importação de sumário, status derivado (migração v2) | `cd8100c` |
 
-**A espinha do marco Módulos 3+5 está fechada.** Nenhuma mudança de schema foi necessária
+**A espinha do marco Módulos 3+5 está fechada.** Só a Trilha (3.2) exigiu mudança de schema
 desde a fundação (3+5.0) — a decisão de desenhar o banco inteiro primeiro se pagou nas
 quatro telas seguintes.
 
@@ -124,7 +125,8 @@ quatro telas seguintes.
 - **Módulo 3 (Progresso)** — página com 4 abas:
   - **Exercícios (3.1)** ✓ — progresso agregado por exercício, gráfico e heatmap de frequência.
   - **Central de Conteúdo (3.4)** ✓ — revisão dos textos (status + observação).
-  - **Trilha de estudo (3.2)** — aba desabilitada "(em breve)".
+  - **Trilha de estudo (3.2)** ✓ — livros, capítulos e exercícios cadastrados no app, com
+    importação de sumário e confirmação antes de remover.
   - **Mapa de teoria (3.3)** — aba desabilitada "(em breve)".
 - **Módulo 5 (Diário de Prática)** — página própria: cadastro de exercícios (editar/
   arquivar), registro de sessões (BPM, duração, autoavaliação em estrelas, data com
@@ -156,9 +158,9 @@ quatro telas seguintes.
   tentativa** (mudaria isso = nova tabela, decisão nova).
 - **Fonte única** — `exercise_progress` absorveu a tabela antiga do Tap (migração v1
   idempotente); médias de linhas migradas nascem vazias, sem inventar histórico.
-- **Conteúdo fixo no código, progresso no banco (3.2 e 3.3)** — livros/capítulos e o grafo
-  de tópicos vivem no código (o usuário edita e recompila); o banco guarda só o progresso
-  sobre ids estáveis. Ausência de linha = "não iniciado".
+- **Mapa (3.3): conteúdo fixo no código, progresso no banco** — o grafo de tópicos vive no
+  código; o banco guarda só o progresso sobre ids estáveis. Ausência de linha = "não iniciado".
+- **Trilha (3.2): cadastro no app** — a decisão anterior, de livros fixos no código, foi revertida.
 - **Mapa de teoria (3.3): auto só promove** — status automático (vindo de exercício) nunca
   rebaixa; manual grava exato.
 - **Diário (M5): exercício se arquiva (nunca deleta), sessão se deleta** — exercício tem
@@ -179,29 +181,9 @@ quatro telas seguintes.
 
 ## 6. O que falta fazer — em ordem
 
-### Fecho do Módulo 3 (BLOQUEADO por pré-requisito do usuário)
-Ambas exigem o usuário escrever o **conteúdo fixo no código ANTES** da tela existir (a
-UI já está prevista; o schema já existe):
-
-1. **3.2 — Trilha de estudo externa** — checklist dos livros físicos (Hal Leonard, Jaco…).
-   Pré-requisito: definir no código a estrutura `livros → capítulos → exercícios` (ids estáveis).
-2. **3.3 — Mapa de progresso da teoria** — árvore de tópicos com status. Pré-requisito:
-   definir os nós e as dependências do grafo.
-
-### Próximo grande passo natural (SEM pré-requisito)
-3. **Módulo 4 — Importação e criação de tablaturas/partituras** — importar MusicXML/Guitar
-   Pro via AlphaTab, biblioteca pessoal organizável por tags, reprodução, e editor próprio
-   (reaproveita o editor de frases da 2.5). **Inclui a persistência de frases do editor**,
-   que foi deliberadamente adiada até aqui. Depende de schema novo (biblioteca de partituras).
-
-### Futuro distante (marco próprio, não intercalar)
-4. **Módulo 6 — Escuta do baixo via microfone** — pitch detection (reaproveitando PYIN do
-   decifrae.com.br). Hoje só a intenção arquitetural (`PracticeInputProvider`) está prevista.
-5. **Redesenho visual completo** — decisão do usuário: acontece DEPOIS das telas dos
-   Módulos 3/5/4 estabilizarem. A disciplina de tokens já prepara o terreno.
-6. **Integração web com o decifrae.com.br** — MusicForge no navegador, com login e dados
-   no servidor. Contradiz o "offline-first" do brief conscientemente; marco do tamanho de
-   um módulo.
+A sequência oficial, com sub-etapas e critérios de conclusão, está em [ROTEIRO.md](ROTEIRO.md)
+(aprovada em 2026-12-26). Ela junta o que faltava aqui (mapa 3.3, Módulo 4, pendências) com as
+ideias novas: linha de baixo a partir de cifra, improviso e treino de ouvido.
 
 ---
 

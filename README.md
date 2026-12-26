@@ -19,7 +19,7 @@ practice journal. The training logic lives in pure TypeScript modules covered by
 |---|---|
 | **Leitura e Ritmo** | 4 modos (Livre, Tap com níveis e desbloqueio, Cronometrado, Ditado), gerador procedural de ritmo, clave de Fá e de Sol |
 | **Teoria e Escalas** | escalas, modos, pentatônicas e blues na pauta e no braço com reprodução sincronizada; campo harmônico; editor de frases (grade rítmica + braço → partitura → reprodução); 12 textos teóricos originais |
-| **Progresso** | progresso por exercício com gráfico e mapa de calor, revisão dos textos teóricos; trilha de livros e mapa de teoria em construção |
+| **Progresso** | progresso por exercício com gráfico e mapa de calor, revisão dos textos teóricos e trilha de livros; mapa de teoria em construção |
 | **Diário de Prática** | cadastro de exercícios, registro de sessões (BPM, duração, autoavaliação, observação) e sugestão adaptativa do que praticar |
 | **Partituras** | importação de MusicXML e Guitar Pro via AlphaTab (próximo módulo) |
 
@@ -34,7 +34,7 @@ instrumentos no futuro.
 - **Web Audio API** para a síntese do som; o relógio do áudio guia toda a temporização
 - **SQLite** (`tauri-plugin-sql`) com migrações versionadas e fallback em memória no navegador
 - **Teoria musical escrita à mão** (`note-utils.ts`, `theory-engine.ts`), sem biblioteca externa
-- **Vitest + Testing Library**: 385 testes em 30 arquivos
+- **Vitest + Testing Library**: 389 testes em 31 arquivos
 
 A lógica fica em motores puros em `src/engine/` (sem React, áudio ou banco), o que permite
 testar cada um isoladamente:
