@@ -28,3 +28,8 @@ contínuo; antes disso, veja os commits.
 - **Corrigido:** texto em edição ou colado que se perdia; linha com "N.C." e parecidos que perdia
   os acordes; duas barras de rolagem; música duplicada com o banco lento; palavra longa que
   estourava a tela; aviso de falha que ficava depois de salvar; contador do Cronometrado adiantado.
+- **2ª verificação (agente):** 27 de 30. As correções acima passaram.
+- **Corrigido:** a pauta ficava em branco na versão compilada (o worker do AlphaTab não ia junto; o
+  instalador teria o mesmo defeito); acorde com "bis", "2 vezes" ou ponto virava letra; "(Bis)"
+  virava acorde; "E  A  VIDA" virava acorde; aviso de falha que continuava depois de sair da tela e
+  salvar; `npm run app:teste` não abria.

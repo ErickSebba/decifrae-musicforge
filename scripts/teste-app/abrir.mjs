@@ -83,13 +83,21 @@ writeFileSync(
   JSON.stringify({
     identifier: TEST_ID,
     build: {
-      beforeDevCommand: `node "${vite}" preview --port 1420 --strictPort --outDir "${siteDir}"`,
+      beforeDevCommand: "", // a versão congelada é servida aqui embaixo, sem depender de aspas no cmd
       devUrl: "http://localhost:1420",
     },
     app: { windows: [{ title: "MusicForge TESTE", width: 800, height: 600 }] },
   })
 );
 console.log(`Banco de teste: ${join(testDir, DB)}\nControle: http://127.0.0.1:${PORT}`);
+
+const site = spawn(process.execPath, [vite, "preview", "--port", "1420", "--strictPort", "--outDir", siteDir], {
+  cwd: root,
+  stdio: "inherit",
+});
+site.on("exit", (code) => {
+  if (code) console.error("A porta 1420 está em uso? Feche o outro app antes de testar.");
+});
 
 const child = spawn(
   process.execPath,
@@ -101,6 +109,7 @@ const child = spawn(
   }
 );
 child.on("exit", (code) => {
+  site.kill();
   const same = fingerprint() === before;
   console.log(same ? "Banco real intacto." : "ATENÇÃO: o banco real mudou durante o teste.");
   process.exit(same ? (code ?? 1) : 2);

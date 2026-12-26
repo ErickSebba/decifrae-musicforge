@@ -81,23 +81,32 @@ const isStrum = (line: string) =>
 
 /** Separadores e repetições que podem dividir a linha com os acordes. */
 const MARK = /^(?:[^\p{L}\p{N}\s()]+|N\.?C\.?|\(?\d+\s*[xX]\)?|\(?[xX]\s*\d+\)?)$/u;
-const REPEAT = /\d+\s*[xX]|[xX]\s*\d+/;
+const REPEAT = /\d+\s*(?:[xX]|vez)|[xX]\s*\d+/;
 
 /** Tem cara de cifra: começa por nota e traz algo que palavra não traz. */
 const looksLikeChord = (token: string) => /^[A-H]\S*[\d#()°ºø+]\S*$/.test(token);
 
-/** Anotações comuns no meio dos acordes: "bis", "(riff)", "Solo:". */
-const NOTE_WORD = /^(?:bis|riff|solo|intro|final|fim|refr[ãa]o|ponte|repete|pausa)[:.]?$/i;
+/** Anotações comuns junto dos acordes: "bis", "(riff)", "Solo:", "2 vezes". Nunca são acorde. */
+const NOTE_WORD =
+  /^(?:bis|riff|solo|intro|final|fim|refr[ãa]o|coro|ponte|base|baixo|volta|repete|repetir|pausa|vez|vezes|ad|lib|libitum|\d+)[:.]?$/i;
+
+/** Acordes que também são palavras: sozinhos com texto ao lado, são letra ("A volta"). */
+const WORD_CHORD = /^(?:A|E|Em)$/;
 
 /**
- * Palavra no meio de acordes: só se aceita se os acordes forem maioria (ao menos dois) e a
- * linha tiver cara de cifra, ou seja, espaços largos ou só anotações conhecidas. Assim
- * "E A VIDA" continua letra.
+ * Palavra no meio de acordes. Só com anotações conhecidas, basta um acorde que não se confunda
+ * com palavra. Com outras palavras, os acordes precisam ser maioria e estar bem espaçados.
+ * Assim "E A VIDA" continua letra, também com espaços largos.
  */
-const isChordRowWithWords = (line: string, chordCount: number, words: string[]) =>
-  chordCount >= 2 &&
-  chordCount > words.length &&
-  (/\S {2,}\S/.test(line) || words.every((w) => NOTE_WORD.test(w)));
+function isChordRowWithWords(line: string, chords: string[], words: string[]): boolean {
+  const wide = /\S {2,}\S/.test(line);
+  if (words.every((w) => NOTE_WORD.test(w))) {
+    return chords.length >= 2 || (chords.length === 1 && (wide || !WORD_CHORD.test(chords[0])));
+  }
+  return (
+    wide && chords.length >= 2 && chords.length > words.length && !chords.every((c) => /^[AE]$/.test(c))
+  );
+}
 
 interface ChordRow {
   chords: PlacedChord[];
@@ -133,21 +142,24 @@ function parseChordRow(line: string, options: ChordOptions, lineIndex = 0): Chor
     if (token && MARK.test(token)) {
       marks.push(token);
     } else if (token) {
+      // Ponto ou reticências colados ao acorde: "G  D."
+      const bare = token.replace(/[.,;:…]+$/, "");
+      if (bare !== token && parseChord(bare)) token = bare;
       const chord = parseChord(token, options);
       const shaped = chord !== null || looksLikeChord(token);
       if (!shaped) words.push(token);
       // Palavra curta que começa como nota pode ser acorde mal escrito: fica para corrigir.
-      if (!shaped && !/^[A-H]\S{0,5}$/.test(token)) marks.push(token);
+      if (!shaped && (NOTE_WORD.test(token) || !/^[A-H]\S{0,5}$/.test(token))) marks.push(token);
       else chords.push({ symbol: token, chord, line: lineIndex, column, passing: depth > 0 });
     }
     depth = Math.max(0, depth - closing);
   }
 
   if (chords.length === 0) return null;
-  const known = chords.filter((c) => !words.includes(c.symbol)).length;
+  const known = chords.map((c) => c.symbol).filter((s) => !words.includes(s));
   if (words.length > 0 && !isChordRowWithWords(line, known, words)) return null;
   // "(D9 C9) 2x" ou uma linha toda entre parênteses: agrupa um trecho, não marca passagem.
-  if (marks.some((m) => REPEAT.test(m)) || chords.every((c) => c.passing)) {
+  if (REPEAT.test(marks.join(" ")) || chords.every((c) => c.passing)) {
     chords.forEach((c) => (c.passing = false));
   }
   return { chords, marks };

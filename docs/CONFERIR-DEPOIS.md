@@ -19,6 +19,7 @@ quando ele responder. Marque o item ao conferir.
 | `( G  D  G ) 2x` deve contar a repetição na duração da seção? | Não: conta uma vez e mostra "2x" |
 | `N.C.` (sem acorde) deve ter duração própria? | Não: só aparece como marca na linha |
 | Música com capotraste abre já no tom que soa (o que o baixo toca)? | Sim; dá para voltar ao tom escrito |
+| Fechar o app com música não salva deve perguntar antes? | Não pergunta: o que não foi salvo se perde |
 | As músicas usam muito 6/8? | A base toca 6/8; a leitura fica na etapa 8 |
 
 ## Limites conhecidos

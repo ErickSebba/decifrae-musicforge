@@ -20,8 +20,25 @@ describe("símbolo estranho no meio dos acordes não apaga os outros", () => {
   });
 });
 
+describe("anotação junto dos acordes não apaga nem inventa acorde", () => {
+  it.each([
+    ["G  bis", "G"], ["G  (bis)", "G"], ["D  (riff)", "D"], ["Am   Solo", "Am"], ["A   Solo", "A"],
+    ["G (2 vezes)", "G"], ["G  D  (2 vezes)", "G D"], ["G  D  C  repete 2 vezes", "G D C"],
+    ["G D - 2 vezes", "G D"], ["G  D  (ad libitum)", "G D"], ["G  D  3 vezes", "G D"],
+    ["G  D  Ad lib", "G D"], ["G  D.", "G D"], ["G  D…", "G D"],
+    ["G  D  (Bis)", "G D"], ["G  D  Final", "G D"], ["G  D  (Base)", "G D"], ["G  D  BIS", "G D"],
+    ["G  D  Coro", "G D"], ["G  D  Baixo", "G D"],
+  ])("%s", (line, chords) => {
+    expect(read(line)).toBe(chords);
+  });
+  it("(Bis) não vira acorde de passagem nem encurta o anterior", () => {
+    const chords = songChords(parseChordSheet("G  D  (Bis)"));
+    expect(chords.map((c) => c.passing)).toEqual([false, false]);
+  });
+});
+
 describe("letra continua letra", () => {
-  it.each(["E A VIDA", "A Deus", "E  Deus", "A casa  E a rua", "A B C do amor", "E agora", "Bis"])("%s", (line) => {
+  it.each(["E A VIDA", "A Deus", "E  Deus", "A casa  E a rua", "A B C do amor", "E agora", "Bis", "E  A  GRAÇA", "E  A  VIDA", "A volta", "E fim", "A base."])("%s", (line) => {
     expect(read(line)).toBe("");
   });
 });

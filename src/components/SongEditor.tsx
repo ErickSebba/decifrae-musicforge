@@ -1,4 +1,4 @@
-import { useMemo, useRef, useState } from "react";
+import { useMemo, useState } from "react";
 import { clearDbFailure, DbError } from "../db/failure";
 import { createSong, SONG_BPM_MAX, SONG_BPM_MIN, updateSong } from "../db/songs";
 import { songChords, type PlacedChord } from "../engine/chord-sheet";
@@ -29,6 +29,9 @@ import { SheetLines } from "./SheetLines";
 import { SongStudy } from "./SongStudy";
 import { Button, Deck, Segmented } from "./ui";
 
+/** Músicas com gravação que falhou; fora do componente para lembrar depois de sair da tela. */
+const failedSaves = new Set<string>();
+
 const signatureId = (ts: SongDraft["timeSignature"]) => `${ts.count}/${ts.unit}`;
 const SIGNATURES = SONG_TIME_SIGNATURES.map((ts) => ({ id: signatureId(ts), label: signatureId(ts) }));
 
@@ -45,7 +48,6 @@ export function SongEditor({ draft }: { draft: SongDraft }) {
   const [error, setError] = useState("");
   const [saving, setSaving] = useState(false);
   const [confirmLeave, setConfirmLeave] = useState(false);
-  const failed = useRef(false);
 
   const textEdit = draft.editingText;
   const unsaved = hasUnsaved(draft);
@@ -95,15 +97,14 @@ export function SongEditor({ draft }: { draft: SongDraft }) {
       const song = draft.stored
         ? await updateSong(draft.id, input)
         : await createSong({ ...input, id: draft.id });
-      if (failed.current) clearDbFailure(); // o aviso era da tentativa anterior desta música
-      failed.current = false;
+      if (failedSaves.delete(draft.id)) clearDbFailure(); // o aviso era desta música
       // Mudança feita enquanto gravava continua no rascunho, ainda por gravar.
       const latest = useAppStore.getState().songDraft;
       if (latest === draft) setSongDraft(draftFromSong(song));
       else if (latest?.id === draft.id) setSongDraft({ ...latest, stored: true });
     } catch (e) {
       // A falha do banco já aparece no aviso global.
-      if (e instanceof DbError) failed.current = true;
+      if (e instanceof DbError) failedSaves.add(draft.id);
       else setError((e as Error).message);
     } finally {
       setSaving(false);

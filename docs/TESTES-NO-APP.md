@@ -119,6 +119,8 @@ Antes: menu Músicas, "Colar cifra", colar `cifra.txt`, "Ler cifra".
 | F21 | Colar `G  N.C.  D  H7  (riff)  C` sobre uma linha de letra | G, D e C são acordes; H7 fica para corrigir; N.C. e riff aparecem no fim da linha |
 | F22 | Prender o banco por 3 s, salvar música nova, ir ao Início, voltar e salvar de novo | Uma música só |
 | F23 | Título de 300 letras sem espaço | Quebra em linhas; nada rola para o lado nem cobre botões, também na lista |
+| F24 | Colar, uma por vez, `G  bis`, `G  D  (2 vezes)`, `G  D  (Bis)`, `G  D.` e `E  A  VIDA` sob `[Verso]` | Só os acordes de verdade, sem nenhum "não entendido"; a última é letra |
+| F25 | Prender o banco, salvar, ir ao Início, voltar e salvar de novo | O aviso de falha some |
 | A6 | Rolar até o fim em Diário, Progresso e Músicas | Uma barra de rolagem só; o menu não se move |
 
 ### G. Estudar uma música (etapa 1c)
@@ -164,3 +166,4 @@ O verificador acrescenta uma linha por rodada.
 | Data | Commit (ou "sem commit") | Etapa | Testes rodados | Resultado |
 |---|---|---|---|---|
 | 2026-12-26 | sem commit (sobre 59dad74) | 1b-2 | A1–A5, B1–B3, C1–C6, D1–D3, E1–E4, F1–F18 e uso livre | 38 de 39 passaram. A3 falhou: segunda barra de rolagem em Diário e Progresso. Uso livre em Músicas: texto em edição se perde sem aviso; linha com "N.C." perde os acordes; salvamento lento pode duplicar. Não aprovada ainda |
+| 2026-12-26 | sem commit na abertura; 5cdbaf2 e posteriores ao fim | 1b-2 (rodada 2) | A1–A6, C4, F1–F23 e uso livre | 27 de 30 passaram. A1, A2 e C4 falharam: pauta em branco na versão compilada. Uso livre: acorde com anotação vira letra; "(Bis)" vira acorde; aviso de falha continua após sair da tela. `npm run app:teste` não abre (aspas). Não aprovada |
