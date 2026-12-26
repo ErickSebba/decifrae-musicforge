@@ -4,6 +4,7 @@
  */
 
 import { deriveUnlockedLevels, type ProgressRecord } from "./levels";
+import { mergePracticeDayCounts } from "./progress-stats";
 
 /** Próximo nível a estudar: o primeiro liberado e ainda não passado; null = todos passados. */
 export function nextLevelIndex(levelOrder: string[], progress: ProgressRecord[]): number | null {
@@ -24,14 +25,17 @@ export interface WeekSummary {
   activeDays: number;
   /** Minutos anotados no Diário nesses dias; exercício do app não mede tempo. */
   minutes: number;
+  /** Tentativas nos exercícios do app nesses dias, sem as sessões do Diário. */
+  attempts: number;
 }
 
 export function summarizeWeek(
-  dayCounts: ReadonlyMap<string, number>,
-  sessions: readonly { practicedOn: string; durationMin: number | null }[],
+  appDays: { day: string; count: number }[],
+  sessions: { practicedOn: string; durationMin: number | null }[],
   today: Date,
   dayKey: (date: Date) => string
 ): WeekSummary {
+  const dayCounts = mergePracticeDayCounts(appDays, sessions);
   const days = Array.from({ length: 7 }, (_, i): WeekDay => {
     const date = new Date(today.getFullYear(), today.getMonth(), today.getDate() - 6 + i);
     return { date, count: dayCounts.get(dayKey(date)) ?? 0 };
@@ -44,6 +48,7 @@ export function summarizeWeek(
       (sum, s) => sum + (keys.has(s.practicedOn) ? (s.durationMin ?? 0) : 0),
       0
     ),
+    attempts: appDays.reduce((sum, d) => sum + (keys.has(d.day) ? d.count : 0), 0),
   };
 }
 

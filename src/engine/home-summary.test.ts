@@ -24,9 +24,13 @@ describe("próximo nível", () => {
 describe("semana", () => {
   const today = new Date(2026, 2, 3, 0, 30); // atravessa a virada do mês
   it("sete dias até hoje, contando só o que está neles", () => {
-    const counts = new Map([["2026-02-24", 9], ["2026-02-25", 2], ["2026-03-03", 1]]);
+    const appDays = [
+      { day: "2026-02-24", count: 9 },
+      { day: "2026-02-25", count: 2 },
+      { day: "2026-03-03", count: 1 },
+    ];
     const week = summarizeWeek(
-      counts,
+      appDays,
       [
         { practicedOn: "2026-02-24", durationMin: 100 },
         { practicedOn: "2026-02-25", durationMin: 30 },
@@ -36,8 +40,8 @@ describe("semana", () => {
       today,
       localDayString
     );
-    expect(week.days.map((d) => d.count)).toEqual([2, 0, 0, 0, 0, 0, 1]);
-    expect(week).toMatchObject({ activeDays: 2, minutes: 45 });
+    expect(week.days.map((d) => d.count)).toEqual([3, 0, 0, 0, 0, 0, 3]);
+    expect(week).toMatchObject({ activeDays: 2, minutes: 45, attempts: 3 });
   });
 });
 

@@ -2,7 +2,6 @@ import { useEffect, useMemo, useState } from "react";
 import { SuggestionsPanel } from "../components/SuggestionsPanel";
 import { Button, Icon, type IconName } from "../components/ui";
 import {
-  getExerciseProgress,
   getPracticeDays,
   localDayString,
   type PracticeDayRecord,
@@ -12,7 +11,6 @@ import { getLevelProgress } from "../db/level-progress";
 import { getSessions, type PracticeSession } from "../db/practice-diary";
 import { formatMinutes, nextLevelIndex, summarizeWeek } from "../engine/home-summary";
 import { CURATED_LEVELS, type ProgressRecord } from "../engine/levels";
-import { mergePracticeDayCounts } from "../engine/progress-stats";
 import { useAppStore, type ModuleId } from "../store/useAppStore";
 
 const LEVEL_ORDER = CURATED_LEVELS.map((lv) => lv.id);
@@ -41,7 +39,6 @@ function greeting(hour: number): string {
 
 interface HomeData {
   levels: ProgressRecord[];
-  attempts: number;
   days: PracticeDayRecord[];
   sessions: PracticeSession[];
 }
@@ -55,11 +52,10 @@ export function Home() {
 
   useEffect(() => {
     let cancelled = false;
-    void Promise.all([getLevelProgress(), getExerciseProgress(), getPracticeDays(), getSessions()])
-      .then(([levels, exercises, days, sessions]) => {
+    void Promise.all([getLevelProgress(), getPracticeDays(), getSessions()])
+      .then(([levels, days, sessions]) => {
         if (cancelled) return;
-        const attempts = exercises.reduce((sum, r) => sum + r.attemptsCount, 0);
-        setData({ levels, attempts, days, sessions });
+        setData({ levels, days, sessions });
       })
       .catch(ignoreDbError);
     return () => {
@@ -70,12 +66,7 @@ export function Home() {
   const week = useMemo(
     () =>
       data &&
-      summarizeWeek(
-        mergePracticeDayCounts(data.days, data.sessions),
-        data.sessions,
-        today,
-        localDayString
-      ),
+      summarizeWeek(data.days, data.sessions, today, localDayString),
     [data, today]
   );
 
@@ -154,7 +145,7 @@ export function Home() {
                 {[
                   { label: "dias com prática", value: week.activeDays },
                   { label: "no Diário", value: formatMinutes(week.minutes) },
-                  { label: "tentativas", value: data.attempts },
+                  { label: "tentativas", value: week.attempts },
                 ].map((stat) => (
                   <div key={stat.label} className="flex flex-col-reverse justify-end">
                     <dt className="text-xs text-fg-soft">{stat.label}</dt>
