@@ -85,10 +85,10 @@ O que essa cifra real exige:
 **Pronta quando:** a mesma seção tem duas versões salvas, com levadas diferentes.
 
 ### 5. Ouvido em contexto
-- **5a.** Graus sobre nota pedal, respondidos no braço.
-- **5b.** Intervalos, com comparação sonora no erro.
-- **5c.** Progressões das músicas salvas.
-- **5d.** Repetição do que o usuário mais confunde.
+- [x] **5a.** Graus sobre nota pedal, respondidos no braço.
+- [x] **5b.** Intervalos, com comparação sonora no erro.
+- [x] **5c.** Progressões das músicas salvas.
+- [x] **5d.** Repetição do que o usuário mais confunde.
 
 **Pronta quando:** uma sessão de 5 minutos mostra as duas maiores confusões, e a próxima começa por elas.
 

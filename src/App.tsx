@@ -4,6 +4,7 @@ import { Icon, type IconName } from "./components/ui";
 import { useAppStore, type ModuleId } from "./store/useAppStore";
 import { Home } from "./pages/Home";
 import { ReadingAndRhythm } from "./pages/ReadingAndRhythm";
+import { Ear } from "./pages/Ear";
 import { TheoryAndScales } from "./pages/TheoryAndScales";
 import { Progress } from "./pages/Progress";
 import { Songs } from "./pages/Songs";
@@ -12,6 +13,7 @@ import { PracticeDiary } from "./pages/PracticeDiary";
 const MODULES: { id: ModuleId; label: string; icon: IconName }[] = [
   { id: "home", label: "Início", icon: "home" },
   { id: "reading", label: "Leitura e Ritmo", icon: "note" },
+  { id: "ear", label: "Ouvido", icon: "ear" },
   { id: "theory", label: "Teoria e Escalas", icon: "fretboard" },
   { id: "library", label: "Músicas", icon: "sheet" },
   { id: "practice", label: "Diário de Prática", icon: "journal" },
@@ -21,6 +23,7 @@ const MODULES: { id: ModuleId; label: string; icon: IconName }[] = [
 const PAGES: Record<ModuleId, ComponentType> = {
   home: Home,
   reading: ReadingAndRhythm,
+  ear: Ear,
   theory: TheoryAndScales,
   progress: Progress,
   library: Songs,

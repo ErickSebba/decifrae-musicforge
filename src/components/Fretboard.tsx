@@ -32,6 +32,8 @@ export interface FretboardProps {
    * posição exata (corda/casa — 2.6, usada pela tablatura do editor de frases).
    */
   onNotePlayed?: (note: string, position: FretPosition) => void;
+  /** false = o clique não soa; quem usa cuida do som. */
+  sound?: boolean;
 }
 
 // Geometria (unidades do viewBox). Cores ficam nos tokens de index.css.
@@ -57,6 +59,7 @@ export function Fretboard({
   markText = "role",
   current = null,
   onNotePlayed,
+  sound = true,
 }: FretboardProps) {
   const stringCount = tuning.length;
   const svgRef = useRef<SVGSVGElement>(null);
@@ -209,8 +212,7 @@ export function Fretboard({
           const cellRight = fret === 0 ? NUT_X - 4 : fretWireX(fret);
 
           const handlePlay = () => {
-            const { octave } = parseNote(note);
-            playNoteByName(name, octave);
+            if (sound) playNoteByName(name, parseNote(note).octave);
             onNotePlayed?.(note, { stringIndex: i, fret });
           };
 

@@ -12,7 +12,7 @@ import { failIfDesktop, type DbOperation } from "./failure";
  * Fallback em memória no modo web (npm run dev sem Tauri), warn UMA vez.
  */
 
-export type ExerciseKind = "tap" | "timed" | "dictation";
+export type ExerciseKind = "tap" | "timed" | "dictation" | "ear";
 
 export interface ExerciseProgressRecord {
   kind: ExerciseKind;

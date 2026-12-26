@@ -206,11 +206,13 @@ export function filterDismissed(
 /** Descritor de para onde o clique de uma sugestão leva (5b). Puro — sem UI/db. */
 export type SuggestionTarget =
   | { type: "reading"; mode: string; levelId?: string }
+  | { type: "ear"; exerciseId: string }
   | { type: "log-diary"; exerciseId: string };
 
 /**
  * Decide o destino do clique a partir do `source` (e `kind`, p/ app):
  * - diary → registrar sessão daquele exercício;
+ * - app + kind 'ear' → o exercício no módulo Ouvido;
  * - app + kind 'tap'/'dictation' → modo do Módulo 1 com o nível do id (CURATED_LEVELS);
  * - app + kind sem níveis (ex.: 'timed' futuro) → o modo, sem levelId.
  * Órfão (id sem nível) é problema do CONSUMIDOR (cai no "nível atual"), não daqui.
@@ -219,6 +221,7 @@ export function resolveSuggestionTarget(
   s: Pick<PracticeSuggestion, "source" | "id" | "kind">
 ): SuggestionTarget {
   if (s.source === "diary") return { type: "log-diary", exerciseId: s.id };
+  if (s.kind === "ear") return { type: "ear", exerciseId: s.id };
   const mode = s.kind ?? "tap";
   const hasLevels = mode === "tap" || mode === "dictation";
   return { type: "reading", mode, ...(hasLevels ? { levelId: s.id } : {}) };

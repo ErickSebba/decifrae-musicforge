@@ -12,8 +12,11 @@ quando ele responder. Marque o item ao conferir.
 - [ ] **Linha:** as sugestões de aproximação soam bem nas suas músicas?
 - [ ] **Gravação:** a 50% ou 70% da velocidade, o som ainda serve para estudar?
 - [ ] **Levadas:** as 12 soam bem? Alguma que você usa na igreja faz falta?
+- [ ] **Ouvido:** a tônica grave se ouve bem na sua caixa de som, e a nota por cima fica clara?
+- [ ] **Ouvido:** a comparação depois do erro (certa, escolhida, certa) ajuda, ou é rápida demais?
 
 ## Gosto
+- [ ] **Ouvido:** 20 perguntas é um bom tamanho? A tônica deve mudar mais ou menos vezes?
 - [ ] **Linha:** escrever clicando no braço é rápido o bastante?
 - [ ] **Músicas:** o traço que liga sílabas separadas por um acorde ("n—a rua") está bom de ler?
 

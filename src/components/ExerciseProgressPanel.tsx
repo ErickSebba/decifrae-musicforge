@@ -11,6 +11,7 @@ import {
   YAxis,
 } from "recharts";
 import { formatMinutes } from "../engine/home-summary";
+import { EAR_PASS, parseEarExercise } from "../engine/ear-training";
 import { CURATED_LEVELS } from "../engine/levels";
 import {
   buildHeatmapWeeks,
@@ -71,10 +72,11 @@ function buildRows(records: ExerciseProgressRecord[], today: Date): Row[] {
   const levelOrder = new Map(CURATED_LEVELS.map((l, i) => [l.id, i]));
   return records
     .map((record) => {
-      // Rótulos vêm do catálogo do kind; hoje só o Tap tem catálogo (CURATED_LEVELS).
+      // Rótulos vêm do catálogo do kind: níveis do Tap ou exercícios de ouvido.
       const level =
         record.kind === "tap" ? CURATED_LEVELS.find((l) => l.id === record.exerciseId) : undefined;
-      const orphan = record.kind === "tap" && !level;
+      const ear = record.kind === "ear" ? parseEarExercise(record.exerciseId) : null;
+      const orphan = (record.kind === "tap" && !level) || (record.kind === "ear" && !ear);
       const badges = classifyExercise(
         {
           passed: record.passed,
@@ -86,9 +88,9 @@ function buildRows(records: ExerciseProgressRecord[], today: Date): Row[] {
       );
       return {
         record,
-        label: level?.name ?? record.exerciseId,
+        label: level?.name ?? ear?.label ?? record.exerciseId,
         orphan,
-        passThreshold: level?.passThreshold ?? null,
+        passThreshold: level?.passThreshold ?? (ear ? EAR_PASS : null),
         stagnant: badges.stagnant,
         stale: badges.stale,
       };

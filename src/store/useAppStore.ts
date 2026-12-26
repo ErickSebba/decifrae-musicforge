@@ -3,7 +3,7 @@ import type { Clef } from "../engine/rhythm-engine";
 import type { SongDraft } from "../engine/song-draft";
 import type { StaveDisplayMode } from "../components/RhythmStaff";
 
-export type ModuleId = "home" | "reading" | "theory" | "progress" | "library" | "practice";
+export type ModuleId = "home" | "reading" | "ear" | "theory" | "progress" | "library" | "practice";
 
 /** Intenção one-shot de abrir o Módulo 1 num modo/nível (deep-link da sugestão, 5b). */
 export interface ReadingTarget {
@@ -38,6 +38,9 @@ interface AppState {
    */
   readingTarget: ReadingTarget | null;
   setReadingTarget: (target: ReadingTarget | null) => void;
+  /** Exercício de ouvido a abrir ("degrees:maior"), vindo de uma sugestão. */
+  earTarget: string | null;
+  setEarTarget: (exerciseId: string | null) => void;
   diaryPrefillExerciseId: string | null;
   setDiaryPrefillExerciseId: (id: string | null) => void;
   /** Sugestões dispensadas nesta sessão (chave `source:id`); não persiste — reaparece na próxima abertura. */
@@ -60,6 +63,8 @@ export const useAppStore = create<AppState>((set) => ({
 
   readingTarget: null,
   setReadingTarget: (readingTarget) => set({ readingTarget }),
+  earTarget: null,
+  setEarTarget: (earTarget) => set({ earTarget }),
   diaryPrefillExerciseId: null,
   setDiaryPrefillExerciseId: (diaryPrefillExerciseId) => set({ diaryPrefillExerciseId }),
   dismissedSuggestions: new Set<string>(),

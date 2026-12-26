@@ -285,6 +285,13 @@ describe("helpers de UI (5b)", () => {
     });
   });
 
+  it("resolveSuggestionTarget: app/ear → exercício no módulo Ouvido", () => {
+    expect(resolveSuggestionTarget({ source: "app", id: "degrees:maior", kind: "ear" })).toEqual({
+      type: "ear",
+      exerciseId: "degrees:maior",
+    });
+  });
+
   it("resolveSuggestionTarget: diary → log-diary com exerciseId", () => {
     expect(resolveSuggestionTarget({ source: "diary", id: "uuid-1", kind: undefined })).toEqual({
       type: "log-diary",

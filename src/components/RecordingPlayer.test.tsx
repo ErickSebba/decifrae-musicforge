@@ -56,7 +56,7 @@ describe("gravação junto da música", () => {
     vi.mocked(getRecording).mockResolvedValue({ name: "a.mp3", file, marks: { from: 10, to: 20, rate: 0.7 } });
     render(<RecordingPlayer songId="m1" />);
     expect(await screen.findByText("Repete de 0:10 a 0:20")).toBeInTheDocument();
-    expect(element().playbackRate).toBe(0.7);
+    await waitFor(() => expect(element().playbackRate).toBe(0.7)); // o efeito roda logo depois do texto
   });
   it("chegando ao fim marcado, volta ao início marcado", async () => {
     await choose();

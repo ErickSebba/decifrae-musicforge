@@ -673,6 +673,12 @@
     color: var(--color-snow);
     background-color: var(--color-ground);
   }
+  /* Resposta escrita por extenso */
+  .answer-text {
+    padding-inline: 0.75rem;
+    font-size: var(--text-lg);
+    font-weight: 600;
+  }
   .answer:hover:not(:disabled) {
     background-color: var(--color-raised-high);
   }

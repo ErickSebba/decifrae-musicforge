@@ -3,6 +3,18 @@
 O que foi feito em cada etapa, da mais nova para a mais antiga. Começa em 2026-12-26, com o fluxo
 contínuo; antes disso, veja os commits.
 
+## 5. Ouvido em contexto (2026-12-26)
+- **5a:** módulo "Ouvido". Graus sobre a tônica sustentada, respondidos no braço, em 5 conjuntos.
+- **5b:** intervalos subindo, descendo ou os dois. No erro toca a certa, a escolhida e a certa.
+- **5c:** quatro acordes seguidos de uma música salva, no tom escolhido, com um escondido.
+- **5d:** 20 perguntas (8 nas progressões). O que foi trocado fica guardado; a sessão seguinte
+  começa pelas duas maiores confusões, e o item errado volta umas 3 perguntas depois.
+- **Escolhas:** a tônica muda a cada 5 perguntas. Trocar 3 por 5 e 5 por 3 contam juntas. Acertar
+  diminui o peso, mas não o do que foi errado na mesma sessão. Sessão encerrada antes do fim não
+  entra no Progresso. A aprovação é com 80%.
+- **Banco:** tabela nova `ear_confusions`.
+- **Verificação:** pendente (testes L).
+
 ## 4. Levada e tríade (2026-12-26)
 - **4a:** semínima pontuada e pausa de colcheia no Tap (níveis 7 e 8), no Ditado, no editor de
   frases e na linha. O gerador não cria mais nota longa no contratempo: isso é síncope, da etapa 8.

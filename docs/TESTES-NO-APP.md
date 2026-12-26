@@ -214,6 +214,28 @@ Antes: `cifra.txt` salva, em G, 4/4. Modo "Linha", seção Intro.
 | K12 | Apagar no texto (Conferir) uma seção que tem linha; voltar a Linha | Botão "Trazer linha de seção apagada" devolve a linha |
 | K13 | Colar `[Verso]` e `D#  G#m` e abrir Estudar e Linha | Nada quebra; a 3ª de D# aparece no braço |
 
+### L. Ouvido em contexto (etapa 5)
+Antes: `cifra.txt` salva. Módulo "Ouvido". O agente não ouve: a resposta certa aparece depois de responder.
+
+| ID | Fazer | Esperado |
+|---|---|---|
+| L1 | Graus, "T, 3 e 5", Começar | A tônica aparece; o braço destaca a tônica e contorna os outros graus |
+| L2 | Clicar em uma nota sem contorno | Não responde; "Próxima" continua desligada |
+| L3 | Clicar em um grau, em qualquer oitava | Diz certo ou "Era... Você respondeu..."; a nota certa fica cheia e a clicada ganha anel; Enter vai para a próxima |
+| L4 | Errar de propósito e contar as perguntas | O item errado volta umas 3 perguntas depois, não na hora; nunca três iguais seguidas |
+| L5 | Terminar as 20, sempre trocando 3 por 5 | Porcentagem certa; "3 e 5" entre as maiores confusões, com as vezes |
+| L6 | "Outra sessão" | As duas primeiras perguntas são 3 e 5 |
+| L7 | Fechar e reabrir com `--manter` | A tela diz por onde começa, e começa por lá |
+| L8 | "Encerrar" no meio | Mostra o parcial; não entra no Progresso; a confusão fica |
+| L9 | Intervalos, "Todos até a oitava", nas três direções | 12 respostas; depois de responder, diz se subiu ou desceu |
+| L10 | Progressões com a música salva | 4 acordes, um escondido, nunca o primeiro; o nome aparece depois da resposta |
+| L11 | Mudar o tom da música em Estudar, salvar e voltar a Progressões | Os acordes vêm no tom novo |
+| L12 | Banco vazio, Progressões | Explica o que falta; "Começar" desligado |
+| L13 | Sair do módulo com o som tocando | O som para; nenhum erro |
+| L14 | Progresso, depois de uma sessão completa | O exercício aparece com nome legível; "Praticar" na sugestão abre o Ouvido no mesmo conjunto |
+| L15 | Prender o banco e responder | Aviso de falha; a sessão continua |
+| L16 | Tudo em 800×600 | Nada cortado; os botões ficam à mão |
+
 ## Registro das verificações
 
 O verificador acrescenta uma linha por rodada.

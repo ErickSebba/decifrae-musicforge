@@ -277,6 +277,19 @@ async function openDb(): Promise<Database> {
     )
   `);
 
+  // Treino de ouvido (roteiro 5d): o que o usuário responde no lugar de quê.
+  await db.execute(`
+    CREATE TABLE IF NOT EXISTS ear_confusions (
+      mode     TEXT NOT NULL,
+      expected TEXT NOT NULL,
+      answered TEXT NOT NULL,
+      misses   INTEGER NOT NULL,
+      score    REAL NOT NULL,
+      last_at  TEXT NOT NULL,
+      PRIMARY KEY (mode, expected, answered)
+    )
+  `);
+
   await runMigrations(db);
 
   _db = db;

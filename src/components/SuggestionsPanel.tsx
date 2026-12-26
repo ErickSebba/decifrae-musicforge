@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
+import { parseEarExercise } from "../engine/ear-training";
 import { CURATED_LEVELS } from "../engine/levels";
 import {
   filterDismissed,
@@ -29,7 +30,7 @@ const LIMIT = 5;
 /** Nome legível: app → CURATED_LEVELS (órfão = id cru, igual 3.1); diary → label já é o nome. */
 function resolveLabel(s: PracticeSuggestion): string {
   if (s.source === "app") {
-    return CURATED_LEVELS.find((l) => l.id === s.id)?.name ?? s.id;
+    return (s.kind === "ear" ? parseEarExercise(s.id)?.label : CURATED_LEVELS.find((l) => l.id === s.id)?.name) ?? s.id;
   }
   return s.label;
 }
@@ -49,6 +50,7 @@ export function SuggestionsPanel({
 
   const setActiveModule = useAppStore((s) => s.setActiveModule);
   const setReadingTarget = useAppStore((s) => s.setReadingTarget);
+  const setEarTarget = useAppStore((s) => s.setEarTarget);
   const setDiaryPrefillExerciseId = useAppStore((s) => s.setDiaryPrefillExerciseId);
   const dismissedSuggestions = useAppStore((s) => s.dismissedSuggestions);
   const dismissSuggestion = useAppStore((s) => s.dismissSuggestion);
@@ -89,6 +91,9 @@ export function SuggestionsPanel({
     if (target.type === "log-diary") {
       setDiaryPrefillExerciseId(target.exerciseId);
       setActiveModule("practice");
+    } else if (target.type === "ear") {
+      setEarTarget(target.exerciseId);
+      setActiveModule("ear");
     } else {
       setReadingTarget({ mode: target.mode, levelId: target.levelId });
       setActiveModule("reading");
