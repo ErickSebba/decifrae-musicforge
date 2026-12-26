@@ -267,10 +267,12 @@ O exercício no braço diz a nota pedida; "Mostrar" revela os lugares certos.
 | M17 | Diário: exercício com alvo 100; sessão a 98 com 5 estrelas; escolher o exercício de novo | Sugere 100 (não passa do alvo); com 2 estrelas a 80, sugere 76; o botão preenche o BPM |
 | M18 | Início, "Começar sessão"; "Próximo" até o fim | Braço, Ritmo, Ouvido e Música abrem no exercício dito; a barra fica em todas as telas |
 | M19 | Deixar um bloco passar de 5 minutos | "Tempo cumprido"; não troca sozinho nem interrompe o exercício |
-| M20 | "Encerrar" e "Registrar no Diário", duas vezes | Uma sessão nova em cada vez, no mesmo exercício "Sessão guiada", com os minutos |
+| M20 | "Encerrar sessão" e "Registrar no Diário", duas vezes | Uma sessão nova em cada vez, no mesmo exercício "Sessão guiada", com os minutos |
 | M21 | Central de Conteúdo | 38 textos; os 26 do mapa como não revisados; os 12 antigos com o estado de antes |
 | M22 | Prender o banco ao terminar um exercício e ao mudar um estado no mapa | Aviso de falha; a tela continua |
 | M23 | Tudo em 800×600 | Nada cortado; os botões ficam à mão; tocando, pauta e braço aparecem juntos |
+| M24 | Intervalos, aproximações, cerco, inversões e escalas: tocar a nota certa na direção contrária à pedida | Não aceita e diz para subir ou descer; a pergunta não conta |
+| M25 | Uma escala que sobe, começando em uma tônica aguda demais | Avisa que a próxima não cabe no braço, sem contar erro |
 
 ## Registro das verificações
 
@@ -283,3 +285,4 @@ O verificador acrescenta uma linha por rodada.
 | 2026-12-26 | 167311b (falhas 1 e 4 repetidas em 4bf8d77) | 1c, 2 e 3 | G1–G12, H1–H12, I1–I16, J1–J8, A1, A2, C4, F11, F12, F24, F25 e uso livre | 53 de 55 passaram. I14 falhou: linha estoura os compassos em 3/4 e 6/8. I9 falhou em 800×600: a pauta não fica visível tocando. Uso livre: reordenar seções troca as linhas de lugar; "Desfazer" age em outra seção; arquivo não-áudio substitui a gravação; linha de seção apagada não volta. Não aprovada |
 | 2026-12-26 | 3eabf6a | 4 e 5 | K1–K13, L1–L16, I9, I14, I17–I20, J9, A1, A2, C4, F24, F25, H e uso livre | 40 de 42 passaram. K13 falhou: partitura em branco em tom de D# ou G#. K1 falhou: nível 8 sai muitas vezes sem semínima pontuada. Uso livre: trava da linha fica presa em seção vazia. Etapa 4 não aprovada; etapa 5 aprovada |
 | 2026-12-26 | 2c517aa | 4 (correções) | K13, K14, K15, L3 e L4 | 5 de 5 passaram. Partitura em D# e G#, figura dos níveis 7 e 8 e trava em seção vazia corrigidas. Etapa 4 aprovada |
+| 2026-12-26 | 04e2aba | 6 | M1–M23, A1–A3, B1–B3, C4, C5, D1–D3, E1, E2, E4, L14, K1 e uso livre | 37 de 39 passaram. M10 falhou: exercícios no braço aceitam a direção contrária à pedida. M12 falhou: "Abrir o Tap" abre o nível trancado. Não aprovada |

@@ -31,7 +31,7 @@ quando ele responder. Marque o item ao conferir.
 | `N.C.` (sem acorde) deve ter duração própria? | Não: só aparece como marca na linha |
 | Música com capotraste abre já no tom que soa (o que o baixo toca)? | Sim; dá para voltar ao tom escrito |
 | Fechar o app com música não salva deve perguntar antes? | Não pergunta: o que não foi salvo se perde |
-| Sair do Ouvido no meio da sessão deve perguntar antes? | Não pergunta: a sessão se perde, mas as confusões ficam |
+| Sair do Ouvido ou de um exercício no braço no meio deve perguntar antes? | Não pergunta: a rodada se perde, mas as confusões do Ouvido ficam |
 | Voltar a uma música aberta deve abrir no modo em que você estava? | Não: abre em Conferir |
 | As músicas usam muito 6/8? | A base toca 6/8; a leitura fica na etapa 8 |
 | Quando um tópico vira "Dominado"? | 90% em todos os exercícios dele e 3 tentativas em cada um |

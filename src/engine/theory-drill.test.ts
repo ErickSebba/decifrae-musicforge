@@ -21,13 +21,10 @@ describe("todos os exercícios", () => {
       expect(new Set(round.map((q) => q.prompt)).size).toBe(drill.count);
       for (const { steps } of round) {
         const played: FretPosition[] = [];
-        for (const step of steps) {
-          // Qualquer tônica escolhida antes precisa deixar a outra oitava no braço.
-          const before = step.otherOctave
-            ? stepPlaces({ ...step, otherOctave: false }, BASS_4_STRING, []).map((p) => [p])
-            : [played];
-          for (const p of before) expect(stepPlaces(step, BASS_4_STRING, p).length).toBeGreaterThan(0);
-          played.push(stepPlaces(step, BASS_4_STRING, played)[0]);
+        while (played.length < steps.length) {
+          const places = stepPlaces(steps, BASS_4_STRING, played);
+          expect(places.length).toBeGreaterThan(0);
+          played.push(places[0]);
         }
       }
     }
@@ -54,6 +51,15 @@ describe("respostas conhecidas", () => {
   ])("%s: %s", (id, prompt, expected) => expect(answerTo(id, prompt)).toBe(expected));
 });
 
+it("o que o enunciado diz sobre direção vira distância", () => {
+  const rises = (id: string, prompt: string) => many(id).find((q) => q.prompt === prompt)!.steps.map((s) => s.rise);
+  expect(rises("aprox-cromatica", "Chegue em D por um semitom acima")).toEqual([undefined, -1]);
+  expect(rises("cerco", "Cerque D: um semitom acima, um abaixo e D")).toEqual([undefined, -2, 1]);
+  expect(rises("inversoes", "Toque G/B, do baixo para cima")).toEqual([undefined, 3, 5]);
+  expect(rises("aprox-escala", "Tom de G: chegue em D pela nota da escala logo abaixo")).toEqual([undefined, 2]);
+  expect(rises("triades", "Toque as notas de Am")).toEqual([undefined, undefined, undefined]);
+});
+
 describe("conferir a nota tocada", () => {
   const at = (stringIndex: number, fret: number) => ({ stringIndex, fret });
   it("aceita qualquer oitava e o nome enarmônico", () => {
@@ -68,6 +74,16 @@ describe("conferir a nota tocada", () => {
     const octave = { label: "8", note: "C", otherOctave: true };
     expect(matchesStep(octave, at(0, 8), BASS_4_STRING, [at(1, 3)])).toBe(false); // mesma altura, outra corda
     expect(matchesStep(octave, at(3, 5), BASS_4_STRING, [at(1, 3)])).toBe(true);
+  });
+  it("quando há direção, só vale a distância exata", () => {
+    const fifth = { label: "5", note: "E", rise: 7 };
+    expect(matchesStep(fifth, at(2, 2), BASS_4_STRING, [at(1, 0)])).toBe(true);
+    expect(matchesStep(fifth, at(0, 0), BASS_4_STRING, [at(1, 0)])).toBe(false);
+    expect(matchesStep(fifth, at(3, 9), BASS_4_STRING, [at(1, 0)])).toBe(false);
+  });
+  it("escala que sobe só começa onde a oitava cabe", () => {
+    const steps = ["C", "D", "E", "F", "G", "A", "B"].map((note, i) => ({ label: note, note, ...(i && { rise: i === 3 ? 1 : 2 }) }));
+    expect(stepPlaces(steps, BASS_4_STRING, [])).toEqual([at(0, 8), at(1, 3)]);
   });
   it("o som repete os lugares tocados", () => {
     expect(playedSound([at(0, 0), at(1, 3)], BASS_4_STRING).map((e) => "midi" in e && e.midi)).toEqual([28, 36]);

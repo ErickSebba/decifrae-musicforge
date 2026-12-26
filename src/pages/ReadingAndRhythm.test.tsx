@@ -149,6 +149,7 @@ describe("Tap — som e cursor", () => {
   });
 
   it("em 3/4 a contagem tem 3 cliques", async () => {
+    await saveLevelResult("l5-colcheias", 1, true);
     useAppStore.setState({ readingTarget: { mode: "tap", levelId: "l6-compasso-3-4" } });
     await openPage(null);
     fireEvent.click(screen.getByRole("checkbox", { name: /Metrônomo/ }));
@@ -249,10 +250,17 @@ describe("Ditado", () => {
 
 describe("atalho vindo da sugestão", () => {
   it("abre o Tap no nível pedido e consome a intenção", async () => {
+    await saveLevelResult("l2-minimas", 1, true);
     useAppStore.setState({ readingTarget: { mode: "tap", levelId: "l3-semibreves" } });
     await openPage(null);
     expect(tapHeading("Com semibreves")).toBeInTheDocument();
     expect(useAppStore.getState().readingTarget).toBeNull();
+  });
+
+  it("nível pedido que está trancado cai no nível atual", async () => {
+    useAppStore.setState({ readingTarget: { mode: "tap", levelId: "l7-pausa-colcheia" } });
+    await openPage(null);
+    expect(tapHeading("Semínimas")).toBeInTheDocument();
   });
 
   it("nível que não existe mais cai no nível atual", async () => {

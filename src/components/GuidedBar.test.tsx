@@ -54,7 +54,7 @@ describe("sessão guiada", () => {
       start();
       const view = render(<GuidedBar onOpen={() => {}} />);
       act(() => void vi.advanceTimersByTime(12 * MIN));
-      click("Encerrar");
+      click("Encerrar sessão");
       expect(screen.getByRole("status")).toHaveTextContent("12 min de estudo");
       await register();
       expect(useAppStore.getState()).toMatchObject({ guided: null, activeModule: "practice" });

@@ -31,6 +31,10 @@ contínuo; antes disso, veja os commits.
 - **Diário:** nota 4 ou 5 sobe 4 BPM, 1 ou 2 desce 4, até o alvo.
 - **Banco:** a migração 5 preenche o mapa uma vez com o que já foi praticado. Os 26 textos novos
   entram na Central como não revisados, sem mexer nos 12 antigos.
+- **1ª verificação (agente):** 37 de 39. Não aprovada.
+- **Corrigido:** os exercícios aceitavam a nota certa na direção errada (uma 5ª para baixo valia como
+  5ª para cima); o mapa abria nível trancado do Tap; a mensagem ao repetir a mesma altura não dizia
+  para mudar de oitava; dois botões "Encerrar" ao mesmo tempo; jônio e eólio sem campo harmônico.
 
 ## 5. Ouvido em contexto (2026-12-26)
 - **5a:** módulo "Ouvido". Graus sobre a tônica sustentada, respondidos no braço, em 5 conjuntos.

@@ -101,7 +101,7 @@ export function GuidedBar({ onOpen }: { onOpen: () => void }) {
         {following ? `Próximo: ${following.title}` : "Concluir"}
       </Button>
       <Button size="small" look="bare" releaseFocus onClick={() => setGuided(endGuided(guided, Date.now()))}>
-        Encerrar
+        Encerrar sessão
       </Button>
     </section>
   );

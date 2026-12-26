@@ -23,8 +23,8 @@ const press = ({ stringIndex, fret }: FretPosition) =>
 /** Responde a pergunta inteira pelo primeiro lugar que serve. */
 function solve(question: DrillQuestion) {
   const played: FretPosition[] = [];
-  for (const step of question.steps) {
-    const place = stepPlaces(step, BASS_4_STRING, played)[0];
+  while (played.length < question.steps.length) {
+    const place = stepPlaces(question.steps, BASS_4_STRING, played)[0];
     press(place);
     played.push(place);
   }
@@ -58,7 +58,7 @@ describe("exercícios no braço", () => {
 
   it("nota errada marca a pergunta, que depois aparece para rever", () => {
     const round = begin("triades");
-    const right = stepPlaces(round[0].steps[0], BASS_4_STRING, []);
+    const right = stepPlaces(round[0].steps, BASS_4_STRING, []);
     const wrong = { stringIndex: 0, fret: right.some((p) => p.stringIndex === 0 && p.fret === 0) ? 1 : 0 };
     press(wrong);
     expect(screen.getByRole("status")).toHaveTextContent(/^Essa é .+\. Tente de novo\.$/);
@@ -82,6 +82,29 @@ describe("exercícios no braço", () => {
     click("Encerrar");
     expect(saveExerciseResult).not.toHaveBeenCalled();
     expect(screen.getByRole("button", { name: "Começar" })).toBeInTheDocument();
+  });
+
+  it("direção errada não vale; lugar de onde a resposta não cabe avisa sem contar erro", () => {
+    vi.mocked(drillRound).mockReturnValueOnce([
+      { prompt: "Toque A e depois a 5ª justa de A", steps: [{ label: "T", note: "A" }, { label: "5", note: "E", rise: 7 }] },
+    ]);
+    begin("intervalos");
+    press({ stringIndex: 1, fret: 12 }); // A2: o E fica na corda G, casa 9
+    press({ stringIndex: 0, fret: 0 }); // E1, abaixo
+    expect(screen.getByRole("status")).toHaveTextContent("É E, mas em outra oitava. Suba");
+    press({ stringIndex: 3, fret: 9 });
+    expect(screen.getByRole("status")).toHaveTextContent("esta não conta");
+    click("Encerrar");
+
+    vi.mocked(drillRound).mockReturnValueOnce([
+      { prompt: "Toque F e depois a 7ª maior de F", steps: [{ label: "T", note: "F" }, { label: "7", note: "E", rise: 11 }] },
+    ]);
+    click("Começar");
+    press({ stringIndex: 3, fret: 10 }); // F3: o E acima não existe em 12 casas
+    expect(screen.getByRole("status")).toHaveTextContent("não cabe no braço");
+    press({ stringIndex: 0, fret: 1 });
+    press({ stringIndex: 2, fret: 2 });
+    expect(screen.getByRole("status")).toHaveTextContent("Certo.");
   });
 
   it("achar a nota: sem nomes no braço, nem no texto lido em voz alta", () => {

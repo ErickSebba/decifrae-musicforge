@@ -39,6 +39,8 @@ export interface DrillStep {
   place?: FretPosition;
   /** Não vale a altura que já foi tocada nesta pergunta. */
   otherOctave?: boolean;
+  /** Semitons a partir da nota tocada antes (negativo desce). Ausente = qualquer oitava. */
+  rise?: number;
 }
 
 export interface DrillQuestion {
@@ -70,6 +72,11 @@ const chordSteps = (chord: Chord): DrillStep[] =>
   chordMarks(chord).map(({ label, note }) => ({ label, note }));
 const scaleSteps = (scale: readonly string[]): DrillStep[] =>
   scale.map((note) => ({ label: degreeLabel(scale[0], note), note }));
+/** Cada nota sobe até a seguinte pelo caminho mais curto. */
+const ascending = (steps: DrillStep[]): DrillStep[] =>
+  steps.map((step, i) =>
+    i === 0 ? step : { ...step, rise: (pitchClassOf(step.note) - pitchClassOf(steps[i - 1].note) + 12) % 12 }
+  );
 const below = (note: string) => transpose(note, interval("m", 2), "down");
 const above = (note: string) => transpose(note, interval("m", 2));
 const target = (note: string): DrillStep => ({ label: "alvo", note });
@@ -146,7 +153,7 @@ const DRILLS: Drill[] = [
       const to = transpose(from, interval(quality, number));
       return {
         prompt: `Toque ${from} e depois a ${name} de ${from}`,
-        steps: [{ label: "T", note: from }, { label: degreeLabel(from, to), note: to }],
+        steps: ascending([{ label: "T", note: from }, { label: degreeLabel(from, to), note: to }]),
       };
     },
   },
@@ -192,7 +199,7 @@ const DRILLS: Drill[] = [
   {
     id: "aprox-cromatica",
     label: "Aproximação cromática",
-    hint: "Chegue no alvo vindo da casa vizinha.",
+    hint: "Chegue no alvo vindo da nota vizinha, a um semitom dele.",
     count: 10,
     make: (rng) => {
       const note = pick(TONICS, rng);
@@ -200,7 +207,7 @@ const DRILLS: Drill[] = [
       const from = up ? below(note) : above(note);
       return {
         prompt: `Chegue em ${note} por um semitom ${up ? "abaixo" : "acima"}`,
-        steps: [{ label: up ? "−1" : "+1", note: from }, target(note)],
+        steps: [{ label: up ? "−1" : "+1", note: from }, { ...target(note), rise: up ? 1 : -1 }],
       };
     },
   },
@@ -231,9 +238,12 @@ const DRILLS: Drill[] = [
       const scale = majorScale(tonic);
       const i = Math.floor(rng() * 6);
       const up = rng() < 0.5;
+      const near = scale[(i + (up ? 6 : 1)) % 7];
+      const [low, high] = up ? [near, scale[i]] : [scale[i], near];
+      const distance = (pitchClassOf(high) - pitchClassOf(low) + 12) % 12;
       return {
         prompt: `Tom de ${tonic}: chegue em ${scale[i]} pela nota da escala logo ${up ? "abaixo" : "acima"}`,
-        steps: [{ label: "vizinha", note: scale[(i + (up ? 6 : 1)) % 7] }, target(scale[i])],
+        steps: [{ label: "vizinha", note: near }, { ...target(scale[i]), rise: up ? distance : -distance }],
       };
     },
   },
@@ -262,7 +272,7 @@ const DRILLS: Drill[] = [
       const to = pick(chords.filter((c) => c !== from), rng);
       return {
         prompt: `De ${from.symbol} para ${to.symbol}: T, 3ª, 5ª, um semitom abaixo do alvo e o alvo`,
-        steps: [...chordSteps(chordOf(from.symbol)), { label: "−1", note: below(to.notes[0]) }, target(to.notes[0])],
+        steps: [...chordSteps(chordOf(from.symbol)), { label: "−1", note: below(to.notes[0]) }, { ...target(to.notes[0]), rise: 1 }],
       };
     },
   },
@@ -276,7 +286,7 @@ const DRILLS: Drill[] = [
       const tonic = pick(minor ? MINOR_TONICS : TONICS, rng);
       return {
         prompt: `Toque ${tonic} pentatônica ${minor ? "menor" : "maior"}`,
-        steps: scaleSteps(minor ? minorPentatonic(tonic) : majorPentatonic(tonic)),
+        steps: ascending(scaleSteps(minor ? minorPentatonic(tonic) : majorPentatonic(tonic))),
       };
     },
   },
@@ -321,7 +331,7 @@ const DRILLS: Drill[] = [
       const order = [...tones.slice(turn), ...tones.slice(0, turn)];
       return {
         prompt: `Toque ${symbol}/${order[0].note}, do baixo para cima`,
-        steps: order.map((t) => ({ label: t.role === "T" ? "T" : pretty(t.degree), note: t.note })),
+        steps: ascending(order.map((t) => ({ label: t.role === "T" ? "T" : pretty(t.degree), note: t.note }))),
       };
     },
   },
@@ -332,11 +342,14 @@ const DRILLS: Drill[] = [
     count: 8,
     make: (rng) => {
       const note = pick(TONICS, rng);
-      const steps = [{ label: "+1", note: above(note) }, { label: "−1", note: below(note) }];
+      const top = { label: "+1", note: above(note) };
+      const bottom = { label: "−1", note: below(note) };
       const topFirst = rng() < 0.5;
       return {
         prompt: `Cerque ${note}: um semitom ${topFirst ? "acima, um abaixo" : "abaixo, um acima"} e ${note}`,
-        steps: [...(topFirst ? steps : steps.reverse()), target(note)],
+        steps: topFirst
+          ? [top, { ...bottom, rise: -2 }, { ...target(note), rise: 1 }]
+          : [bottom, { ...top, rise: 2 }, { ...target(note), rise: -1 }],
       };
     },
   },
@@ -347,7 +360,7 @@ const DRILLS: Drill[] = [
     count: 5,
     make: (rng) => {
       const tonic = pick(MINOR_TONICS, rng);
-      return { prompt: `Toque ${tonic} blues`, steps: scaleSteps(bluesScale(tonic)) };
+      return { prompt: `Toque ${tonic} blues`, steps: ascending(scaleSteps(bluesScale(tonic))) };
     },
   },
   {
@@ -365,7 +378,7 @@ const DRILLS: Drill[] = [
     make: (rng) => {
       const mode = pick(MODES, rng);
       const tonic = pick(TONICS, rng);
-      return { prompt: `Toque ${tonic} ${MODE_LABELS[mode].toLowerCase()}`, steps: scaleSteps(modeScale(tonic, mode)) };
+      return { prompt: `Toque ${tonic} ${MODE_LABELS[mode].toLowerCase()}`, steps: ascending(scaleSteps(modeScale(tonic, mode))) };
     },
   },
   {
@@ -379,7 +392,7 @@ const DRILLS: Drill[] = [
       const mode = MODES[chord.degree - 1];
       return {
         prompt: `Tom de ${tonic}, acorde ${chord.symbol}: toque a escala do tom a partir de ${chord.notes[0]}`,
-        steps: scaleSteps(modeScale(chord.notes[0], mode)),
+        steps: ascending(scaleSteps(modeScale(chord.notes[0], mode))),
       };
     },
   },
@@ -407,7 +420,7 @@ const DRILLS: Drill[] = [
       const melodic = rng() < 0.5;
       return {
         prompt: `Toque ${tonic} menor ${melodic ? "melódica" : "harmônica"}`,
-        steps: scaleSteps(melodic ? melodicMinorScale(tonic) : harmonicMinorScale(tonic)),
+        steps: ascending(scaleSteps(melodic ? melodicMinorScale(tonic) : harmonicMinorScale(tonic))),
       };
     },
   },
@@ -451,6 +464,10 @@ export function drillRound(drill: Drill, tuning: readonly string[], rng: Rng = M
 const midiAt = ({ stringIndex, fret }: FretPosition, tuning: readonly string[]) =>
   noteToMidi(tuning[stringIndex]) + fret;
 
+/** O nome da nota é o do passo, em qualquer oitava? */
+export const isStepNote = (step: DrillStep, { stringIndex, fret }: FretPosition, tuning: readonly string[]) =>
+  pitchClassOf(pitchClassName(noteAtFret(tuning[stringIndex], fret))) === pitchClassOf(step.note);
+
 /** A nota tocada cumpre o passo? `played` = as notas já aceitas nesta pergunta. */
 export function matchesStep(
   step: DrillStep,
@@ -460,23 +477,38 @@ export function matchesStep(
 ): boolean {
   if (step.place) return step.place.stringIndex === position.stringIndex && step.place.fret === position.fret;
   if (step.string !== undefined && step.string !== position.stringIndex) return false;
-  if (pitchClassOf(pitchClassName(noteAtFret(tuning[position.stringIndex], position.fret))) !== pitchClassOf(step.note)) {
-    return false;
+  if (!isStepNote(step, position, tuning)) return false;
+  if (step.rise !== undefined && played.length > 0) {
+    if (midiAt(position, tuning) - midiAt(played[played.length - 1], tuning) !== step.rise) return false;
   }
   return !step.otherOctave || played.every((p) => midiAt(p, tuning) !== midiAt(position, tuning));
 }
 
-/** Todos os lugares que cumprem o passo. */
+const allPlaces = (tuning: readonly string[], fretCount: number): FretPosition[] =>
+  tuning.flatMap((_, stringIndex) => Array.from({ length: fretCount + 1 }, (_, fret) => ({ stringIndex, fret })));
+
+/** Dá para terminar a resposta a partir do que já foi tocado? */
+const canFinish = (
+  steps: readonly DrillStep[],
+  tuning: readonly string[],
+  played: readonly FretPosition[],
+  places: readonly FretPosition[]
+): boolean =>
+  played.length === steps.length ||
+  places.some(
+    (p) => matchesStep(steps[played.length], p, tuning, played) && canFinish(steps, tuning, [...played, p], places)
+  );
+
+/** Lugares para a próxima nota: cumprem o passo e deixam o resto da resposta caber no braço. */
 export function stepPlaces(
-  step: DrillStep,
+  steps: readonly DrillStep[],
   tuning: readonly string[],
   played: readonly FretPosition[],
   fretCount = 12
 ): FretPosition[] {
-  return tuning.flatMap((_, stringIndex) =>
-    Array.from({ length: fretCount + 1 }, (_, fret) => ({ stringIndex, fret })).filter((p) =>
-      matchesStep(step, p, tuning, played)
-    )
+  const places = allPlaces(tuning, fretCount);
+  return places.filter(
+    (p) => matchesStep(steps[played.length], p, tuning, played) && canFinish(steps, tuning, [...played, p], places)
   );
 }
 

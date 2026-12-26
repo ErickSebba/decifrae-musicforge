@@ -141,8 +141,11 @@ export function TheoryAndScales() {
 
   // Só os tons maior e menor natural têm campo harmônico aqui.
   const field = useMemo(() => {
-    if (kind !== "major" && kind !== "naturalMinor") return null;
-    return sevenths ? diatonicSevenths(tonic, kind) : diatonicTriads(tonic, kind);
+    // Jônio e eólio são as mesmas escalas com outro nome.
+    const mode =
+      kind === "major" || kind === "ionian" ? "major" : kind === "naturalMinor" || kind === "aeolian" ? "naturalMinor" : null;
+    if (!mode) return null;
+    return sevenths ? diatonicSevenths(tonic, mode) : diatonicTriads(tonic, mode);
   }, [tonic, kind, sevenths]);
   const shown: BoardView = boardView === "chord" && !field ? "all" : boardView;
 

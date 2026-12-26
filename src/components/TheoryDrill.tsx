@@ -3,16 +3,18 @@ import { BASS_4_STRING } from "../config/instrument";
 import { ROUND_LABELS, THEORY_MAP } from "../data/theory-map";
 import { saveExerciseResult } from "../db/exercise-progress";
 import { ignoreDbError } from "../db/failure";
-import { noteAtFret, pitchClassName, pitchClassOf } from "../engine/note-utils";
+import { noteAtFret, pitchClassName } from "../engine/note-utils";
 import {
   DRILL_PASS,
   drillById,
   drillRound,
   drills,
+  isStepNote,
   matchesStep,
   playedSound,
   stepPlaces,
   type DrillQuestion,
+  type DrillStep,
 } from "../engine/theory-drill";
 import type { FretPosition } from "../engine/theory-tex";
 import { useEarPlayer } from "../hooks/useEarPlayer";
@@ -21,12 +23,24 @@ import { Fretboard, type FretSpot } from "./Fretboard";
 import { Button, Deck, Icon } from "./ui";
 
 const samePlace = (a: FretPosition, b: FretPosition) => a.stringIndex === b.stringIndex && a.fret === b.fret;
+const noteOf = (p: FretPosition) => pitchClassName(noteAtFret(BASS_4_STRING[p.stringIndex], p.fret));
 const isMain = (label: string) => label === "T" || label === "alvo";
 
 const GROUPS = Object.entries(ROUND_LABELS).map(([round, label]) => ({
   label,
   drills: THEORY_MAP.filter((t) => t.round === Number(round)).flatMap((t) => drills.filter((d) => d.id === t.id)),
 }));
+
+/** Por que a nota não serve; `fits` = cumpre o passo, mas a resposta não caberia no braço. */
+function wrongText(step: DrillStep, position: FretPosition, name: string, fits: boolean): string {
+  if (fits) return `É ${step.note}, mas daqui a próxima nota não cabe no braço. Comece em outro lugar.`;
+  if (!isStepNote(step, position, BASS_4_STRING)) return `Essa é ${name}. Tente de novo.`;
+  if (step.otherOctave) return "Essa altura você já tocou. Procure a nota em outra oitava.";
+  if (step.rise !== undefined) {
+    return `É ${step.note}, mas em outra oitava. ${step.rise > 0 ? "Suba" : "Desça"} pelo caminho mais curto.`;
+  }
+  return "A nota é essa, mas o lugar pedido é outro.";
+}
 
 interface Round {
   questions: DrillQuestion[];
@@ -45,7 +59,7 @@ export function TheoryDrill({ initialDrill }: { initialDrill?: string }) {
   const [round, setRound] = useState<Round | null>(null);
   const [index, setIndex] = useState(0);
   const [played, setPlayed] = useState<FretPosition[]>([]);
-  const [wrong, setWrong] = useState<FretPosition | null>(null);
+  const [wrong, setWrong] = useState<(FretPosition & { reason: string }) | null>(null);
   const [missed, setMissed] = useState(false);
   const [hint, setHint] = useState(false);
   const nextButton = useRef<HTMLButtonElement>(null);
@@ -78,9 +92,11 @@ export function TheoryDrill({ initialDrill }: { initialDrill?: string }) {
 
   const press = (position: FretPosition) => {
     if (!round || !question || done) return;
-    if (!matchesStep(question.steps[played.length], position, BASS_4_STRING, played)) {
-      setWrong(position);
-      setMissed(true);
+    if (!stepPlaces(question.steps, BASS_4_STRING, played).some((p) => samePlace(p, position))) {
+      const step = question.steps[played.length];
+      const fits = matchesStep(step, position, BASS_4_STRING, played);
+      setWrong({ ...position, reason: wrongText(step, position, noteOf(position), fits) });
+      if (!fits) setMissed(true); // nota certa em lugar sem saída não conta como erro
       return;
     }
     const now = [...played, position];
@@ -181,9 +197,8 @@ export function TheoryDrill({ initialDrill }: { initialDrill?: string }) {
   }
 
   const hideNames = !showNames || drill.hideNames;
-  const noteOf = (p: FretPosition) => pitchClassName(noteAtFret(BASS_4_STRING[p.stringIndex], p.fret));
   const spots: FretSpot[] = [
-    ...(wrong ? [{ ...wrong, label: noteOf(wrong), kind: "wrong" as const }] : []),
+    ...(wrong ? [{ stringIndex: wrong.stringIndex, fret: wrong.fret, label: noteOf(wrong), kind: "wrong" as const }] : []),
     // De trás para a frente: tocada duas vezes no mesmo lugar, vale a última.
     ...played
       .map((p, i): FretSpot => {
@@ -192,7 +207,7 @@ export function TheoryDrill({ initialDrill }: { initialDrill?: string }) {
       })
       .reverse(),
     ...(hint && !done
-      ? stepPlaces(question.steps[played.length], BASS_4_STRING, played).map((p) => ({
+      ? stepPlaces(question.steps, BASS_4_STRING, played).map((p) => ({
           ...p,
           label: question.steps[played.length].note,
           kind: "optional" as const,
@@ -238,11 +253,7 @@ export function TheoryDrill({ initialDrill }: { initialDrill?: string }) {
               <span className="text-good">Certo.</span>
             )
           ) : wrong ? (
-            <span className="text-bad">
-              {pitchClassOf(noteOf(wrong)) === pitchClassOf(question.steps[played.length].note)
-                ? "A nota é essa, mas o lugar pedido é outro."
-                : `Essa é ${noteOf(wrong)}. Tente de novo.`}
-            </span>
+            <span className="text-bad">{wrong.reason}</span>
           ) : hint ? (
             "Os lugares possíveis estão marcados. Toque um deles para seguir."
           ) : null}

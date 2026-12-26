@@ -63,7 +63,6 @@ function TapSection({
     : -1;
   const [levelIndex, setLevelIndex] = useState(initialIndex >= 0 ? initialIndex : 0);
   const [progress, setProgress] = useState<ProgressRecord[]>([]);
-  const pinnedInitial = initialIndex >= 0;
 
   // Desbloqueio derivado em runtime do `passed` dos anteriores — nada de estado próprio.
   const unlocked = useMemo(() => deriveUnlockedLevels(LEVEL_ORDER, progress), [progress]);
@@ -79,9 +78,9 @@ function TapSection({
     getLevelProgress().then((records) => {
       if (cancelled) return;
       setProgress(records);
-      // Se veio um nível pela sugestão (5b), respeita-o — não sobrescreve com "nível atual".
-      if (pinnedInitial) return;
       const open = deriveUnlockedLevels(LEVEL_ORDER, records);
+      // Nível pedido (sugestão ou mapa) fica, se estiver aberto; trancado, cai no nível atual.
+      if (initialLevelId && open.has(initialLevelId)) return;
       const passed = new Set(records.filter((p) => p.passed).map((p) => p.levelId));
       const current = CURATED_LEVELS.findIndex((lv) => open.has(lv.id) && !passed.has(lv.id));
       setLevelIndex(current >= 0 ? current : CURATED_LEVELS.length - 1);
@@ -89,7 +88,7 @@ function TapSection({
     return () => {
       cancelled = true;
     };
-  }, [pinnedInitial]);
+  }, [initialLevelId]);
 
   const level = CURATED_LEVELS[levelIndex];
   const nextLevel = CURATED_LEVELS[levelIndex + 1];
