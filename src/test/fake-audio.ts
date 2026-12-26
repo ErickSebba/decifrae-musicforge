@@ -9,8 +9,8 @@ import { resetAudioContext } from "../engine/audio-engine";
  */
 
 export interface FakeSound {
-  /** Clique de metrônomo (onda quadrada) ou nota (senoide). */
-  kind: "click" | "tone";
+  /** Clique (onda quadrada), nota (qualquer outra onda) ou ruído (caixa e chimbal). */
+  kind: "click" | "tone" | "noise";
   frequency: number;
   startsAt: number;
   /** true se foi interrompido por um stop() imediato (sem instante agendado). */
@@ -38,7 +38,11 @@ export function installFakeAudio(): FakeAudio {
 
   class FakeOscillator {
     type = "sine";
-    frequency = { setValueAtTime: (hz: number) => (this.hz = hz) };
+    onended: (() => void) | null = null;
+    frequency = {
+      setValueAtTime: (hz: number) => (this.hz = hz),
+      exponentialRampToValueAtTime() {},
+    };
     private hz = 0;
     private sound: FakeSound | null = null;
     connect() {}
@@ -56,8 +60,29 @@ export function installFakeAudio(): FakeAudio {
     }
   }
 
+  const param = () => ({
+    value: 0,
+    setValueAtTime() {},
+    setTargetAtTime() {},
+    exponentialRampToValueAtTime() {},
+  });
+  class FakeNoise {
+    buffer = null;
+    onended: (() => void) | null = null;
+    private sound: FakeSound | null = null;
+    connect() {}
+    start(at: number) {
+      this.sound = { kind: "noise", frequency: 0, startsAt: at, cancelled: false };
+      sounds.push(this.sound);
+    }
+    stop(at?: number) {
+      if (at === undefined && this.sound) this.sound.cancelled = true;
+    }
+  }
+
   class FakeAudioContext {
     state = "running";
+    sampleRate = 100;
     destination = {};
     get currentTime() {
       return now;
@@ -72,10 +97,19 @@ export function installFakeAudio(): FakeAudio {
       return new FakeOscillator();
     }
     createGain() {
-      return {
-        gain: { setValueAtTime() {}, exponentialRampToValueAtTime() {} },
-        connect() {},
-      };
+      return { gain: param(), connect() {} };
+    }
+    createBiquadFilter() {
+      return { type: "", frequency: param(), connect() {} };
+    }
+    createDynamicsCompressor() {
+      return { threshold: param(), ratio: param(), connect() {}, disconnect() {} };
+    }
+    createBuffer(_channels: number, length: number) {
+      return { getChannelData: () => new Float32Array(length) };
+    }
+    createBufferSource() {
+      return new FakeNoise();
     }
   }
 

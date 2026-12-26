@@ -1,15 +1,24 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { BASS_4_STRING } from "../config/instrument";
+import { buildBacking, secondsPerBeat } from "../engine/backing";
 import { chordMarks, describeMark } from "../engine/chord-fretboard";
 import type { PlacedChord } from "../engine/chord-sheet";
 import { buildSongChart, type ChartChord } from "../engine/song-chart";
 import { readDraft, type SongDraft } from "../engine/song-draft";
 import { shiftKey, TRANSPOSE_MAX, transposeSheet, writtenKey } from "../engine/song-key";
+import { useBackingPlayer } from "../hooks/useBackingPlayer";
+import { BackingControls } from "./BackingControls";
 import { Fretboard } from "./Fretboard";
 import { SheetLines } from "./SheetLines";
-import { Button, Deck, Segmented } from "./ui";
+import { Button, Deck, Icon, Segmented } from "./ui";
 
-/** Estudar a música (etapa 1c): a cifra no tom escolhido e as notas do acorde no braço. */
+const DEFAULT_BPM = 80;
+const WHOLE_SONG = "all";
+
+/**
+ * Estudar a música: a cifra no tom escolhido, as notas do acorde no braço (1c) e a base para
+ * tocar junto (2). O andamento daqui é só do estudo; o da música muda em Conferir.
+ */
 export function SongStudy({
   draft,
   onTranspose,
@@ -35,19 +44,56 @@ export function SongStudy({
     () => new Map<PlacedChord, ChartChord>(chords.map((c) => [c.placed, c])),
     [chords]
   );
-  const index = Math.min(selected, chords.length - 1);
+
+  const songBpm = Number(draft.bpm.replace(",", "."));
+  const [bpm, setBpm] = useState(songBpm >= 20 && songBpm <= 300 ? Math.round(songBpm) : DEFAULT_BPM);
+  const [range, setRange] = useState(WHOLE_SONG);
+  const [loop, setLoop] = useState(true);
+  const backing = useMemo(
+    () => buildBacking(range === WHOLE_SONG ? chart : [chart[Number(range)]], timeSignature),
+    [chart, range, timeSignature]
+  );
+  const player = useBackingPlayer();
+  const stopRef = useRef(player.stop);
+  useEffect(() => {
+    stopRef.current = player.stop;
+  });
+  useEffect(() => () => stopRef.current(), [backing]); // mudou tom ou trecho: o que soava não vale mais
+
+  /** Começa no acorde escolhido, se ele estiver no trecho; senão, no início do trecho. */
+  const play = (from: number, countIn: boolean) =>
+    player.start({
+      backing,
+      timeSignature,
+      secPerBeat: secondsPerBeat(bpm, timeSignature),
+      loop,
+      fromBeat: backing.chords.find((c) => c.index === from)?.start ?? 0,
+      countIn,
+    });
+  const sounding = player.position.chordIndex;
+  const index = sounding ?? Math.min(selected, chords.length - 1);
+  useEffect(() => {
+    if (sounding === null) return;
+    document.getElementById(`chord-${sounding}`)?.scrollIntoView?.({ block: "nearest" });
+  }, [sounding]);
   const placed = chords[index].placed;
   const marks = useMemo(() => (placed.chord ? chordMarks(placed.chord) : []), [placed]);
 
-  const go = (next: number) => {
+  /** Escolhe um acorde; com a base tocando, ela pula para ele. */
+  const select = (next: number) => {
     setSelected(next);
+    if (player.playing && backing.chords.some((c) => c.index === next)) play(next, false);
+  };
+  const go = (next: number) => {
+    select(next);
     document.getElementById(`chord-${next}`)?.scrollIntoView?.({ block: "nearest" });
   };
 
   return (
     <>
+      <section className="panel flex flex-col gap-3 px-5 py-3" aria-label="Como tocar">
       {from && (
-        <section className="panel flex flex-wrap items-center gap-3 px-5 py-3" aria-label="Tom para tocar">
+        <div className="flex flex-wrap items-center gap-3" role="group" aria-label="Tom para tocar">
           <span className="text-sm text-fg-soft">Tocar em</span>
           <Button
             size="icon"
@@ -78,8 +124,28 @@ export function SongStudy({
               Voltar ao tom da cifra
             </Button>
           )}
-        </section>
+        </div>
       )}
+        <BackingControls
+          playing={player.playing}
+          bpm={bpm}
+          onBpm={setBpm}
+          ranges={[
+            { id: WHOLE_SONG, label: "Música inteira" },
+            ...chart.flatMap((s, i) =>
+              s.chords.length > 0 ? [{ id: String(i), label: s.name || "Sem nome" }] : []
+            ),
+          ]}
+          range={range}
+          onRange={setRange}
+          loop={loop}
+          onLoop={(on) => {
+            setLoop(on);
+            player.setLoop(on);
+          }}
+          onMute={player.setMuted}
+        />
+      </section>
 
       {sheet.sections.map((section, i) => (
         <section key={i} className="panel flex flex-col gap-3 px-5 py-4" aria-label={section.name || "Sem nome"}>
@@ -92,12 +158,28 @@ export function SongStudy({
             timeSignature={timeSignature}
             chordInfo={byPlaced}
             selected={index}
-            onSelect={setSelected}
+            onSelect={select}
           />
         </section>
       ))}
 
       <Deck label="Acorde no braço">
+        <Button
+          look={player.playing ? "line" : "primary"}
+          className="min-w-36"
+          onClick={() => {
+            if (!player.playing) return play(index, true);
+            setSelected(index); // para no acorde que estava soando
+            player.stop();
+          }}
+        >
+          <Icon name={player.playing ? "stop" : "play"} />
+          {!player.playing
+            ? "Tocar base"
+            : player.position.count > 0
+              ? `Contagem ${player.position.count}`
+              : "Parar"}
+        </Button>
         <Button size="icon" aria-label="Acorde anterior" disabled={index === 0} onClick={() => go(index - 1)}>
           ‹
         </Button>

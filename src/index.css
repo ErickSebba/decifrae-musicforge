@@ -482,7 +482,7 @@
     color: var(--color-lilac);
   }
   .chord {
-    scroll-margin-block: 6rem 20rem; /* a barra de baixo, com o braço, cobre a tela */
+    scroll-margin-block: 6rem 17rem; /* a barra de baixo, com o braço, cobre a tela */
   }
   .chord:hover {
     border-color: var(--edge);

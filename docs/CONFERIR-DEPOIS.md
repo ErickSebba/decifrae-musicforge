@@ -7,6 +7,8 @@ quando ele responder. Marque o item ao conferir.
 - [ ] **Sons:** as notas, o metrônomo e o ditado soam bem?
 - [ ] **Tap:** o acerto parece justo quando você toca no tempo?
 - [ ] **Escalas:** o cursor acompanha o som?
+- [ ] **Base:** o som de acorde, baixo e bateria serve para ensaiar? O volume entre eles está bom?
+- [ ] **Base:** em 6/8, a batida e o andamento parecem certos?
 
 ## Gosto
 - [ ] **Músicas:** o traço que liga sílabas separadas por um acorde ("n—a rua") está bom de ler?

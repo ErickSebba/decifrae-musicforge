@@ -1,7 +1,8 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { initDb } from "../db/database";
 import { _resetSongsFallback, createSong, getSongs } from "../db/songs";
+import { installFakeAudio, uninstallFakeAudio } from "../test/fake-audio";
 import { useAppStore } from "../store/useAppStore";
 import { Songs } from "./Songs";
 
@@ -330,5 +331,60 @@ describe("Músicas: estudar", () => {
     fireEvent.click(button("Estudar"));
     expect(screen.getByTestId("tom")).toHaveTextContent("A");
     expect(button("F#m, 4 tempos")).toBeInTheDocument();
+  });
+});
+
+describe("Músicas: tocar a base", () => {
+  let audio: ReturnType<typeof installFakeAudio>;
+  beforeEach(() => (audio = installFakeAudio()));
+  afterEach(uninstallFakeAudio);
+  const now = () => screen.getByRole("status", { name: "Acorde atual" }).textContent;
+  const to = (sec: number) => act(() => audio.advanceTo(sec));
+  const open = () => {
+    paste();
+    type("BPM", "120"); // 1 semínima = 0,5 s; contagem até 2,15 s
+    fireEvent.click(button("Estudar"));
+  };
+
+  it("conta, acompanha os acordes e para no que estava soando", () => {
+    open();
+    fireEvent.click(button("Tocar base"));
+    to(0.7);
+    expect(button("Contagem 2")).toBeInTheDocument();
+    to(4.5);
+    expect(now()).toBe("D9");
+    fireEvent.click(button("Parar"));
+    expect(now()).toBe("D9");
+    expect(audio.pendingFrames()).toBe(0);
+  });
+
+  it("repete só a seção escolhida", () => {
+    open();
+    type("Trecho", "0"); // Intro: G D9
+    fireEvent.click(button("Tocar base"));
+    to(6.5);
+    expect(now()).toBe("G");
+  });
+
+  it("clicar em um acorde com a base tocando pula para ele", () => {
+    open();
+    fireEvent.click(button("Tocar base"));
+    to(3);
+    fireEvent.click(button("Em, 4 tempos"));
+    to(3.5);
+    expect(now()).toBe("Em");
+    expect(button("Parar")).toBeInTheDocument();
+  });
+
+  it("mudar o tom ou sair da tela silencia", () => {
+    open();
+    fireEvent.click(button("Tocar base"));
+    to(3);
+    fireEvent.click(button("Meio tom acima"));
+    expect(button("Tocar base")).toBeInTheDocument();
+    fireEvent.click(button("Tocar base"));
+    to(6);
+    fireEvent.click(button("Conferir"));
+    expect(audio.sounds.filter((s) => s.startsAt > 6).every((s) => s.cancelled)).toBe(true);
   });
 });

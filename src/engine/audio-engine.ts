@@ -46,6 +46,7 @@ export function playTone(
   osc.frequency.setValueAtTime(frequencyHz, t0);
 
   // Envelope: floor -> peak (attack) -> floor (release). Exponential evita o estalo nas pontas.
+  gain.gain.value = floor; // nasce em 1: a amostra na fração antes de t0 estalaria
   gain.gain.setValueAtTime(floor, t0);
   gain.gain.exponentialRampToValueAtTime(peak, t0 + attack);
   gain.gain.exponentialRampToValueAtTime(floor, t0 + durationSec);
@@ -78,6 +79,9 @@ export function resetAudioContext(): void {
   }
 }
 
+/** O contexto da app, para quem monta os próprios sons (band.ts). */
+export const audioContext = (): AudioContext => getContext();
+
 /** Relógio do AudioContext (segundos), fonte de verdade para timing do modo Tap. */
 export function audioContextTime(): number {
   return getContext().currentTime;
@@ -97,6 +101,7 @@ export function playClick(atTimeSec?: number): OscillatorNode {
   osc.frequency.setValueAtTime(1500, t);
 
   // Envelope curtíssimo (clique), sem estalo.
+  gain.gain.value = 0.0001; // idem: ver playTone
   gain.gain.setValueAtTime(0.0001, t);
   gain.gain.exponentialRampToValueAtTime(0.25, t + 0.005);
   gain.gain.exponentialRampToValueAtTime(0.0001, t + 0.05);

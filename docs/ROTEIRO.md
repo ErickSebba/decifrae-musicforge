@@ -63,9 +63,9 @@ O que essa cifra real exige:
 | Sem compassos | a cifra inteira | O usuário informa; o app sugere um valor inicial |
 
 ### 2. Base que toca
-- **2a.** Som de acorde e de baixo sem distorção.
-- **2b.** Tocar com contagem, BPM e repetição de trecho, em 4/4, 3/4 e 6/8.
-- **2c.** Bateria simples.
+- [x] **2a.** Som de acorde e de baixo sem distorção.
+- [x] **2b.** Tocar com contagem, BPM e repetição de trecho, em 4/4, 3/4 e 6/8.
+- [x] **2c.** Bateria simples.
 
 **Pronta quando:** um trecho repete no andamento escolhido e o acorde aceso acompanha o som.
 

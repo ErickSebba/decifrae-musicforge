@@ -3,6 +3,15 @@
 O que foi feito em cada etapa, da mais nova para a mais antiga. Começa em 2026-12-26, com o fluxo
 contínuo; antes disso, veja os commits.
 
+## 2. Base que toca (2026-12-26)
+- **Feito:** 2a, sons de acorde, baixo e bateria; 2b, contagem, andamento, trecho e repetição, em
+  4/4, 3/4 e 6/8; 2c, bateria simples por compasso. O acorde que soa acende na cifra e no braço.
+- **Escolhas:** o andamento do estudo não muda o da música. Em 6/8 o BPM conta a semínima
+  pontuada. Acorde não entendido fica em silêncio, com a bateria.
+- **Medido em Chrome, fora do tempo real:** pico de 0,57 (o limite é 1), sem saltos bruscos.
+- **Defeito antigo corrigido:** o metrônomo e as notas podiam dar um estalo no ataque.
+- **Verificação:** pendente (testes H).
+
 ## 1c. Notas do acorde no braço e troca de tom (2026-12-26)
 - **Feito:** modo "Estudar" na música: cifra no tom escolhido, acorde anterior e próximo, braço com
   a função de cada nota (T, 3, ♭7...) ou o nome dela. Em acorde com barra, o destaque é o baixo.

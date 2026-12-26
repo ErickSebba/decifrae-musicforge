@@ -139,6 +139,24 @@ Antes: ter `cifra.txt` salva. Música salva abre em "Estudar"; "Conferir" mostra
 | G11 | Atualizar o banco: abrir com a cópia do banco real | Nada do usuário se perde; Músicas funciona |
 | G12 | Olhar em 800×600 e 1366×768 | O braço inteiro aparece e sobra espaço para ler a cifra |
 
+### H. Tocar a base (etapa 2)
+Antes: `cifra.txt` aberta em Estudar. O áudio só dá para conferir pelo que a tela mostra; não julgue o som.
+
+| ID | Fazer | Esperado |
+|---|---|---|
+| H1 | "Tocar base" com 80 BPM | Botão conta de 1 a 4, depois os acordes acendem na ordem, um a cada 3 s, com o braço junto |
+| H2 | Medir 8 trocas de acorde pelo relógio | Cada uma no tempo da duração dela; sem atraso acumulado |
+| H3 | Escolher um acorde no meio e tocar | Começa nele, depois da contagem |
+| H4 | Trecho = Refrão, com Repetir ligado | Depois do último acorde do Refrão volta ao primeiro, sem parar |
+| H5 | Desligar Repetir enquanto toca | Para no fim da volta |
+| H6 | Clicar em outro acorde enquanto toca | Pula para ele na hora |
+| H7 | Desligar e ligar Acordes, Baixo e Bateria enquanto toca | A música segue sem tropeço |
+| H8 | Em Conferir, trocar para 3/4 e 6/8 e tocar | Contagem de 3 e de 6; as trocas seguem a nova duração |
+| H9 | Mudar o tom, ir para Conferir ou para outro módulo enquanto toca | A base para; nada fica tocando (`app.errors` vazio) |
+| H10 | Acorde não entendido no caminho | A música passa por ele e continua |
+| H11 | Olhar em 800×600 enquanto toca | O acorde que soa fica sempre visível acima da barra |
+| H12 | Tocar por 3 minutos em repetição | Continua no tempo; nenhum erro |
+
 ## Registro das verificações
 
 O verificador acrescenta uma linha por rodada.
