@@ -58,6 +58,7 @@ describe.skipIf(!createSqlite)("músicas em SQLite real", () => {
       text: SHEET,
       timeSignature: { count: 6, unit: 8 },
       bpm: 72,
+      transpose: -3,
       ninthMode: "dominant",
       beats: [null, 1.5, null, null, 6, null],
     });
@@ -68,6 +69,18 @@ describe.skipIf(!createSqlite)("músicas em SQLite real", () => {
     const chords = songChords(readSong(reopened));
     expect(chords.map((c) => c.symbol)).toEqual(["G", "D9", "D4", "D", "C", "G"]);
     expect(chords[1].chord!.tones.map((t) => t.degree)).toContain("b7");
+  });
+
+  it("banco da versão anterior ganha a troca de tom sem perder músicas", async () => {
+    await createSong({ text: SHEET, bpm: 80 });
+    await db.execute("ALTER TABLE songs DROP COLUMN transpose");
+    await db.execute("DELETE FROM schema_migrations WHERE version = 3");
+    restartApp();
+    expect(await getSongs()).toMatchObject([{ title: "Canto de Exemplo", bpm: 80, transpose: 0 }]);
+    // Parou entre criar a coluna e registrar a versão: abrir de novo não quebra.
+    await db.execute("DELETE FROM schema_migrations WHERE version = 3");
+    restartApp();
+    expect(await getSongs()).toHaveLength(1);
   });
 
   it("corrigir um acorde e inserir outro mantém as durações dos demais", async () => {

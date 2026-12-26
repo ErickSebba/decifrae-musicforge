@@ -481,6 +481,9 @@
     white-space: nowrap;
     color: var(--color-lilac);
   }
+  .chord {
+    scroll-margin-block: 6rem 20rem; /* a barra de baixo, com o braço, cobre a tela */
+  }
   .chord:hover {
     border-color: var(--edge);
   }
@@ -801,6 +804,15 @@
   }
   .fret-pos-root text {
     fill: var(--color-on-light);
+  }
+  /* Nota que quem acompanha costuma omitir: só o contorno. */
+  .fret-pos-optional .fret-mark,
+  .fret-pos-optional:hover .fret-mark {
+    fill: var(--color-surface);
+    stroke: var(--color-lilac);
+  }
+  .fret-pos-optional text {
+    fill: var(--color-lilac);
   }
   .fret-pos:focus-visible .fret-mark {
     stroke: var(--color-snow);

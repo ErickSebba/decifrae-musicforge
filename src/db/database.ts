@@ -71,9 +71,20 @@ async function migrateStudyTrackToBooks(db: Database): Promise<void> {
   }
 }
 
+/**
+ * v3 (roteiro 1c): tom escolhido para tocar, em semitons a partir do escrito. Se o app fechou
+ * entre o ALTER e o registro da versão, a coluna já existe.
+ */
+async function addSongTranspose(db: Database): Promise<void> {
+  const columns = await db.select<{ name: string }[]>("SELECT name FROM pragma_table_info('songs')");
+  if (columns.some((c) => c.name === "transpose")) return;
+  await db.execute("ALTER TABLE songs ADD COLUMN transpose INTEGER NOT NULL DEFAULT 0");
+}
+
 const MIGRATIONS: Migration[] = [
   { version: 1, run: migrateTapProgress },
   { version: 2, run: migrateStudyTrackToBooks },
+  { version: 3, run: addSongTranspose },
 ];
 
 async function runMigrations(db: Database): Promise<void> {

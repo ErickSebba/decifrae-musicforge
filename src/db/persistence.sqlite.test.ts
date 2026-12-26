@@ -111,7 +111,7 @@ describe.skipIf(!createSqlite)("persistência em SQLite real", () => {
       const versions = await db.select<{ version: number }[]>(
         "SELECT version FROM schema_migrations ORDER BY version"
       );
-      expect(versions.map((v) => v.version)).toEqual([1, 2]);
+      expect(versions.map((v) => v.version)).toEqual([1, 2, 3]);
       expect(await getStudyBooks()).toHaveLength(6);
     });
 

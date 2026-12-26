@@ -1,6 +1,7 @@
 import { useMemo, useRef, useState, type KeyboardEvent } from "react";
 import { playNoteByName } from "../engine/audio-engine";
 import { noteAtFret, parseNote, pitchClassName, pitchClassOf } from "../engine/note-utils";
+import { describeMark, type FretMark } from "../engine/chord-fretboard";
 import type { FretPosition } from "../engine/theory-tex";
 
 export interface FretboardProps {
@@ -17,6 +18,13 @@ export interface FretboardProps {
    * nota que soa durante o playback. Também é comparada por classe de altura.
    */
   focusNote?: string | null;
+  /**
+   * Notas de um acorde com a função de cada uma. Quando vem, substitui os destaques acima e
+   * as posições fora do acorde ficam sem texto.
+   */
+  marks?: readonly FretMark[];
+  /** O que escrever nas posições de `marks`: a função ("T", "3") ou o nome da nota. */
+  markText?: "role" | "note";
   /**
    * Disparado ao clicar numa posição, com o nome completo da nota (ex.: 'A1') e a
    * posição exata (corda/casa — 2.6, usada pela tablatura do editor de frases).
@@ -43,6 +51,8 @@ export function Fretboard({
   showNoteNames = true,
   highlightedNotes = [],
   focusNote = null,
+  marks,
+  markText = "role",
   onNotePlayed,
 }: FretboardProps) {
   const stringCount = tuning.length;
@@ -54,6 +64,10 @@ export function Fretboard({
   const highlightSet = useMemo(
     () => new Set(highlightedNotes.map((n) => pitchClassOf(n))),
     [highlightedNotes]
+  );
+  const markByClass = useMemo(
+    () => marks && new Map(marks.map((m) => [pitchClassOf(m.note), m])),
+    [marks]
   );
   // Se a afinação ou o nº de casas diminuir, a parada de Tab continua existindo.
   const tabStop = {
@@ -182,8 +196,10 @@ export function Fretboard({
           const note = noteAtFret(openNote, fret);
           const name = pitchClassName(note);
           const pitchClass = pitchClassOf(name);
-          const highlighted = highlightSet.has(pitchClass);
-          const focused = highlighted && pitchClass === focusClass;
+          const mark = markByClass?.get(pitchClass);
+          const highlighted = markByClass ? !!mark : highlightSet.has(pitchClass);
+          const focused = markByClass ? mark?.kind === "main" : highlighted && pitchClass === focusClass;
+          const text = !markByClass ? name : markText === "role" ? mark?.label : mark?.note;
           const cx = noteX(fret);
           const cy = stringY(i);
           const cellLeft = fret === 0 ? 0 : fretWireX(fret - 1);
@@ -199,10 +215,10 @@ export function Fretboard({
             <g
               key={`${i}-${fret}`}
               role="button"
-              aria-label={`${openNote} traste ${fret} — ${note}`}
+              aria-label={`${openNote} traste ${fret} — ${note}${mark ? `, ${describeMark(mark)}` : ""}`}
               tabIndex={tabStop.stringIndex === i && tabStop.fret === fret ? 0 : -1}
               data-pos={`${i}-${fret}`}
-              className={`fret-pos ${fret === 0 ? "fret-pos-open" : ""} ${focused ? "fret-pos-on fret-pos-root" : highlighted ? "fret-pos-on" : ""}`}
+              className={`fret-pos ${fret === 0 ? "fret-pos-open" : ""} ${focused ? "fret-pos-on fret-pos-root" : highlighted ? "fret-pos-on" : ""} ${mark?.kind === "optional" ? "fret-pos-optional" : ""}`}
               onClick={() => {
                 setCursor({ stringIndex: i, fret });
                 handlePlay();
@@ -226,7 +242,7 @@ export function Fretboard({
               <circle className="fret-mark" cx={cx} cy={cy} r={NOTE_RADIUS} />
               {showNoteNames && (
                 <text x={cx} y={cy + 1} textAnchor="middle" dominantBaseline="central">
-                  {name}
+                  {text}
                 </text>
               )}
             </g>

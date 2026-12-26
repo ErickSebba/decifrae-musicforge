@@ -12,6 +12,7 @@ import {
   SONG_TIME_SIGNATURES,
   type BeatOverrides,
 } from "../engine/song-chart";
+import { TRANSPOSE_MAX } from "../engine/song-key";
 import { initDb } from "./database";
 import { failIfDesktop, type DbOperation } from "./failure";
 
@@ -42,6 +43,8 @@ export interface Song {
   ninthMode: NinthMode;
   /** Uma posição por acorde de songChords(); null = duração sugerida. */
   beats: BeatOverrides;
+  /** Tom para tocar, em semitons a partir do escrito; 0 = como está na cifra. */
+  transpose: number;
   createdAt: string;
   updatedAt: string;
 }
@@ -58,6 +61,7 @@ export interface SongInput {
   bpm?: number | null;
   ninthMode?: NinthMode;
   beats?: BeatOverrides;
+  transpose?: number;
 }
 
 interface SongRow {
@@ -71,6 +75,7 @@ interface SongRow {
   sheet_text: string;
   ninth_mode: string;
   beats: string;
+  transpose: number;
   created_at: string;
   updated_at: string;
 }
@@ -110,6 +115,7 @@ function rowToSong(row: SongRow): Song {
     text: row.sheet_text,
     ninthMode: row.ninth_mode === "dominant" ? "dominant" : "added",
     beats: realignBeats(saved.symbols, symbolsOf(row.sheet_text), saved.beats),
+    transpose: row.transpose,
     createdAt: row.created_at,
     updatedAt: row.updated_at,
   };
@@ -128,6 +134,9 @@ function validated(song: Song): Song {
   }
   if (song.bpm !== null && !(song.bpm >= SONG_BPM_MIN && song.bpm <= SONG_BPM_MAX)) {
     throw new Error(`BPM deve ficar entre ${SONG_BPM_MIN} e ${SONG_BPM_MAX}`);
+  }
+  if (!Number.isInteger(song.transpose) || Math.abs(song.transpose) > TRANSPOSE_MAX) {
+    throw new Error("Mudança de tom inválida");
   }
   if (song.beats.length !== symbolsOf(song.text).length) {
     throw new Error("As durações não correspondem aos acordes da cifra");
@@ -154,8 +163,8 @@ async function writeSong(song: Song): Promise<void> {
     await db.execute(
       `INSERT OR REPLACE INTO songs
          (id, title, artist, song_key, time_count, time_unit, bpm, sheet_text, ninth_mode, beats,
-          created_at, updated_at)
-       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)`,
+          transpose, created_at, updated_at)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13)`,
       [
         song.id,
         song.title,
@@ -167,6 +176,7 @@ async function writeSong(song: Song): Promise<void> {
         song.text,
         song.ninthMode,
         JSON.stringify({ symbols: symbolsOf(song.text), beats: song.beats }),
+        song.transpose,
         song.createdAt,
         song.updatedAt,
       ]
@@ -206,6 +216,7 @@ export async function createSong(input: SongInput): Promise<Song> {
     text,
     ninthMode: input.ninthMode ?? "added",
     beats: input.beats ?? songChords(sheet).map(() => null),
+    transpose: input.transpose ?? 0,
     createdAt: now,
     updatedAt: now,
   });
@@ -228,6 +239,7 @@ export async function updateSong(id: string, patch: Partial<SongInput>): Promise
     ninthMode: patch.ninthMode ?? current.ninthMode,
     text,
     beats: patch.beats ?? realignBeats(symbolsOf(current.text), symbolsOf(text), current.beats),
+    transpose: patch.transpose ?? current.transpose,
     updatedAt: new Date().toISOString(),
   });
   await writeSong(song);

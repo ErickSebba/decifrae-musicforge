@@ -42,10 +42,10 @@
 
 ### 1. Cifra na tela
 - [x] **1a.** Tipo geral de acorde (sétimas, sus, nona, baixo separado) e leitor de cifra: `src/engine/chord.ts` e `chord-sheet.ts`, ainda sem tela.
-- [ ] **1b.** Colar, conferir, informar compasso e duração dos acordes, salvar.
+- [x] **1b.** Colar, conferir, informar compasso e duração dos acordes, salvar.
   - [x] **1b-1.** Sem tela: duração sugerida e ajustada, correção de acorde e gravação no banco (`song-chart.ts`, `src/db/songs.ts`).
   - [x] **1b-2.** Telas de lista, colagem e conferência (`pages/Songs.tsx`, `components/SongEditor.tsx`). "Partituras" virou "Músicas".
-- [ ] **1c.** Notas do acorde no braço, por função, e troca de tom.
+- [x] **1c.** Notas do acorde no braço, por função, e troca de tom (`SongStudy.tsx`, `song-key.ts`, `chord-fretboard.ts`).
 
 **Pronta quando:** "Glória a Deus nas Alturas" é colada, nenhum acorde se perde, a tablatura fica separada e a música reabre depois de fechar o app.
 

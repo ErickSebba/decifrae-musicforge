@@ -26,14 +26,21 @@ import {
 } from "../engine/song-draft";
 import { useAppStore } from "../store/useAppStore";
 import { SheetLines } from "./SheetLines";
+import { SongStudy } from "./SongStudy";
 import { Button, Deck, Segmented } from "./ui";
 
 const signatureId = (ts: SongDraft["timeSignature"]) => `${ts.count}/${ts.unit}`;
 const SIGNATURES = SONG_TIME_SIGNATURES.map((ts) => ({ id: signatureId(ts), label: signatureId(ts) }));
 
-/** Conferência da cifra: dados da música, acordes sobre a letra e duração de cada um. */
+/**
+ * Música aberta. "Conferir" mostra a cifra como foi escrita, para corrigir; "Estudar" mostra
+ * no tom escolhido, com o braço. Música já guardada abre em Estudar.
+ */
 export function SongEditor({ draft }: { draft: SongDraft }) {
   const setSongDraft = useAppStore((s) => s.setSongDraft);
+  const [view, setView] = useState<"study" | "review">(
+    draft.stored && !hasUnsaved(draft) ? "study" : "review"
+  );
   const [selected, setSelected] = useState<number | null>(null);
   const [error, setError] = useState("");
   const [saving, setSaving] = useState(false);
@@ -108,6 +115,26 @@ export function SongEditor({ draft }: { draft: SongDraft }) {
     else setSongDraft(null);
   };
 
+  const errorMessage = error && (
+    <p role="alert" className="w-full font-semibold text-bad">
+      {error}
+    </p>
+  );
+  const saveControls = (
+    <>
+          <span role="status" className="text-sm text-fg-soft">
+            {saving ? "Salvando…" : textEdit !== null && textEdit !== text ? "Texto não aplicado" : draft.dirty ? "Não salva" : "Salva"}
+          </span>
+          <Button
+            look="primary"
+            disabled={saving || !draft.dirty || textEdit !== null}
+            onClick={() => void save()}
+          >
+            Salvar música
+          </Button>
+    </>
+  );
+
   return (
     <div className="page">
       <div className="flex flex-wrap items-center gap-3">
@@ -129,6 +156,26 @@ export function SongEditor({ draft }: { draft: SongDraft }) {
         )}
       </div>
 
+      <div className="flex flex-wrap items-center gap-3">
+        <Segmented
+          label="Modo"
+          options={[
+            { id: "study", label: "Estudar", disabled: textEdit !== null },
+            { id: "review", label: "Conferir" },
+          ]}
+          value={view}
+          onChange={setView}
+        />
+        {view === "study" && draft.dirty && saveControls}
+      </div>
+
+      {view === "study" ? (
+        <>
+          {errorMessage}
+          <SongStudy draft={draft} onTranspose={(transpose) => patch({ transpose })} />
+        </>
+      ) : (
+        <>
       <section className="panel flex flex-wrap items-end gap-4 px-5 py-4" aria-label="Dados da música">
         <label className="field-label min-w-48 flex-2">
           Título
@@ -181,8 +228,8 @@ export function SongEditor({ draft }: { draft: SongDraft }) {
 
       {sheet.capo !== null && sheet.capo > 0 && (
         <p className="text-sm text-fg-soft">
-          A cifra pede capotraste na casa {sheet.capo}: o violão soa {sheet.capo}{" "}
-          {sheet.capo === 1 ? "semitom" : "semitons"} acima dos acordes escritos.
+          A cifra pede capotraste na casa {sheet.capo}. Em Estudar, os acordes aparecem no tom que
+          soa. Aqui eles ficam como foram escritos.
         </p>
       )}
 
@@ -299,29 +346,18 @@ export function SongEditor({ draft }: { draft: SongDraft }) {
             onBeats={(value) => attempt(() => changeBeats(draft, current.index, value))}
           />
         )}
-        {error && (
-          <p role="alert" className="w-full font-semibold text-bad">
-            {error}
-          </p>
-        )}
+        {errorMessage}
         <div className="ml-auto flex flex-wrap items-center gap-3">
           {unknown.length > 0 && textEdit === null && (
             <Button onClick={fixNext}>
               {unknown.length === 1 ? "1 acorde não entendido" : `${unknown.length} acordes não entendidos`}
             </Button>
           )}
-          <span role="status" className="text-sm text-fg-soft">
-            {saving ? "Salvando…" : textEdit !== null && textEdit !== text ? "Texto não aplicado" : draft.dirty ? "Não salva" : "Salva"}
-          </span>
-          <Button
-            look="primary"
-            disabled={saving || !draft.dirty || textEdit !== null}
-            onClick={() => void save()}
-          >
-            Salvar música
-          </Button>
+          {saveControls}
         </div>
       </Deck>
+        </>
+      )}
     </div>
   );
 }

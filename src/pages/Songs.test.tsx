@@ -50,6 +50,12 @@ async function save() {
   await screen.findByText("Salva");
 }
 
+/** Em Estudar, o botão de salvar some quando não há o que gravar. */
+async function saveInStudy() {
+  fireEvent.click(button("Salvar música"));
+  await waitFor(() => expect(screen.queryByRole("button", { name: "Salvar música" })).toBeNull());
+}
+
 describe("Músicas: colar", () => {
   it("sem músicas, explica o que fazer", async () => {
     render(<Songs />);
@@ -167,6 +173,7 @@ describe("Músicas: guardar", () => {
     expect(button("Salvar música")).toBeDisabled();
     fireEvent.click(button("Voltar à lista"));
     fireEvent.click(await screen.findByRole("button", { name: /^Rua de Teste/ }));
+    fireEvent.click(button("Conferir"));
     expect(screen.getByLabelText("BPM")).toHaveValue("72");
     expect(button("Em, 8 tempos, duração ajustada")).toBeInTheDocument();
   });
@@ -268,5 +275,60 @@ describe("Músicas: guardar", () => {
     fireEvent.click(button("Sim, excluir"));
     expect(await screen.findByText("Nenhuma música ainda")).toBeInTheDocument();
     expect(await getSongs()).toEqual([]);
+  });
+});
+
+describe("Músicas: estudar", () => {
+  const study = () => {
+    paste();
+    fireEvent.click(button("Estudar"));
+  };
+  const at = (position: string) => document.querySelector(`[data-pos="${position}"]`)!;
+
+  it("mostra a função das notas do acorde no braço, e o nome se pedir", () => {
+    study();
+    fireEvent.click(button("Em, 4 tempos"));
+    expect(at("0-0")).toHaveTextContent("T"); // corda E solta
+    expect(at("0-3")).toHaveTextContent("♭3"); // G
+    expect(at("0-1")).toHaveTextContent(/^$/); // F não é do acorde
+    fireEvent.click(button("Nota"));
+    expect(at("0-3")).toHaveTextContent("G");
+  });
+
+  it("anda de acorde em acorde", () => {
+    study();
+    const now = () => screen.getByRole("status", { name: "Acorde atual" }).textContent;
+    expect(now()).toBe("G");
+    expect(button("Acorde anterior")).toBeDisabled();
+    fireEvent.click(button("Próximo acorde"));
+    expect(now()).toBe("D9");
+  });
+
+  it("muda o tom, guarda e volta ao escrito sem mexer na cifra", async () => {
+    study();
+    fireEvent.click(button("Meio tom acima"));
+    fireEvent.click(button("Meio tom acima"));
+    expect(screen.getByTestId("tom")).toHaveTextContent("A");
+    expect(button("F#m, 4 tempos")).toBeInTheDocument();
+    await saveInStudy();
+    expect((await getSongs())[0]).toMatchObject({ transpose: 2, key: "G" });
+    fireEvent.click(button("Conferir"));
+    expect(button("Em, 4 tempos")).toBeInTheDocument();
+    fireEvent.click(button("Estudar"));
+    fireEvent.click(button("Voltar ao tom da cifra"));
+    expect(button("Em, 4 tempos")).toBeInTheDocument();
+  });
+
+  it("acorde não entendido aponta para a correção", () => {
+    study();
+    fireEvent.click(button(/^C7x/));
+    expect(screen.getByText(/Corrija em Conferir/)).toBeInTheDocument();
+  });
+
+  it("capotraste: já abre no tom que soa", () => {
+    paste("Tom: A (forma dos acordes no tom de G)\nCapotraste na 2ª casa\n\nG  Em");
+    fireEvent.click(button("Estudar"));
+    expect(screen.getByTestId("tom")).toHaveTextContent("A");
+    expect(button("F#m, 4 tempos")).toBeInTheDocument();
   });
 });

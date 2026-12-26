@@ -106,7 +106,7 @@ Antes: menu Músicas, "Colar cifra", colar `cifra.txt`, "Ler cifra".
 | F8 | Trocar para 3/4 e para 6/8 | O que não foi ajustado passa a 3 tempos ou 6 colcheias; volta em 4/4 |
 | F9 | Escolher D9 e alternar "Só a nona" e "Nona e sétima" | Notas D F# A E; depois D F# A C E |
 | F10 | "Editar texto", pôr um acorde novo na Intro, "Aplicar texto" | O novo entra; as durações ajustadas dos outros continuam |
-| F11 | Pôr BPM 72, salvar, voltar, fechar o app, reabrir com `--manter` | A música reabre com correção, durações e BPM |
+| F11 | Pôr BPM 72, salvar, voltar, fechar o app, reabrir com `--manter` | A música reabre em Estudar; em Conferir estão a correção, as durações e o BPM |
 | F12 | Mudar o título e "Voltar à lista" | Pergunta antes de descartar; "Continuar aqui" mantém tudo |
 | F13 | Colar uma cifra, ir a outro módulo sem salvar e voltar | O rascunho continua aberto |
 | F14 | Salvar sem título; depois com BPM 5 | Cada erro diz o motivo e nada é gravado |
@@ -120,6 +120,24 @@ Antes: menu Músicas, "Colar cifra", colar `cifra.txt`, "Ler cifra".
 | F22 | Prender o banco por 3 s, salvar música nova, ir ao Início, voltar e salvar de novo | Uma música só |
 | F23 | Título de 300 letras sem espaço | Quebra em linhas; nada rola para o lado nem cobre botões, também na lista |
 | A6 | Rolar até o fim em Diário, Progresso e Músicas | Uma barra de rolagem só; o menu não se move |
+
+### G. Estudar uma música (etapa 1c)
+Antes: ter `cifra.txt` salva. Música salva abre em "Estudar"; "Conferir" mostra a tela da parte F.
+
+| ID | Fazer | Esperado |
+|---|---|---|
+| G1 | Abrir a música e clicar em Em7 | No braço: E = T, G = ♭3, B = 5, D = ♭7 em todas as casas; nada escrito nas outras |
+| G2 | Clicar em D9 | F# só com contorno, e o texto diz que pode faltar |
+| G3 | Clicar em G/B | O destaque mais forte está no B, não no G |
+| G4 | Trocar "Função" por "Nota" | Os mesmos pontos mostram E, G, B, D |
+| G5 | Clicar em uma casa do braço | Nenhum erro; o acorde escolhido não muda |
+| G6 | "Próximo acorde" do primeiro ao último | A página acompanha e o acorde escolhido nunca fica atrás da barra |
+| G7 | Subir 2 meios tons | "Tocar em A"; G vira A, D9 vira E9, G/B vira A/C#; a tablatura não muda e há um aviso |
+| G8 | Salvar, fechar, reabrir com `--manter` | Continua em A; em Conferir, a cifra está como foi escrita, em G |
+| G9 | "Voltar ao tom da cifra" | Todos os acordes iguais aos originais |
+| G10 | Colar `Tom: A (forma dos acordes no tom de G)`, `Capotraste na 2ª casa`, `G  D  Em` (uma por linha) e abrir Estudar | Já aparece em A, com A, E e F#m |
+| G11 | Atualizar o banco: abrir com a cópia do banco real | Nada do usuário se perde; Músicas funciona |
+| G12 | Olhar em 800×600 e 1366×768 | O braço inteiro aparece e sobra espaço para ler a cifra |
 
 ## Registro das verificações
 

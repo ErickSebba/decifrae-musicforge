@@ -38,6 +38,8 @@ export interface SongDraft {
   text: string;
   ninthMode: NinthMode;
   beats: BeatOverrides;
+  /** Tom para tocar, em semitons a partir do escrito. */
+  transpose: number;
   /** Texto aberto para edição e ainda não aplicado; null = editor de texto fechado. */
   editingText: string | null;
   /** Há mudança que ainda não foi gravada. */
@@ -54,6 +56,7 @@ interface SavedSong {
   text: string;
   ninthMode: NinthMode;
   beats: BeatOverrides;
+  transpose: number;
 }
 
 const symbolsOf = (text: string) => songChords(parseChordSheet(text)).map((c) => c.symbol);
@@ -77,6 +80,7 @@ export function draftFromText(raw: string, id: string): SongDraft {
     text,
     ninthMode: "added",
     beats: chords.map(() => null),
+    transpose: (sheet.capo ?? 0) % 12, // com capotraste, a música soa acima do que está escrito
     editingText: null,
     dirty: true,
   };
@@ -94,6 +98,7 @@ export function draftFromSong(song: SavedSong): SongDraft {
     text: song.text,
     ninthMode: song.ninthMode,
     beats: song.beats,
+    transpose: song.transpose,
     editingText: null,
     dirty: false,
   };
@@ -105,7 +110,7 @@ export const hasUnsaved = (draft: SongDraft) =>
 
 /** Campos no formato de gravação. BPM que não é número segue como NaN e a gravação recusa. */
 export function draftToInput(draft: SongDraft) {
-  const { title, artist, timeSignature, text, ninthMode, beats } = draft;
+  const { title, artist, timeSignature, text, ninthMode, beats, transpose } = draft;
   const bpm = draft.bpm.trim().replace(",", ".");
   return {
     title,
@@ -114,6 +119,7 @@ export function draftToInput(draft: SongDraft) {
     text,
     ninthMode,
     beats,
+    transpose,
     key: draft.key.trim() || null,
     bpm: bpm === "" ? null : Number(bpm),
   };
