@@ -36,7 +36,12 @@ contínuo; antes disso, veja os commits.
   exigência. Linha escrita em um tom acompanha a troca de tom. A gravação fica só neste computador,
   uma por música, e é independente da base (acertar as duas é da etapa 10).
 - **Banco:** migração 4 acrescenta `songs.lines`, sem mexer no que existe.
-- **Verificação:** pendente (testes I e J).
+- **Verificação (agente):** 14 de 16 na linha e 8 de 8 na gravação. Não aprovada.
+- **Corrigido:** inverter seções no texto trocava as linhas de lugar; linha de 4/4 estourava em 3/4 e
+  6/8; "Desfazer" mexia em outra seção sem mostrar; arquivo que não é áudio apagava a gravação
+  boa; tocando em 800×600, a tela voltava para a grade. A linha de seção apagada já volta desde a
+  etapa 4.
+- **Reverificação:** pendente (I9, I14, I17 a I20, J9).
 
 ## 2. Base que toca (2026-12-26)
 - **Feito:** 2a, sons de acorde, baixo e bateria; 2b, contagem, andamento, trecho e repetição, em
@@ -45,7 +50,7 @@ contínuo; antes disso, veja os commits.
   pontuada. Acorde não entendido fica em silêncio, com a bateria.
 - **Medido em Chrome, fora do tempo real:** pico de 0,57 (o limite é 1), sem saltos bruscos.
 - **Defeito antigo corrigido:** o metrônomo e as notas podiam dar um estalo no ataque.
-- **Verificação:** pendente (testes H).
+- **Verificação (agente):** 12 de 12. Aprovada.
 
 ## 1c. Notas do acorde no braço e troca de tom (2026-12-26)
 - **Feito:** modo "Estudar" na música: cifra no tom escolhido, acorde anterior e próximo, braço com
@@ -53,7 +58,7 @@ contínuo; antes disso, veja os commits.
 - **Escolhas:** o texto da cifra nunca muda; guarda-se só a distância em semitons. Com capotraste, a
   música já abre no tom que soa. A tablatura fica no tom escrito, com aviso.
 - **Banco:** migração 3 acrescenta `songs.transpose`, sem mexer no que existe.
-- **Verificação:** pendente (testes G).
+- **Verificação (agente):** 12 de 12. Aprovada.
 
 ## 1b-2. Telas de Músicas (2026-12-26)
 - **Feito:** lista, colagem e conferência da cifra: correção de acorde, duração por acorde e por

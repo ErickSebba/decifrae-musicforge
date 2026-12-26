@@ -13,6 +13,8 @@ vi.mock("../db/recordings", async (original) => ({
 
 const file = new File(["x"], "cover.mp3", { type: "audio/mpeg" });
 const button = (name: string) => screen.getByRole("button", { name });
+/** O navegador consegue abrir o arquivo escolhido? */
+let opens = true;
 const element = () => document.querySelector("audio")!;
 
 beforeEach(() => {
@@ -22,6 +24,11 @@ beforeEach(() => {
   URL.revokeObjectURL = vi.fn();
   // O jsdom não toca áudio: só o estado pausado ou tocando.
   let paused = true;
+  opens = true;
+  vi.spyOn(HTMLMediaElement.prototype, "load").mockImplementation(function (this: HTMLMediaElement) {
+    if (opens) fireEvent.loadedMetadata(this);
+    else fireEvent.error(this);
+  });
   vi.spyOn(HTMLMediaElement.prototype, "paused", "get").mockImplementation(() => paused);
   vi.spyOn(HTMLMediaElement.prototype, "play").mockImplementation(async function (this: HTMLMediaElement) {
     paused = false;
@@ -85,6 +92,18 @@ describe("gravação junto da música", () => {
     await choose();
     expect(screen.getByRole("alert")).toHaveTextContent("Não foi possível guardar");
     expect(button("Tocar gravação")).toBeEnabled();
+  });
+  it("arquivo que não abre não apaga a gravação que já estava aqui", async () => {
+    await choose();
+    vi.mocked(saveRecording).mockClear();
+    opens = false;
+    const wrong = new File(["x"], "letra.txt", { type: "text/plain" });
+    await act(async () => {
+      fireEvent.change(screen.getByLabelText("Arquivo de áudio"), { target: { files: [wrong] } });
+    });
+    expect(screen.getByRole("alert")).toHaveTextContent('Não foi possível abrir "letra.txt"');
+    expect(saveRecording).not.toHaveBeenCalled();
+    expect(screen.getByTitle("cover.mp3")).toBeInTheDocument();
   });
   it("tirar apaga do computador", async () => {
     await choose();

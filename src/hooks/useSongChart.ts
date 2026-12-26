@@ -1,6 +1,6 @@
 import { useMemo } from "react";
 import { BASS_4_STRING } from "../config/instrument";
-import { activeLine, barsAt, lineNotes, type LineNote } from "../engine/bass-line";
+import { activeLine, barsAt, fitBars, lineNotes, type LineNote } from "../engine/bass-line";
 import { buildSongChart, type ChartSection } from "../engine/song-chart";
 import { readDraft, type SongDraft } from "../engine/song-draft";
 import { shiftKey, transposeSheet, writtenKey } from "../engine/song-key";
@@ -25,7 +25,7 @@ export function useSongChart(draft: SongDraft) {
       chart.map((section, i): LineNote[] | null => {
         const line = activeLine(lines, i);
         if (!line) return null;
-        const notes = lineNotes(barsAt(line, transpose, BASS_4_STRING), timeSignature, sectionBeatsOf(section));
+        const notes = lineNotes(fitBars(barsAt(line, transpose, BASS_4_STRING), timeSignature), timeSignature, sectionBeatsOf(section));
         return notes.length > 0 ? notes : null;
       }),
     [chart, lines, transpose, timeSignature]

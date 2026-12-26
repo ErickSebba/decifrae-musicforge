@@ -10,6 +10,7 @@ import {
   changeFigure,
   changePitch,
   chooseVersion,
+  fitBars,
   isEmptyLine,
   isRest,
   lineNotes,
@@ -81,7 +82,7 @@ export function SongLine({ draft, onLines }: { draft: SongDraft; onLines: (lines
   const [cursor, setCursor] = useState<LineCursor>(START);
   const [figure, setFigure] = useState<FigureId>("seminima");
   const [lock, setLock] = useState<Lock>("none");
-  const [past, setPast] = useState<BassLine[][]>([]);
+  const [past, setPast] = useState<{ lines: BassLine[]; section: number; cursor: LineCursor }[]>([]);
   const [bpm, setBpm] = useState(() => studyBpm(draft));
   const [loop, setLoop] = useState(true);
 
@@ -89,7 +90,8 @@ export function SongLine({ draft, onLines }: { draft: SongDraft; onLines: (lines
   const count = barCount(total, ts);
   const barLen = beatsPerBar(ts);
   const line = activeLine(lines, chosen);
-  const bars = useMemo(() => (line ? barsAt(line, transpose, BASS_4_STRING) : []), [line, transpose]);
+  const written = useMemo(() => (line ? barsAt(line, transpose, BASS_4_STRING) : []), [line, transpose]);
+  const bars = useMemo(() => fitBars(written, ts), [written, ts]);
 
   const chords = useMemo(() => lineChords(section), [section]);
   const after = chart.slice(chosen + 1).find((s) => s.chords.length > 0)?.chords[0].placed.chord ?? null;
@@ -121,18 +123,23 @@ export function SongLine({ draft, onLines }: { draft: SongDraft; onLines: (lines
   useEffect(() => () => stopRef.current(), [backing]);
   const sounding = beat === null ? undefined : reading.notes.find((n) => beat >= n.beat && beat < n.beat + n.beats);
 
+  const remember = () => setPast([...past.slice(-49), { lines, section: chosen, cursor }]);
   /** Grava a mudança no rascunho; em outro tom, a linha passa a valer no tom atual. */
   const store = (next: LineBar[]) => {
-    setPast([...past.slice(-49), lines]);
+    remember();
     const changed: BassLine = line
       ? { ...line, transpose, bars: next }
       : { id: crypto.randomUUID(), section: chosen, name: "Versão 1", transpose, bars: next, active: true };
     onLines(line ? lines.map((l) => (l === line ? changed : l)) : [...lines, changed]);
   };
   const undo = () => {
-    onLines(past[past.length - 1]);
+    // Volta também à seção em que a mudança foi feita, para ela aparecer.
+    const last = past[past.length - 1];
+    onLines(last.lines);
     setPast(past.slice(0, -1));
-    setCursor(START);
+    if (last.section !== chosen) setLock("none");
+    setChosen(last.section);
+    setCursor(last.cursor);
   };
 
   // O cursor pode ter ficado além do fim depois de desfazer ou de mudar a duração da seção.
@@ -149,8 +156,26 @@ export function SongLine({ draft, onLines }: { draft: SongDraft; onLines: (lines
   // A barra com o braço cobre boa parte da janela: a grade acompanha o ponto em uso.
   const shown = sounding ?? at;
   const shownId = `line-${shown.bar}-${shown.step}`;
+  // Tocando, quem rola a tela para ler a pauta não é puxado de volta à grade.
+  const follow = useRef(true);
+  const scrolledTo = useRef(0);
+  const { playing } = player;
   useEffect(() => {
-    document.getElementById(shownId)?.scrollIntoView?.({ block: "nearest" });
+    follow.current = true;
+    const page = document.getElementById("line-grid")?.closest("main");
+    if (!playing || !page) return;
+    scrolledTo.current = page.scrollTop;
+    const onScroll = () => {
+      if (Math.abs(page.scrollTop - scrolledTo.current) > 2) follow.current = false;
+    };
+    page.addEventListener("scroll", onScroll);
+    return () => page.removeEventListener("scroll", onScroll);
+  }, [playing]);
+  useEffect(() => {
+    if (!follow.current) return;
+    const step = document.getElementById(shownId);
+    step?.scrollIntoView?.({ block: "nearest" });
+    scrolledTo.current = step?.closest("main")?.scrollTop ?? 0;
   }, [shownId, chosen, bars]);
 
   const write = (chosenFigure: FigureId, note: { midi: number; string: number } | null) => {
@@ -212,7 +237,7 @@ export function SongLine({ draft, onLines }: { draft: SongDraft; onLines: (lines
   const versions = lines.filter((l) => l.section === chosen);
   const stray = lines.filter((l) => l.section === null);
   const change = (next: BassLine[]) => {
-    setPast([...past.slice(-49), lines]);
+    remember();
     onLines(next);
     setCursor(START);
   };
@@ -273,7 +298,7 @@ export function SongLine({ draft, onLines }: { draft: SongDraft; onLines: (lines
               Preencher com a tônica
             </Button>
             {copies.map((c) => (
-              <Button key={c.index} onClick={() => store(barsAt(c.source, transpose, BASS_4_STRING))}>
+              <Button key={c.index} onClick={() => store(fitBars(barsAt(c.source, transpose, BASS_4_STRING), ts))}>
                 Copiar de {c.name}
               </Button>
             ))}
@@ -281,7 +306,7 @@ export function SongLine({ draft, onLines }: { draft: SongDraft; onLines: (lines
         </section>
       )}
 
-      <section className="panel flex flex-col gap-3 px-5 py-4" aria-label="Compassos">
+      <section id="line-grid" className="panel flex flex-col gap-3 px-5 py-4" aria-label="Compassos">
         <div className="flex flex-wrap items-center gap-2 text-sm">
           <select
             className="field text-sm"
@@ -427,6 +452,12 @@ export function SongLine({ draft, onLines }: { draft: SongDraft; onLines: (lines
             );
           })}
         </div>
+        {bars !== written && (
+          <p className="text-sm text-notice">
+            Esta linha foi escrita em outro compasso, e o que não cabe neste não toca. Voltando ao
+            compasso anterior, ela volta inteira; se você mudar algo aqui, fica como está na tela.
+          </p>
+        )}
         {hidden && (
           <p className="text-sm text-notice">
             A linha tem compassos além do fim da seção. Eles ficam guardados, mas não tocam.
@@ -504,6 +535,7 @@ export function SongLine({ draft, onLines }: { draft: SongDraft; onLines: (lines
                 : room <= 0
               ? "Compasso cheio. Escolha uma nota para trocar."
               : `${current ? "Trocar nota" : "Próxima nota"}: compasso ${at.bar + 1}, em ${chordHere?.symbol}`}
+          {chordShown && !chordShown.chord && " Acorde não entendido: corrija em Conferir."}
         </p>
         <div className="seg seg-tight" role="group" aria-label="Duração">
           {LINE_FIGURES.map(([f, short]) => (

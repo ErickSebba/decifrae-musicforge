@@ -75,6 +75,57 @@ describe("editor da linha", () => {
     expect(labels(1)[0]).toBe("pausa");
   });
 
+  it("desfazer volta à seção em que a mudança foi feita", async () => {
+    await open();
+    fret("E1", 3);
+    fireEvent.change(screen.getByLabelText("Trecho"), { target: { value: "1" } });
+    click("Desfazer");
+    expect((screen.getByLabelText("Trecho") as HTMLSelectElement).value).toBe("0");
+    expect(labels(1)).toEqual(["Escrever no compasso 1"]);
+  });
+
+  it("mudar para 3/4 encurta os compassos na tela; voltar a 4/4 traz a linha inteira", async () => {
+    await open();
+    click("mínima");
+    fret("E1", 3);
+    click("semínima");
+    fret("A1", 5);
+    fret("A1", 4);
+    const setTime = (count: number) =>
+      act(() => {
+        const { songDraft, setSongDraft } = useAppStore.getState();
+        setSongDraft({ ...songDraft!, timeSignature: { count, unit: 4 } });
+      });
+    setTime(3);
+    expect(labels(1)).toHaveLength(2);
+    expect(screen.getByText(/escrita em outro compasso/)).toBeInTheDocument();
+    setTime(4);
+    expect(labels(1)).toHaveLength(3);
+    expect(screen.queryByText(/escrita em outro compasso/)).toBeNull();
+  });
+
+  it("tocando, quem rola a tela não é puxado de volta à grade", async () => {
+    const page = document.createElement("main");
+    document.body.append(page);
+    const song = await createSong({ title: "Teste", text: TEXT });
+    useAppStore.setState({ songDraft: draftFromSong(song) });
+    render(<Songs />, { container: page });
+    click("Linha");
+    for (let i = 0; i < 4; i++) fret("E1", 3);
+    const scroll = vi.fn();
+    Element.prototype.scrollIntoView = scroll;
+    click("Tocar");
+    act(() => audio.advanceTo(4)); // passou a contagem: segue as notas
+    expect(scroll).toHaveBeenCalled();
+    scroll.mockClear();
+    page.scrollTop = 300;
+    fireEvent.scroll(page);
+    act(() => audio.advanceTo(5.5));
+    expect(scroll).not.toHaveBeenCalled();
+    Reflect.deleteProperty(Element.prototype, "scrollIntoView");
+    page.remove();
+  });
+
   it("sugere como chegar no próximo acorde e escreve a nota escolhida", async () => {
     await open();
     click("Preencher com a tônica");

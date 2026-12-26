@@ -3,7 +3,7 @@ import * as alphaTab from "@coderline/alphatab";
 import { BASS_4_STRING } from "../config/instrument";
 import {
   barBeats, barCount, barsAt, changeFigure, isValidLines, linePosition, lineNotes, lineToTex,
-  matchSections, moveStep, realignLines, removeStep, writeStep, type BassLine, type LineBar,
+  fitBars, matchSections, moveStep, realignLines, removeStep, writeStep, type BassLine, type LineBar,
 } from "./bass-line";
 import { parseChordSheet } from "./chord-sheet";
 import type { FigureId } from "./rhythm-generator";
@@ -84,6 +84,19 @@ describe("tom", () => {
   });
 });
 
+describe("linha escrita em outro compasso", () => {
+  const step = (figure: LineBar[number]["figure"], midi: number) => ({ figure, midi, string: 0 });
+  const bars: LineBar[] = [[step("minima", 31), step("seminima", 38), step("seminima", 37)], [step("semibreve", 38)], []];
+  it("cada compasso é cortado no fim, sem empurrar os outros", () => {
+    const fitted = fitBars(bars, { count: 3, unit: 4 });
+    expect(fitted.map((b) => b.map((s) => s.figure))).toEqual([["minima", "seminima"], ["minima"], []]);
+    expect(fitBars(bars, { count: 6, unit: 8 })).toEqual(fitted);
+  });
+  it("no compasso em que foi escrita é a mesma lista", () => {
+    expect(fitBars(bars, { count: 4, unit: 4 })).toBe(bars);
+  });
+});
+
 describe("seções", () => {
   const sheet = (names: string[]) => parseChordSheet(names.map((n) => `[${n}]\nG  D`).join("\n\n"));
   const line = (section: number | null): BassLine => ({ id: "a", section, name: "", transpose: 0, bars: [], active: true });
@@ -94,6 +107,14 @@ describe("seções", () => {
   });
   it("trocar só o nome mantém o lugar", () => {
     expect(matchSections(sheet(["Intro", "Verso"]), sheet(["Intro", "Estrofe"]))).toEqual([0, 1]);
+  });
+  it("seções que trocaram de ordem levam as linhas junto", () => {
+    expect(matchSections(sheet(["Parte A", "Parte B"]), sheet(["Parte B", "Parte A"]))).toEqual([1, 0]);
+    expect(matchSections(sheet(["Parte A", "Parte B", "Parte C"]), sheet(["Parte C", "Nova", "Parte A", "Parte B"]))).toEqual([2, 3, 0]);
+    expect(matchSections(sheet(["Verso", "Refrão", "Verso", "Ponte"]), sheet(["Ponte", "Verso", "Refrão", "Verso"]))).toEqual([1, 2, 3, 0]);
+  });
+  it("apagar uma e criar outra não passa a linha para a nova", () => {
+    expect(matchSections(sheet(["Parte A", "Parte B", "Parte C"]), sheet(["Parte A", "Parte C", "Parte D"]))).toEqual([0, null, 1]);
   });
   it("recusa linha com figura ou seção que não existe", () => {
     const s = sheet(["Intro"]);

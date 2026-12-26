@@ -158,6 +158,24 @@ export function moveStep(bars: readonly LineBar[], at: LineCursor, delta: -1 | 1
   return withBar(bars, at.bar, bar);
 }
 
+/**
+ * Compassos que cabem na fórmula: a linha pode ter sido escrita em outra. A figura que passa do
+ * fim encolhe e as seguintes saem. Devolve a mesma lista quando tudo já cabe.
+ */
+export function fitBars(bars: LineBar[], ts: TimeSignature): LineBar[] {
+  const barLen = beatsPerBar(ts);
+  if (bars.every((bar) => barBeats(bar) <= barLen)) return bars;
+  return bars.map((bar) => {
+    const kept: LineBar = [];
+    for (const step of bar) {
+      const figure = fittingFigure(step.figure, barLen - barBeats(kept));
+      if (figure) kept.push({ ...step, figure });
+      if (figure !== step.figure) break;
+    }
+    return kept;
+  });
+}
+
 export const isEmptyLine = (bars: readonly LineBar[]) => bars.every((b) => b.length === 0);
 
 /** Notas com o tempo de cada uma. O que passar do fim da seção não soa. */
@@ -229,11 +247,14 @@ export const activeLine = (lines: readonly BassLine[], section: number) => {
 
 const sectionKeys = (sheet: ChordSheet) => sheet.sections.map((s) => s.name.trim().toLowerCase());
 
-/** Para cada seção da cifra antiga, a posição dela na nova; null = não existe mais. */
+/**
+ * Para cada seção da cifra antiga, a posição dela na nova; null = não existe mais. Vale o nome:
+ * primeiro na mesma ordem, depois as que mudaram de lugar. Com o mesmo número de seções, a que
+ * sobrou na mesma posição só trocou de nome.
+ */
 export function matchSections(before: ChordSheet, after: ChordSheet): (number | null)[] {
   const a = sectionKeys(before);
   const b = sectionKeys(after);
-  if (a.length === b.length) return a.map((_, i) => i);
   const common = Array.from({ length: a.length + 1 }, () => new Array<number>(b.length + 1).fill(0));
   for (let i = a.length - 1; i >= 0; i--) {
     for (let j = b.length - 1; j >= 0; j--) {
@@ -246,6 +267,17 @@ export function matchSections(before: ChordSheet, after: ChordSheet): (number | 
     if (a[i] === b[j]) result[i++] = j++;
     else if (common[i + 1][j] >= common[i][j + 1]) i++;
     else j++;
+  }
+  const free = (j: number) => j < b.length && !result.includes(j);
+  a.forEach((name, i) => {
+    if (result[i] !== null) return;
+    const moved = b.findIndex((other, j) => other === name && free(j));
+    if (moved !== -1) result[i] = moved;
+  });
+  if (a.length === b.length) {
+    a.forEach((_, i) => {
+      if (result[i] === null && free(i)) result[i] = i;
+    });
   }
   return result;
 }

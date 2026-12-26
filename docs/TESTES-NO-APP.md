@@ -180,6 +180,10 @@ Antes: `cifra.txt` salva, em G. Modo "Linha". Compasso 4/4.
 | I14 | Mudar para 3/4 e para 6/8 em Conferir | A grade e a pauta seguem o compasso; nada quebra |
 | I15 | Escrever uma linha inteira em 800×600 | O compasso em uso fica sempre visível acima da barra |
 | I16 | Prender o banco e salvar a linha | Aviso de falha; a linha continua na tela; salvar depois funciona |
+| I17 | Colar `[Parte A]` com `G D` e `[Parte B]` com `C Am`; escrever uma linha em cada; inverter as seções no texto | Cada linha continua na sua seção |
+| I18 | Escrever em uma seção, trocar o Trecho e "Desfazer" | Volta à seção da mudança e a desfaz ali |
+| I19 | Linha em 4/4, mudar para 3/4 e voltar | Em 3/4 os compassos fecham e um aviso explica o que ficou de fora; em 4/4 a linha volta inteira |
+| I20 | 800×600: "Tocar" e rolar até a partitura | A tela fica onde você deixou |
 
 ### J. Gravação junto (etapa 3d)
 Antes: música salva. Crie um WAV curto na pasta temporária (tom puro) e escolha pelo campo de arquivo (CDP `DOM.setFileInputFiles`).
@@ -194,6 +198,7 @@ Antes: música salva. Crie um WAV curto na pasta temporária (tom puro) e escolh
 | J6 | Escolher um arquivo que não é áudio | Mensagem clara; o app continua |
 | J7 | "Tirar gravação"; depois excluir uma música que tem gravação | Some; nenhum erro |
 | J8 | Música ainda não salva | O painel da gravação não aparece |
+| J9 | Com uma gravação guardada, "Trocar" por um `.txt`; reabrir a música | Mensagem clara; a gravação anterior, as marcas e a velocidade continuam |
 
 ### K. Figuras, levadas e versões (etapa 4)
 Antes: `cifra.txt` salva, em G, 4/4. Modo "Linha", seção Intro.
@@ -244,3 +249,4 @@ O verificador acrescenta uma linha por rodada.
 |---|---|---|---|---|
 | 2026-12-26 | sem commit (sobre 59dad74) | 1b-2 | A1–A5, B1–B3, C1–C6, D1–D3, E1–E4, F1–F18 e uso livre | 38 de 39 passaram. A3 falhou: segunda barra de rolagem em Diário e Progresso. Uso livre em Músicas: texto em edição se perde sem aviso; linha com "N.C." perde os acordes; salvamento lento pode duplicar. Não aprovada ainda |
 | 2026-12-26 | sem commit na abertura; 5cdbaf2 e posteriores ao fim | 1b-2 (rodada 2) | A1–A6, C4, F1–F23 e uso livre | 27 de 30 passaram. A1, A2 e C4 falharam: pauta em branco na versão compilada. Uso livre: acorde com anotação vira letra; "(Bis)" vira acorde; aviso de falha continua após sair da tela. `npm run app:teste` não abre (aspas). Não aprovada |
+| 2026-12-26 | 167311b (falhas 1 e 4 repetidas em 4bf8d77) | 1c, 2 e 3 | G1–G12, H1–H12, I1–I16, J1–J8, A1, A2, C4, F11, F12, F24, F25 e uso livre | 53 de 55 passaram. I14 falhou: linha estoura os compassos em 3/4 e 6/8. I9 falhou em 800×600: a pauta não fica visível tocando. Uso livre: reordenar seções troca as linhas de lugar; "Desfazer" age em outra seção; arquivo não-áudio substitui a gravação; linha de seção apagada não volta. Não aprovada |

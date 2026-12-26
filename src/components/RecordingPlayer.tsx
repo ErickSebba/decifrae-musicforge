@@ -17,6 +17,17 @@ const clock = (seconds: number) => {
   return `${Math.floor(total / 60)}:${String(total % 60).padStart(2, "0")}`;
 };
 
+/** true = o navegador consegue abrir o arquivo como áudio. */
+function opens(url: string): Promise<boolean> {
+  return new Promise((resolve) => {
+    const probe = new Audio();
+    probe.onloadedmetadata = () => resolve(true);
+    probe.onerror = () => resolve(false);
+    probe.src = url;
+    probe.load();
+  });
+}
+
 /**
  * Gravação tocada junto (etapa 3d): cover, versão sem baixo ou o próprio violão. É independente
  * da base; acertar a gravação com os compassos é da etapa 10.
@@ -69,11 +80,20 @@ export function RecordingPlayer({ songId }: { songId: string }) {
   const choose = async (file: File | undefined) => {
     if (!file) return;
     setNotice("");
+    // Confere antes de trocar: um arquivo errado não pode apagar a gravação que já estava aqui.
+    const url = URL.createObjectURL(file);
+    if (!(await opens(url))) {
+      URL.revokeObjectURL(url);
+      setNotice(
+        `Não foi possível abrir "${file.name}". Tente MP3, WAV ou M4A.${audio ? " A gravação anterior continua aqui." : ""}`
+      );
+      return;
+    }
     setPlaying(false);
     setTime(0);
     setDuration(0);
     setMarks(NO_MARKS);
-    setAudio({ name: file.name, url: URL.createObjectURL(file) });
+    setAudio({ name: file.name, url });
     try {
       await saveRecording(songId, file.name, file);
     } catch {

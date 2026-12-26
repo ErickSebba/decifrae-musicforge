@@ -176,7 +176,10 @@ export function SongStudy({
           look={player.playing ? "line" : "primary"}
           className="min-w-36"
           onClick={() => {
-            if (!player.playing) return play(index, true);
+            if (!player.playing) {
+              go(index); // a contagem já mostra de onde vai partir
+              return play(index, true);
+            }
             setSelected(index); // para no acorde que estava soando
             player.stop();
           }}

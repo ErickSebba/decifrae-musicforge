@@ -119,7 +119,8 @@ export function useBackingPlayer(onFrame?: (beat: number | null) => void) {
     if (beat < r.firstBeat) {
       const elapsed = (now - r.countStart) / r.secPerBeat;
       const count = countInBeats(r.timeSignature).filter((b) => b <= elapsed).length;
-      next = { count: Math.max(1, count), chordIndex: null };
+      // Sem contagem (pulo de acorde), só falta o instante até o som sair.
+      next = { count: r.countIn === false ? 0 : Math.max(1, count), chordIndex: null };
       frameCallback.current?.(null);
     } else {
       const inLap = beat % r.backing.totalBeats;
