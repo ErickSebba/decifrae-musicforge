@@ -40,14 +40,14 @@ export function ChallengeSelect({
 }
 
 function Missing({ missing, barLen }: { missing: { beat: number; text: string }[]; barLen: number }) {
+  // A mesma falta, repetida no mesmo compasso, é dita uma vez.
+  const texts = [...new Set(missing.map((m) => `Compasso ${Math.floor(m.beat / barLen) + 1}: ${m.text}.`))];
   return (
     <ul className="flex flex-col gap-1">
-      {missing.slice(0, SHOWN).map((m, i) => (
-        <li key={i}>
-          Compasso {Math.floor(m.beat / barLen) + 1}: {m.text}.
-        </li>
+      {texts.slice(0, SHOWN).map((text) => (
+        <li key={text}>{text}</li>
       ))}
-      {missing.length > SHOWN && <li>E mais {missing.length - SHOWN}.</li>}
+      {texts.length > SHOWN && <li>E mais {texts.length - SHOWN}.</li>}
     </ul>
   );
 }

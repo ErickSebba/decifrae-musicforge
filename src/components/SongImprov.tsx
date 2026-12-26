@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { BASS_4_STRING } from "../config/instrument";
-import { ignoreDbError } from "../db/failure";
+import { clearDbFailure, ignoreDbError } from "../db/failure";
 import { deleteTake, getTakes, saveTake } from "../db/takes";
 import { secondsPerBeat } from "../engine/backing";
 import { addVersion, LINE_FRETS, lineToTex, type BassLine } from "../engine/bass-line";
@@ -52,9 +52,6 @@ const MIN_BEATS = 0.1;
 const LAPS = [1, 2, 4];
 const FIRST_FRETS = [0, 1, 2, 3];
 
-/** Traz a parte pedida para o alto da tela, depois que ela for desenhada. */
-const reveal = (id: string) =>
-  requestAnimationFrame(() => document.getElementById(id)?.scrollIntoView?.({ block: "start" }));
 const isField = (target: EventTarget | null) =>
   target instanceof Element && !!target.closest("input, textarea, select");
 const countDown = (left: number, unit: number) =>
@@ -83,6 +80,8 @@ export function SongImprov({ draft, onLines }: { draft: SongDraft; onLines: (lin
   const [asPlayed, setAsPlayed] = useState(true);
   const [confirming, setConfirming] = useState(false);
   const [message, setMessage] = useState("");
+  /** Improvisos que o banco não conseguiu gravar: estão só na tela. */
+  const [unsaved, setUnsaved] = useState<string[]>([]);
   const [mode, setMode] = useState<"record" | "play">("record");
   const [beat, setBeat] = useState<number | null>(null);
   const [pressed, setPressed] = useState<FretPosition | null>(null);
@@ -134,6 +133,28 @@ export function SongImprov({ draft, onLines }: { draft: SongDraft; onLines: (lin
   const session = useRef<Session | null>(null);
   const holding = useRef<(() => void) | null>(null);
   const isRunning = useRef<() => boolean>(() => false);
+  // Improviso longo não cabe na tela: ela segue o cursor, até o usuário rolar por conta própria.
+  const follow = useRef(true);
+  const scrolledTo = useRef(0);
+  /** Rola e lembra onde parou, para distinguir da rolagem do usuário. */
+  const scrollTo = (target: Element | null, block: ScrollLogicalPosition) => {
+    target?.scrollIntoView?.({ block });
+    scrolledTo.current = target?.closest("main")?.scrollTop ?? 0;
+  };
+  /** Traz a parte pedida para o alto da tela, depois que ela for desenhada. */
+  const reveal = (id: string) => requestAnimationFrame(() => scrollTo(document.getElementById(id), "start"));
+
+  const store = (next: Take) =>
+    saveTake(next)
+      .then(() => {
+        setUnsaved((ids) => (ids.includes(next.id) ? ids.filter((id) => id !== next.id) : ids));
+        return true;
+      })
+      .catch((e) => {
+        ignoreDbError(e);
+        setUnsaved((ids) => [...ids.filter((id) => id !== next.id), next.id]);
+        return false;
+      });
 
   /** Fim da gravação, sozinho ou pelo botão: guarda o que foi tocado. */
   const finish = (done: Session) => {
@@ -148,7 +169,7 @@ export function SongImprov({ draft, onLines }: { draft: SongDraft; onLines: (lin
     setTakes((list) => [next, ...list]);
     setShownId(next.id);
     reveal("improv-takes");
-    saveTake(next).catch(ignoreDbError);
+    void store(next);
   };
 
   const player = useBackingPlayer((now) => {
@@ -165,7 +186,7 @@ export function SongImprov({ draft, onLines }: { draft: SongDraft; onLines: (lin
     }
     if (!take || !shown) return;
     staff.current?.updatePosition(now * secondsPerBeat(take.bpm, take.timeSignature) * 1000);
-    setBeat(Math.max(0, ...[...shown.chords.map((c) => c.start), ...shown.notes.map((n) => n.beat)].filter((s) => s <= now)));
+    setBeat(Math.max(0, ...[...shown.chords.map((c) => c.start), ...shown.notes.flatMap((n) => [n.beat, n.beat + n.beats])].filter((s) => s <= now)));
   });
   useEffect(() => {
     isRunning.current = () => player.heardBeat() !== null;
@@ -263,22 +284,22 @@ export function SongImprov({ draft, onLines }: { draft: SongDraft; onLines: (lin
 
   const recording = player.playing && mode === "record";
   const listening = player.playing && mode === "play";
-  // Improviso longo não cabe na tela: ela segue o cursor, até o usuário rolar por conta própria.
-  const follow = useRef(true);
   const bar = listening && beat !== null && shown ? Math.floor(beat / shown.barLen) : null;
   useEffect(() => {
-    if (!listening) return;
+    const page = document.getElementById("improv-staff")?.closest("main");
+    if (!listening || !page) return;
     follow.current = true;
-    const letGo = () => {
-      follow.current = false;
+    scrolledTo.current = page.scrollTop;
+    const onScroll = () => {
+      if (Math.abs(page.scrollTop - scrolledTo.current) > 2) follow.current = false;
     };
-    window.addEventListener("wheel", letGo, { passive: true });
-    return () => window.removeEventListener("wheel", letGo);
+    page.addEventListener("scroll", onScroll);
+    return () => page.removeEventListener("scroll", onScroll);
   }, [listening]);
   useEffect(() => {
     if (!bar) return; // no primeiro compasso, a pauta já veio para o alto
     const frame = requestAnimationFrame(() => {
-      if (follow.current) document.querySelector("#improv-staff .at-cursor-bar")?.scrollIntoView?.({ block: "nearest" });
+      if (follow.current) scrollTo(document.querySelector("#improv-staff .at-cursor-bar"), "nearest");
     });
     return () => cancelAnimationFrame(frame);
   }, [bar]);
@@ -311,6 +332,8 @@ export function SongImprov({ draft, onLines }: { draft: SongDraft; onLines: (lin
     onLines(next);
     setMessage(`Guardado em Linha, na seção ${chart[place].name || "Sem nome"}, como ${next[next.length - 1].name}. Salve a música para manter.`);
   };
+  const laid = take && shown ? Array.from({ length: lapsOf(take) }, (_, lap) => lap) : [];
+  const playedLaps = laid.filter((lap) => lapBars(shown!.notes, take!, lap).some((b) => b.length > 0));
   const erase = () => {
     if (!take) return;
     const rest = takes.filter((t) => t !== take);
@@ -399,11 +422,19 @@ export function SongImprov({ draft, onLines }: { draft: SongDraft; onLines: (lin
                 O tom, os acordes ou as durações mudaram desde a gravação: ela toca, mas não vira linha.
               </span>
             ) : (
-              Array.from({ length: lapsOf(take) }, (_, lap) => (
+              playedLaps.map((lap) => (
                 <Button key={lap} size="small" disabled={player.playing} onClick={() => keep(lap)}>
-                  {lapsOf(take) === 1 ? "Guardar como linha" : `Guardar volta ${lap + 1} como linha`}
+                  {laid.length === 1 ? "Guardar como linha" : `Guardar volta ${lap + 1} como linha`}
                 </Button>
               ))
+            )}
+            {unsaved.includes(take.id) && (
+              <span className="flex flex-wrap items-center gap-2" role="group" aria-label="Improviso não gravado">
+                <span className="text-sm text-notice">Não foi gravado: some ao sair daqui.</span>
+                <Button size="small" onClick={() => void store(take).then((ok) => ok && clearDbFailure())}>
+                  Tentar gravar de novo
+                </Button>
+              </span>
             )}
             {confirming ? (
               <span className="flex flex-wrap items-center gap-2" role="group" aria-label="Apagar improviso">

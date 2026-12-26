@@ -20,6 +20,10 @@ contínuo; antes disso, veja os commits.
 - **Escolhas:** guarda-se a nota e o instante, não o áudio. O improviso leva os acordes da hora, então
   editar a cifra não o estraga. O instante desconta o atraso da saída de som.
 - **Banco:** tabela nova `song_takes`; nada do que existe muda.
+- **1ª verificação (agente):** 72 de 73. Não aprovada.
+- **Corrigido:** ouvindo, a tela voltava ao cursor depois de o usuário rolar pela barra ou pelo
+  teclado; volta sem nota virava linha vazia; anel aceso durante a pausa; improviso que o banco não
+  gravou agora avisa e deixa tentar de novo; desafio repetia a mesma frase.
 
 ## 6. Estudo guiado (2026-12-26)
 **Plano**

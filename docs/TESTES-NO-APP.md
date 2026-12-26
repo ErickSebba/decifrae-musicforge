@@ -301,6 +301,8 @@ app; não há microfone. Teclas: fila do Z = corda E, A = corda A, Q = corda D, 
 | N18 | Prender o banco ao terminar uma gravação | Aviso de falha; o improviso continua na tela |
 | N19 | Digitar em campos e usar as listas com o teclado | Nenhuma nota soa enquanto o foco está no campo |
 | N20 | Improviso de 4 voltas em 800×600 | Nada cortado; ouvindo, a pauta segue o cursor até o usuário rolar a tela |
+| N22 | Gravar 2 voltas tocando só na primeira | Só a volta 1 pode virar linha |
+| N23 | Depois do N18, soltar o banco e usar "Tentar gravar de novo" | O aviso some; o improviso continua lá depois de reabrir |
 | N21 | Música ainda não salva, Improviso | Pede para salvar antes |
 
 ## Registro das verificações
@@ -317,3 +319,4 @@ O verificador acrescenta uma linha por rodada.
 | 2026-12-26 | 04e2aba | 6 | M1–M23, A1–A3, B1–B3, C4, C5, D1–D3, E1, E2, E4, L14, K1 e uso livre | 37 de 39 passaram. M10 falhou: exercícios no braço aceitam a direção contrária à pedida. M12 falhou: "Abrir o Tap" abre o nível trancado. Não aprovada |
 | 2026-12-26 | 320a24f | 6 (rodada 2) | M5, M6, M8, M9, M10, M12, M15, M18, M20, M24, M25, C4, L14 e uso livre | 12 de 13 passaram. Direção e nível trancado corrigidos. M10 falhou: em "Tríade com aproximação", "Mostrar" às vezes não marca nada (a marca fica sob uma nota já tocada). Não aprovada |
 | 2026-12-26 | 0416899 | 6 (rodada 3) | M6, M25, M26, "Mostrar" em todas as notas de quatro exercícios e uso livre | 4 de 4 passaram. "Mostrar" sempre marca ao menos um lugar, inclusive sobre casa já acesa. Aprovada |
+| 2026-12-26 | 24f936a | 7 | N1–N21, I1–I20, K1, K3–K11, K15, H1–H12, G1–G6, G12, C4, M8 e uso livre | 72 de 73 passaram. N20 falhou: rolar pela barra ou pelo teclado não impede a tela de voltar ao cursor. Uso livre: volta sem nota vira versão vazia da linha. Não aprovada |

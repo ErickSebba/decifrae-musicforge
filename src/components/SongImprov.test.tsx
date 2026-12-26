@@ -3,6 +3,8 @@ import { act, fireEvent, render, screen, waitFor, within } from "@testing-librar
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { initDb } from "../db/database";
 import { _resetSongsFallback, createSong } from "../db/songs";
+import { DbError } from "../db/failure";
+import * as takesDb from "../db/takes";
 import { _resetTakesFallback, getTakes } from "../db/takes";
 import { draftFromSong, draftFromText } from "../engine/song-draft";
 import { Songs } from "../pages/Songs";
@@ -142,6 +144,65 @@ describe("improviso", () => {
       "aria-label",
       "G, semínima, tônica"
     );
+  });
+
+  it("volta sem nota não vira linha", async () => {
+    await open();
+    click("2 voltas");
+    recordTwoNotes();
+    to(audio.now() + 9);
+    expect(screen.getByRole("button", { name: "Guardar volta 1 como linha" })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Guardar volta 2 como linha" })).toBeNull();
+  });
+
+  it("ouvindo, o anel apaga na pausa", async () => {
+    await open();
+    recordTwoNotes();
+    const from = audio.now();
+    const ring = () => document.querySelector(".fret-pos-current");
+    click("Ouvir");
+    to(from + 0.9);
+    expect(ring()).not.toBeNull();
+    to(from + 2);
+    expect(ring()).toBeNull();
+    click("Parar");
+  });
+
+  it("ouvindo, a tela segue o cursor até o usuário rolar, de qualquer jeito", async () => {
+    const page = document.createElement("main");
+    document.body.append(page);
+    const song = await createSong({ title: "Teste", text: "[Verso]\nG  D  G  D", bpm: 60 });
+    useAppStore.setState({ songDraft: draftFromSong(song) });
+    render(<Songs />, { container: page });
+    click("Improviso");
+    click("1 volta");
+    recordTwoNotes();
+    to(audio.now() + 9);
+    const cursor = document.createElement("div");
+    cursor.className = "at-cursor-bar";
+    document.getElementById("improv-staff")!.append(cursor);
+    const scroll = vi.fn();
+    cursor.scrollIntoView = scroll;
+    const from = audio.now();
+    click("Ouvir");
+    to(from + 4.3);
+    to(from + 4.5);
+    expect(scroll).toHaveBeenCalledTimes(1);
+    page.scrollTop = 300;
+    fireEvent.scroll(page);
+    for (const sec of [8.3, 8.5, 12.3, 12.5]) to(from + sec);
+    expect(scroll).toHaveBeenCalledTimes(1);
+    page.remove();
+  });
+
+  it("o banco falhou: avisa e deixa tentar de novo", async () => {
+    await open();
+    const save = vi.spyOn(takesDb, "saveTake").mockRejectedValueOnce(new DbError("write"));
+    recordTwoNotes();
+    expect(await screen.findByText(/Não foi gravado/)).toBeInTheDocument();
+    click("Tentar gravar de novo");
+    await waitFor(() => expect(screen.queryByText(/Não foi gravado/)).toBeNull());
+    expect(save).toHaveBeenCalledTimes(2);
   });
 
   it("mudou o tom: toca, mas não vira linha", async () => {
