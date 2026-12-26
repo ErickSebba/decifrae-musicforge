@@ -1,6 +1,6 @@
 # Redesign visual: versão roxa
 
-Proposta na branch `redesign/roxo`, à espera de aprovação. Segue o documento de identidade
+Aprovada e juntada à `main` em 2026-12-26. Segue o documento de identidade
 escrito pelo usuário em 2026-12-26. A versão verde continua em `redesign/visual`.
 Capturas em [`imagens/redesign-roxo/`](imagens/redesign-roxo/), em 1366×768 e 800×600.
 
@@ -42,4 +42,3 @@ Capturas em [`imagens/redesign-roxo/`](imagens/redesign-roxo/), em 1366×768 e 8
 
 - App instalado (Tauri, SQLite real), no Windows e no Linux.
 - Leitor de tela e uso com o baixo na mão.
-- Trocar as capturas do README, se a proposta for aprovada.

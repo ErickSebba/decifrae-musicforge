@@ -54,7 +54,7 @@ Persistence         → src/db/  (database.ts + módulos de acesso, SQLite via p
 **Comandos:** `npm run tauri dev` (app desktop) · `npm run dev` (web, sem Tauri/SQLite —
 há fallback em memória) · `npm test -- --run` · `npx tsc --noEmit` · `npm run lint`.
 
-**Estado atual da suíte:** **623 testes verdes em 50 arquivos**, `tsc` limpo, lint
+**Estado atual da suíte:** **634 testes verdes em 52 arquivos**, `tsc` limpo, lint
 0 errors (12 warnings deliberados — regras do React Compiler sobre padrões conscientes).
 
 ---
