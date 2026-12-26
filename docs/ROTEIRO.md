@@ -32,8 +32,8 @@
 
 ### 0. Arrumar a casa
 - [x] **0a.** Atualizar ESTADO-DO-PROJETO e CONTEXTO: a Trilha (3.2) está pronta, não bloqueada.
-- [x] **0b.** Pedir confirmação antes de apagar um livro da Trilha, ou um capítulo com exercícios. Falta a validação manual.
-- [ ] **0c.** Testes do que a documentação diz que funciona, incluindo a Trilha. *Em andamento, branch `testes/cobertura-documentada`.*
+- [x] **0b.** Pedir confirmação antes de apagar um livro da Trilha, ou um capítulo com exercícios.
+- [x] **0c.** Testes do que a documentação diz que funciona, e correção dos defeitos que eles acharam: perda de registros após falha do banco, Cb e B# uma oitava fora, BPM do Tap, datas e estagnação nas sugestões, abertura dupla do banco. Falta a validação manual.
 - [ ] **0d.** Redesenho visual. *Em andamento, branch `redesign/visual`; só entra com aprovação.* Decidir antes da 1b evita refazer telas novas.
 - [x] Deixar `docs/Cifras/` fora do repositório público.
 

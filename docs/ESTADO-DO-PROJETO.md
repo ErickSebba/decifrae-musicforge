@@ -54,7 +54,7 @@ Persistence         → src/db/  (database.ts + módulos de acesso, SQLite via p
 **Comandos:** `npm run tauri dev` (app desktop) · `npm run dev` (web, sem Tauri/SQLite —
 há fallback em memória) · `npm test -- --run` · `npx tsc --noEmit` · `npm run lint`.
 
-**Estado atual da suíte:** **389 testes verdes em 31 arquivos**, `tsc` limpo, lint
+**Estado atual da suíte:** **545 testes verdes em 46 arquivos**, `tsc` limpo, lint
 0 errors (12 warnings deliberados — regras do React Compiler sobre padrões conscientes).
 
 ---
@@ -146,6 +146,8 @@ quatro telas seguintes.
   classificação de tap). Nunca `performance.now()` pro musical.
 - **Cursor do AlphaTab dirigido externamente, sem `api.play()`** — evita a animação CSS
   que desliza sozinha e dessincroniza. Repetições escritas por extenso (nunca `\ro`/`\rc`).
+- **Falha do banco no app instalado nunca vira memória** — a operação falha, um aviso aparece e a
+  próxima tentativa usa o banco de novo (`src/db/failure.ts`). A memória é só do modo web.
 - **Fallback em memória** em todo módulo de `src/db/` — o app roda em `npm run dev` (web,
   sem SQLite) sem quebrar; é também a costura por onde a persistência iria pro servidor
   numa futura versão web.
