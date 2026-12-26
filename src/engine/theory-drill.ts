@@ -427,7 +427,7 @@ const DRILLS: Drill[] = [
   {
     id: "extensoes",
     label: "9ª, 11ª e 13ª",
-    hint: "São a 2ª, a 4ª e a 6ª, contadas uma oitava acima. Toque a tônica e a extensão.",
+    hint: "São a 2ª, a 4ª e a 6ª, contadas uma oitava acima. Toque a tônica e a extensão, em qualquer oitava.",
     count: 8,
     make: (rng) => {
       const [ending, number, name] = pick(

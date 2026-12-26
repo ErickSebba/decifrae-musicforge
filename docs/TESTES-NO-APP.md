@@ -272,6 +272,7 @@ O exercício no braço diz a nota pedida; "Mostrar" revela os lugares certos.
 | M22 | Prender o banco ao terminar um exercício e ao mudar um estado no mapa | Aviso de falha; a tela continua |
 | M23 | Tudo em 800×600 | Nada cortado; os botões ficam à mão; tocando, pauta e braço aparecem juntos |
 | M24 | Intervalos, aproximações, cerco, inversões e escalas: tocar a nota certa na direção contrária à pedida | Não aceita e diz para subir ou descer; a pergunta não conta |
+| M26 | "Tríade com aproximação", "De Db para Ab", na corda E: casas 9, 1, 4 e 3; "Mostrar" | A casa 4, já acesa, passa a mostrar a marca com "Ab"; tocá-la termina a pergunta |
 | M25 | Uma escala que sobe, começando em uma tônica aguda demais | Avisa que a próxima não cabe no braço, sem contar erro |
 
 ## Registro das verificações
@@ -286,3 +287,4 @@ O verificador acrescenta uma linha por rodada.
 | 2026-12-26 | 3eabf6a | 4 e 5 | K1–K13, L1–L16, I9, I14, I17–I20, J9, A1, A2, C4, F24, F25, H e uso livre | 40 de 42 passaram. K13 falhou: partitura em branco em tom de D# ou G#. K1 falhou: nível 8 sai muitas vezes sem semínima pontuada. Uso livre: trava da linha fica presa em seção vazia. Etapa 4 não aprovada; etapa 5 aprovada |
 | 2026-12-26 | 2c517aa | 4 (correções) | K13, K14, K15, L3 e L4 | 5 de 5 passaram. Partitura em D# e G#, figura dos níveis 7 e 8 e trava em seção vazia corrigidas. Etapa 4 aprovada |
 | 2026-12-26 | 04e2aba | 6 | M1–M23, A1–A3, B1–B3, C4, C5, D1–D3, E1, E2, E4, L14, K1 e uso livre | 37 de 39 passaram. M10 falhou: exercícios no braço aceitam a direção contrária à pedida. M12 falhou: "Abrir o Tap" abre o nível trancado. Não aprovada |
+| 2026-12-26 | 320a24f | 6 (rodada 2) | M5, M6, M8, M9, M10, M12, M15, M18, M20, M24, M25, C4, L14 e uso livre | 12 de 13 passaram. Direção e nível trancado corrigidos. M10 falhou: em "Tríade com aproximação", "Mostrar" às vezes não marca nada (a marca fica sob uma nota já tocada). Não aprovada |

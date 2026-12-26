@@ -107,6 +107,24 @@ describe("exercícios no braço", () => {
     expect(screen.getByRole("status")).toHaveTextContent("Certo.");
   });
 
+  it("Mostrar marca o lugar certo mesmo quando ele já está aceso", () => {
+    vi.mocked(drillRound).mockReturnValueOnce([
+      {
+        prompt: "De Db para Ab",
+        steps: [{ label: "5", note: "Ab" }, { label: "−1", note: "G" }, { label: "alvo", note: "Ab", rise: 1 }],
+      },
+    ]);
+    begin("linha-triade");
+    press({ stringIndex: 0, fret: 4 });
+    press({ stringIndex: 0, fret: 3 });
+    click("Mostrar");
+    const target = screen.getByRole("button", { name: /^E1 traste 4\D/ });
+    expect(target).toHaveClass("fret-pos-optional");
+    expect(target).toHaveTextContent("Ab");
+    fireEvent.click(target);
+    expect(screen.getByRole("status")).toHaveTextContent("esta não conta");
+  });
+
   it("achar a nota: sem nomes no braço, nem no texto lido em voz alta", () => {
     begin("notas-braco");
     expect(screen.getByRole("button", { name: "E1 traste 5" })).toHaveTextContent("");

@@ -35,6 +35,8 @@ contínuo; antes disso, veja os commits.
 - **Corrigido:** os exercícios aceitavam a nota certa na direção errada (uma 5ª para baixo valia como
   5ª para cima); o mapa abria nível trancado do Tap; a mensagem ao repetir a mesma altura não dizia
   para mudar de oitava; dois botões "Encerrar" ao mesmo tempo; jônio e eólio sem campo harmônico.
+- **2ª verificação (agente):** 12 de 13. Não aprovada.
+- **Corrigido:** "Mostrar" não marcava nada quando o lugar certo já estava aceso por outra nota.
 
 ## 5. Ouvido em contexto (2026-12-26)
 - **5a:** módulo "Ouvido". Graus sobre a tônica sustentada, respondidos no braço, em 5 conjuntos.

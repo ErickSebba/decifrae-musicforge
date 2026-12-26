@@ -33,7 +33,7 @@ const GROUPS = Object.entries(ROUND_LABELS).map(([round, label]) => ({
 
 /** Por que a nota não serve; `fits` = cumpre o passo, mas a resposta não caberia no braço. */
 function wrongText(step: DrillStep, position: FretPosition, name: string, fits: boolean): string {
-  if (fits) return `É ${step.note}, mas daqui a próxima nota não cabe no braço. Comece em outro lugar.`;
+  if (fits) return `É ${step.note}, mas daqui a próxima nota não cabe no braço. Toque ${step.note} em outro lugar.`;
   if (!isStepNote(step, position, BASS_4_STRING)) return `Essa é ${name}. Tente de novo.`;
   if (step.otherOctave) return "Essa altura você já tocou. Procure a nota em outra oitava.";
   if (step.rise !== undefined) {
@@ -199,13 +199,7 @@ export function TheoryDrill({ initialDrill }: { initialDrill?: string }) {
   const hideNames = !showNames || drill.hideNames;
   const spots: FretSpot[] = [
     ...(wrong ? [{ stringIndex: wrong.stringIndex, fret: wrong.fret, label: noteOf(wrong), kind: "wrong" as const }] : []),
-    // De trás para a frente: tocada duas vezes no mesmo lugar, vale a última.
-    ...played
-      .map((p, i): FretSpot => {
-        const { label } = question.steps[i];
-        return { ...p, label: label === "alvo" ? question.steps[i].note : label, kind: isMain(label) ? "main" : "tone" };
-      })
-      .reverse(),
+    // Antes das já tocadas: o próximo lugar pode ser um que já está aceso.
     ...(hint && !done
       ? stepPlaces(question.steps, BASS_4_STRING, played).map((p) => ({
           ...p,
@@ -213,6 +207,13 @@ export function TheoryDrill({ initialDrill }: { initialDrill?: string }) {
           kind: "optional" as const,
         }))
       : []),
+    // De trás para a frente: tocada duas vezes no mesmo lugar, vale a última.
+    ...played
+      .map((p, i): FretSpot => {
+        const { label } = question.steps[i];
+        return { ...p, label: label === "alvo" ? question.steps[i].note : label, kind: isMain(label) ? "main" : "tone" };
+      })
+      .reverse(),
   ].filter((spot, i, all) => all.findIndex((s) => samePlace(s, spot)) === i);
 
   return (
