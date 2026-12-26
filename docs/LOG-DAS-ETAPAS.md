@@ -28,8 +28,8 @@ contínuo; antes disso, veja os commits.
 - **Verificação (agente):** 11 de 13. Não aprovada.
 - **Corrigido:** partitura em branco nos tons de D# e G# maiores; níveis 7 e 8 que às vezes saíam sem
   a figura que ensinam; trava que ficava presa em seção vazia.
-- **Reverificação:** a partitura foi vista no navegador em 7 tons raros; as outras duas têm teste
-  automático. Falta rever as três no app instalado.
+- **Reverificação (agente):** as três passaram. Aprovada.
+- **Limite:** em D# e G# maiores a partitura escreve com bemóis (Eb, Ab), e a grade com sustenidos.
 
 ## 3. Linha simples (2026-12-26)
 - **3a:** modo "Linha" na música: escreve pelo braço, compasso a compasso, em partitura, tablatura
