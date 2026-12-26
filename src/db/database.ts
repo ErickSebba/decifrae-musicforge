@@ -239,6 +239,25 @@ async function openDb(): Promise<Database> {
     )
   `);
 
+  // Músicas do usuário (roteiro 1b). A cifra em texto é a fonte; `beats` é JSON com os
+  // símbolos da época + a duração ajustada de cada um (realinhamento em songs.ts).
+  await db.execute(`
+    CREATE TABLE IF NOT EXISTS songs (
+      id         TEXT PRIMARY KEY,
+      title      TEXT NOT NULL,
+      artist     TEXT NOT NULL DEFAULT '',
+      song_key   TEXT,
+      time_count INTEGER NOT NULL,
+      time_unit  INTEGER NOT NULL,
+      bpm        INTEGER,
+      sheet_text TEXT NOT NULL,
+      ninth_mode TEXT NOT NULL DEFAULT 'added',
+      beats      TEXT NOT NULL,
+      created_at TEXT NOT NULL,
+      updated_at TEXT NOT NULL
+    )
+  `);
+
   await runMigrations(db);
 
   _db = db;

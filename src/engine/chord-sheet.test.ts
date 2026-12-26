@@ -1,5 +1,12 @@
 import { describe, expect, it } from "vitest";
-import { lyricSegments, parseChordSheet, songChords, type SheetLine } from "./chord-sheet";
+import {
+  cleanSheetText,
+  lyricSegments,
+  parseChordSheet,
+  replaceChord,
+  songChords,
+  type SheetLine,
+} from "./chord-sheet";
 
 // Letras inventadas: o repositório é público, e cifras de terceiros não entram nele.
 const Z = "\u200B"; // caractere invisível que o site põe no início das linhas
@@ -131,6 +138,46 @@ describe("cifra sem tom nem seções", () => {
   });
 });
 
+describe("corrigir um acorde no texto", () => {
+  const clean = cleanSheetText(SITE);
+  const replaceAt = (source: string, index: number, symbol: string) =>
+    replaceChord(source, songChords(parseChordSheet(source))[index], symbol);
+
+  it("linha e coluna apontam para o símbolo exato, em todos os acordes", () => {
+    for (const { line, column, symbol } of songChords(parseChordSheet(SITE))) {
+      expect(clean.split("\n")[line].slice(column, column + symbol.length)).toBe(symbol);
+    }
+  });
+
+  it("limpar de novo não muda nada", () => {
+    expect(cleanSheetText(clean)).toBe(clean);
+  });
+
+  it("os outros acordes da linha ficam sobre a mesma sílaba", () => {
+    expect(replaceAt("D9     C9", 0, "D/F#")).toBe("D/F#   C9");
+    expect(replaceAt("D7(9)  C9", 0, "D")).toBe("D      C9");
+    expect(replaceAt("G ( D4  D )", 1, "Dsus4")).toBe("G ( Dsus4 D )");
+    expect(replaceAt("G (D4 D)", 2, "D9")).toBe("G (D4 D9)");
+  });
+
+  it("sem espaço suficiente, os acordes não se juntam", () => {
+    expect(replaceAt("D C", 0, "F#m7(b5)")).toBe("F#m7(b5) C");
+  });
+
+  it("corrige acorde não entendido e o da mesma linha da seção", () => {
+    expect(replaceAt("G  C7(xyz)", 1, "C7")).toBe("G  C7");
+    expect(replaceAt("[Intro] D9  C9", 0, "D")).toBe("[Intro] D   C9");
+  });
+
+  it("recusa símbolo inválido e posição que mudou", () => {
+    for (const bad of ["", "oi", "G D"]) {
+      expect(() => replaceAt("G D", 0, bad), bad).toThrow("não reconhecido");
+    }
+    expect(() => replaceChord("lua", { line: 0, column: 0, symbol: "G" }, "D")).toThrow("posição");
+    expect(() => replaceChord("G", { line: 9, column: 0, symbol: "G" }, "D")).toThrow("posição");
+  });
+});
+
 describe("casos de borda", () => {
   it("acorde não entendido aparece marcado, com o símbolo original", () => {
     const [chord, unknown] = songChords(parseChordSheet("G  C7(xyz)"));
@@ -152,6 +199,11 @@ describe("casos de borda", () => {
     });
     const [extension] = linesOf("(D7(9) G)");
     expect(symbols(extension)).toEqual(["D7(9)", "G"]);
+  });
+
+  it("linha toda entre parênteses é um trecho instrumental, não passagem", () => {
+    const chords = songChords(parseChordSheet("( G  D  Em )"));
+    expect(chords.map((c) => c.passing)).toEqual([false, false, false]);
   });
 
   it("barras e traços entre acordes não viram tablatura nem batida", () => {

@@ -12,9 +12,11 @@ export interface PlacedChord {
   symbol: string;
   /** null = parece acorde, mas não foi entendido: a tela marca pra correção. */
   chord: Chord | null;
+  /** Linha no texto já limpo por cleanSheetText (a primeira é 0). */
+  line: number;
   /** Coluna do primeiro caractere na linha de acordes (alinha com a letra). */
   column: number;
-  /** Entre parênteses, sem indicação de repetição: acorde de passagem. */
+  /** Entre parênteses ao lado de outros acordes: acorde de passagem. */
   passing: boolean;
 }
 
@@ -67,6 +69,10 @@ function cleanLine(line: string): string {
   return out.trimEnd();
 }
 
+/** Texto sem caracteres invisíveis nem tabulações: nele, `line` e `column` são exatos. */
+export const cleanSheetText = (text: string): string =>
+  text.split(/\r\n|\r|\n/).map(cleanLine).join("\n");
+
 const TAB_ROW = /^\s*[A-Ga-g][#b]?\s*[|:].*--/;
 const isTabRow = (line: string) => TAB_ROW.test(line);
 
@@ -86,7 +92,7 @@ interface ChordRow {
 }
 
 /** Interpreta a linha como linha de acordes; null se qualquer pedaço não couber nela. */
-function parseChordRow(line: string, options: ChordOptions): ChordRow | null {
+function parseChordRow(line: string, options: ChordOptions, lineIndex = 0): ChordRow | null {
   const chords: PlacedChord[] = [];
   const marks: string[] = [];
   let depth = 0;
@@ -115,14 +121,16 @@ function parseChordRow(line: string, options: ChordOptions): ChordRow | null {
     } else if (token) {
       const chord = parseChord(token, options);
       if (!chord && !looksLikeChord(token)) return null;
-      chords.push({ symbol: token, chord, column, passing: depth > 0 });
+      chords.push({ symbol: token, chord, line: lineIndex, column, passing: depth > 0 });
     }
     depth = Math.max(0, depth - closing);
   }
 
   if (chords.length === 0) return null;
-  // "(D9 C9) 2x": o parêntese agrupa a repetição, não marca passagem.
-  if (marks.some((m) => REPEAT.test(m))) chords.forEach((c) => (c.passing = false));
+  // "(D9 C9) 2x" ou uma linha toda entre parênteses: agrupa um trecho, não marca passagem.
+  if (marks.some((m) => REPEAT.test(m)) || chords.every((c) => c.passing)) {
+    chords.forEach((c) => (c.passing = false));
+  }
   return { chords, marks };
 }
 
@@ -160,7 +168,7 @@ export function parseChordSheet(text: string, options: ChordOptions = {}): Chord
     source: null,
     sections: [],
   };
-  const lines = text.split(/\r\n|\r|\n/).map(cleanLine);
+  const lines = cleanSheetText(text).split("\n");
 
   // Título e artista só existem com segurança quando vêm antes do "Tom:".
   const keyIndex = lines.findIndex((l) => KEY_LINE.test(l));
@@ -240,7 +248,7 @@ export function parseChordSheet(text: string, options: ChordOptions = {}): Chord
       continue;
     }
 
-    const row = parseChordRow(line, options);
+    const row = parseChordRow(line, options, i);
     if (!row) {
       push({ type: "lyric", text: line });
       i++;
@@ -278,6 +286,30 @@ export function parseChordSheet(text: string, options: ChordOptions = {}): Chord
 /** Todos os acordes da música na ordem, sem os que só descrevem tablatura. */
 export function songChords(sheet: ChordSheet): PlacedChord[] {
   return sheet.sections.flatMap((s) => s.lines.flatMap((l) => (l.type === "chords" ? l.chords : [])));
+}
+
+/**
+ * Troca o acorde no texto (de cleanSheetText), sem deslocar os que vêm depois na linha. O
+ * símbolo novo precisa ser legível: um inválido faria a linha inteira virar letra.
+ */
+export function replaceChord(
+  text: string,
+  target: Pick<PlacedChord, "line" | "column" | "symbol">,
+  symbol: string
+): string {
+  const next = symbol.trim();
+  if (/\s/.test(next) || !parseChord(next)) throw new Error(`Acorde não reconhecido: ${next}`);
+  const lines = text.split("\n");
+  const line = lines[target.line] ?? "";
+  if (!line.startsWith(target.symbol, target.column)) {
+    throw new Error(`Acorde não está mais nesta posição: ${target.symbol}`);
+  }
+  const after = line.slice(target.column + target.symbol.length);
+  const [, attached, gap, rest] = /^(\S*)(\s*)(.*)$/.exec(after)!;
+  // A diferença de tamanho sai do espaço seguinte, que nunca some por completo.
+  const width = rest ? Math.max(1, gap.length + target.symbol.length - next.length) : 0;
+  lines[target.line] = line.slice(0, target.column) + next + attached + " ".repeat(width) + rest;
+  return lines.join("\n");
 }
 
 export interface LyricSegment {
