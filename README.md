@@ -34,7 +34,7 @@ instrumentos no futuro.
 - **Web Audio API** para a síntese do som; o relógio do áudio guia toda a temporização
 - **SQLite** (`tauri-plugin-sql`) com migrações versionadas e fallback em memória no navegador
 - **Teoria musical escrita à mão** (`note-utils.ts`, `theory-engine.ts`), sem biblioteca externa
-- **Vitest + Testing Library**: 545 testes em 46 arquivos
+- **Vitest + Testing Library**: 596 testes em 48 arquivos
 
 A lógica fica em motores puros em `src/engine/` (sem React, áudio ou banco), o que permite
 testar cada um isoladamente:

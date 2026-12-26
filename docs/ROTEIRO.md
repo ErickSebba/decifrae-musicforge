@@ -33,16 +33,16 @@
 ### 0. Arrumar a casa
 - [x] **0a.** Atualizar ESTADO-DO-PROJETO e CONTEXTO: a Trilha (3.2) está pronta, não bloqueada.
 - [x] **0b.** Pedir confirmação antes de apagar um livro da Trilha, ou um capítulo com exercícios.
-- [x] **0c.** Testes do que a documentação diz que funciona, e correção dos defeitos que eles acharam: perda de registros após falha do banco, Cb e B# uma oitava fora, BPM do Tap, datas e estagnação nas sugestões, abertura dupla do banco. Falta a validação manual.
+- [x] **0c.** Testes do que a documentação diz que funciona, e correção dos defeitos que eles acharam: perda de registros após falha do banco, Cb e B# uma oitava fora, BPM do Tap, datas e estagnação nas sugestões, abertura dupla do banco. Validado pelo usuário no app.
 - [ ] **0d.** Redesenho visual. *Em andamento, branch `redesign/visual`; só entra com aprovação.* Decidir antes da 1b evita refazer telas novas.
 - [x] Deixar `docs/Cifras/` fora do repositório público.
 
 **Pronta quando:** apagar um livro pede confirmação, os testes novos passam, os documentos estão certos e o redesenho foi aprovado ou descartado.
 
 ### 1. Cifra na tela
-- **1a.** Tipo geral de acorde (sétimas, sus, nona, baixo separado) e leitor de cifra.
-- **1b.** Colar, conferir, informar compasso e duração dos acordes, salvar.
-- **1c.** Notas do acorde no braço, por função, e troca de tom.
+- [x] **1a.** Tipo geral de acorde (sétimas, sus, nona, baixo separado) e leitor de cifra: `src/engine/chord.ts` e `chord-sheet.ts`, ainda sem tela.
+- [ ] **1b.** Colar, conferir, informar compasso e duração dos acordes, salvar.
+- [ ] **1c.** Notas do acorde no braço, por função, e troca de tom.
 
 **Pronta quando:** "Glória a Deus nas Alturas" é colada, nenhum acorde se perde, a tablatura fica separada e a música reabre depois de fechar o app.
 

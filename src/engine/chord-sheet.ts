@@ -1,0 +1,303 @@
+/**
+ * Leitor de cifra colada (etapa 1a do ROTEIRO): texto do Cifra Club e parecidos → seções
+ * com acordes posicionados sobre a letra. Puro, sem tela.
+ *
+ * Regra principal: NADA some. O que não for entendido continua visível — acorde
+ * desconhecido vira `chord: null` com o símbolo original; linha estranha vira letra.
+ */
+
+import { parseChord, type Chord, type ChordOptions } from "./chord";
+
+export interface PlacedChord {
+  symbol: string;
+  /** null = parece acorde, mas não foi entendido: a tela marca pra correção. */
+  chord: Chord | null;
+  /** Coluna do primeiro caractere na linha de acordes (alinha com a letra). */
+  column: number;
+  /** Entre parênteses, sem indicação de repetição: acorde de passagem. */
+  passing: boolean;
+}
+
+export type SheetLine =
+  | {
+      type: "chords";
+      chords: PlacedChord[];
+      /** Letra logo abaixo, como veio (com "_" de alongamento); null = instrumental. */
+      lyric: string | null;
+      /** Outras marcas da linha: "2x", "|", "%"... */
+      marks: string[];
+    }
+  | { type: "lyric"; text: string }
+  /** Tablatura de outro instrumento, com os acordes escritos em cima dela. */
+  | { type: "tab"; chords: PlacedChord[]; rows: string[] }
+  /** Batida escrita com setas ou D/U ("D-DU -UD-"). */
+  | { type: "strum"; text: string };
+
+export interface SheetSection {
+  /** "" quando a cifra não nomeia a seção. */
+  name: string;
+  lines: SheetLine[];
+}
+
+export interface ChordSheet {
+  title: string | null;
+  artist: string | null;
+  /** Tom informado ("G", "Em"); null se a cifra não diz. */
+  key: string | null;
+  /** Tom em que os acordes estão ESCRITOS, quando difere do que soa (capotraste). */
+  shapeKey: string | null;
+  /** Casa do capotraste; os acordes escritos soam essa quantidade de semitons acima. */
+  capo: number | null;
+  source: string | null;
+  sections: SheetSection[];
+}
+
+const TAB_STOP = 8;
+
+/** Tira caracteres invisíveis e troca tabulação por espaços, preservando as colunas. */
+function cleanLine(line: string): string {
+  const visible = line
+    .replace(/[\u200B-\u200D\u2060\uFEFF]/g, "")
+    .replace(/\u00A0/g, " ")
+    .normalize("NFC");
+  let out = "";
+  for (const char of visible) {
+    out += char === "\t" ? " ".repeat(TAB_STOP - (out.length % TAB_STOP)) : char;
+  }
+  return out.trimEnd();
+}
+
+const TAB_ROW = /^\s*[A-Ga-g][#b]?\s*[|:].*--/;
+const isTabRow = (line: string) => TAB_ROW.test(line);
+
+const isStrum = (line: string) =>
+  /^[\sDUXdux↓↑.-]+$/.test(line) && /[↓↑]|[DU]-|-[DU]/.test(line);
+
+/** Separadores e repetições que podem dividir a linha com os acordes. */
+const MARK = /^(?:[|:%{}[\]/.,–-]+|\(?\d+\s*[xX]\)?|\(?[xX]\s*\d+\)?)$/;
+const REPEAT = /\d+\s*[xX]|[xX]\s*\d+/;
+
+/** Tem cara de cifra: começa por nota e traz algo que palavra não traz. */
+const looksLikeChord = (token: string) => /^[A-G]\S*[\d#()°ºø+]\S*$/.test(token);
+
+interface ChordRow {
+  chords: PlacedChord[];
+  marks: string[];
+}
+
+/** Interpreta a linha como linha de acordes; null se qualquer pedaço não couber nela. */
+function parseChordRow(line: string, options: ChordOptions): ChordRow | null {
+  const chords: PlacedChord[] = [];
+  const marks: string[] = [];
+  let depth = 0;
+
+  for (const match of line.matchAll(/\S+/g)) {
+    let token = match[0];
+    let column = match.index;
+    if (MARK.test(token)) {
+      marks.push(token);
+      continue;
+    }
+    while (token.startsWith("(")) {
+      depth++;
+      token = token.slice(1);
+      column++;
+    }
+    // ")" sobrando fecha o grupo; o par de "D7(9)" pertence ao acorde.
+    let closing = 0;
+    const count = (char: string) => token.split(char).length - 1;
+    while (token.endsWith(")") && count(")") > count("(")) {
+      closing++;
+      token = token.slice(0, -1);
+    }
+    if (token && MARK.test(token)) {
+      marks.push(token);
+    } else if (token) {
+      const chord = parseChord(token, options);
+      if (!chord && !looksLikeChord(token)) return null;
+      chords.push({ symbol: token, chord, column, passing: depth > 0 });
+    }
+    depth = Math.max(0, depth - closing);
+  }
+
+  if (chords.length === 0) return null;
+  // "(D9 C9) 2x": o parêntese agrupa a repetição, não marca passagem.
+  if (marks.some((m) => REPEAT.test(m))) chords.forEach((c) => (c.passing = false));
+  return { chords, marks };
+}
+
+const SECTION_WORD =
+  /^(?:intro(?:du[çc][ãa]o)?|(?:\S+\s+)?(?:parte|verso|estrofe)|pr[ée][- ]?refr[ãa]o|refr[ãa]o|coro|ponte|solo|interl[úu]dio|final|fim|tab)(?:\s+\d+)?$/i;
+
+/** Cabeçalho de seção: "[Refrão]", "[Intro] D9 C9", "Refrão:", "Intro: D9 C9". */
+function parseHeader(line: string): { name: string; rest: string } | null {
+  const bracket = /^\s*\[([^\]]+)\]/.exec(line);
+  if (bracket && !parseChord(bracket[1])) {
+    const width = bracket[0].length;
+    return { name: bracket[1].trim(), rest: " ".repeat(width) + line.slice(width) };
+  }
+  const colon = /^\s*([^:]+):/.exec(line);
+  if (colon && SECTION_WORD.test(colon[1].trim())) {
+    const width = colon[0].length;
+    return { name: colon[1].trim(), rest: " ".repeat(width) + line.slice(width) };
+  }
+  return null;
+}
+
+const KEY_LINE = /^\s*tom\s*:\s*([A-G][#b]?m?)(?![A-Za-z#])/i;
+const SHAPE_KEY = /forma\s.*?tom\s+de\s+([A-G][#b]?m?)(?![A-Za-z#])/i;
+const CAPO_LINE = /^\s*capo(?:traste)?\b\D*(\d+)/i;
+const URL_LINE = /^\s*(https?:\/\/\S+)\s*$/;
+
+/** Lê a cifra inteira. Aceita qualquer texto; o pior caso é tudo virar letra. */
+export function parseChordSheet(text: string, options: ChordOptions = {}): ChordSheet {
+  const sheet: ChordSheet = {
+    title: null,
+    artist: null,
+    key: null,
+    shapeKey: null,
+    capo: null,
+    source: null,
+    sections: [],
+  };
+  const lines = text.split(/\r\n|\r|\n/).map(cleanLine);
+
+  // Título e artista só existem com segurança quando vêm antes do "Tom:".
+  const keyIndex = lines.findIndex((l) => KEY_LINE.test(l));
+  const heading = keyIndex > 0 ? lines.slice(0, keyIndex).filter((l) => l.trim() !== "") : [];
+  const hasHeading =
+    heading.length > 0 &&
+    heading.length <= 2 &&
+    heading.every((l) => !parseHeader(l) && !parseChordRow(l, options) && !isTabRow(l));
+  if (hasHeading) {
+    sheet.title = heading[0].trim();
+    sheet.artist = heading[1]?.trim() ?? null;
+  }
+
+  let section: SheetSection | null = null;
+  const push = (line: SheetLine) => {
+    if (!section) {
+      section = { name: "", lines: [] };
+      sheet.sections.push(section);
+    }
+    section.lines.push(line);
+  };
+  const nextFilled = (from: number) => {
+    let i = from;
+    while (i < lines.length && lines[i].trim() === "") i++;
+    return i;
+  };
+
+  let i = hasHeading ? keyIndex : 0;
+  while (i < lines.length) {
+    let line = lines[i];
+    if (line.trim() === "") {
+      i++;
+      continue;
+    }
+
+    const key = KEY_LINE.exec(line);
+    if (key && !sheet.key) {
+      sheet.key = key[1][0].toUpperCase() + key[1].slice(1);
+      sheet.shapeKey = SHAPE_KEY.exec(line)?.[1] ?? null;
+      i++;
+      continue;
+    }
+    const capo = CAPO_LINE.exec(line);
+    if (capo) {
+      sheet.capo = Number(capo[1]);
+      i++;
+      continue;
+    }
+    const url = URL_LINE.exec(line);
+    if (url) {
+      sheet.source = url[1];
+      i++;
+      continue;
+    }
+
+    // Antes do cabeçalho com dois-pontos: "E:---0---" e afins são tablatura.
+    const header = isTabRow(line) ? null : parseHeader(line);
+    if (header) {
+      section = { name: header.name, lines: [] };
+      sheet.sections.push(section);
+      line = header.rest;
+      if (line.trim() === "") {
+        i++;
+        continue;
+      }
+    }
+
+    if (isTabRow(line)) {
+      const rows: string[] = [];
+      while (i < lines.length && isTabRow(lines[i])) rows.push(lines[i++]);
+      push({ type: "tab", chords: [], rows });
+      continue;
+    }
+    if (isStrum(line)) {
+      push({ type: "strum", text: line.trim() });
+      i++;
+      continue;
+    }
+
+    const row = parseChordRow(line, options);
+    if (!row) {
+      push({ type: "lyric", text: line });
+      i++;
+      continue;
+    }
+
+    // Acordes escritos sobre uma tablatura descrevem a tablatura, não um trecho novo.
+    const below = nextFilled(i + 1);
+    if (below < lines.length && isTabRow(lines[below])) {
+      const rows: string[] = [];
+      i = below;
+      while (i < lines.length && isTabRow(lines[i])) rows.push(lines[i++]);
+      push({ type: "tab", chords: row.chords, rows });
+      continue;
+    }
+
+    // A letra é a linha imediatamente abaixo, se for mesmo letra.
+    const next = lines[i + 1];
+    const isLyric =
+      next !== undefined &&
+      next.trim() !== "" &&
+      !parseHeader(next) &&
+      !parseChordRow(next, options) &&
+      !isStrum(next) &&
+      !URL_LINE.test(next) &&
+      !KEY_LINE.test(next) &&
+      !CAPO_LINE.test(next);
+    push({ type: "chords", ...row, lyric: isLyric ? next : null });
+    i += isLyric ? 2 : 1;
+  }
+
+  return sheet;
+}
+
+/** Todos os acordes da música na ordem, sem os que só descrevem tablatura. */
+export function songChords(sheet: ChordSheet): PlacedChord[] {
+  return sheet.sections.flatMap((s) => s.lines.flatMap((l) => (l.type === "chords" ? l.chords : [])));
+}
+
+export interface LyricSegment {
+  chord: PlacedChord | null;
+  text: string;
+}
+
+/**
+ * Divide a letra nos pontos em que o acorde muda, já sem os "_" de alongamento
+ * ("louva__mos" → "louva" | "mos"). Texto antes do primeiro acorde vem com chord null.
+ */
+export function lyricSegments(chords: PlacedChord[], lyric: string): LyricSegment[] {
+  const slice = (from: number, to?: number) => lyric.slice(from, to).replace(/_+/g, "");
+  const segments: LyricSegment[] = [];
+  const first = chords[0]?.column ?? lyric.length;
+  if (first > 0 && slice(0, first).trim() !== "") {
+    segments.push({ chord: null, text: slice(0, first) });
+  }
+  chords.forEach((chord, i) => {
+    segments.push({ chord, text: slice(chord.column, chords[i + 1]?.column) });
+  });
+  return segments;
+}
