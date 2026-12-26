@@ -54,7 +54,7 @@ Persistence         → src/db/  (database.ts + módulos de acesso, SQLite via p
 **Comandos:** `npm run tauri dev` (app desktop) · `npm run dev` (web, sem Tauri/SQLite —
 há fallback em memória) · `npm test -- --run` · `npx tsc --noEmit` · `npm run lint`.
 
-**Estado atual da suíte:** **663 testes verdes em 54 arquivos**, `tsc` limpo, lint
+**Estado atual da suíte:** **845 testes verdes em 67 arquivos**, `tsc` limpo, lint
 0 errors (12 warnings deliberados — regras do React Compiler sobre padrões conscientes).
 
 ---
@@ -109,6 +109,19 @@ direto pelo usuário.
 | **5b** | Sugestão adaptativa: painel compartilhado, deep-link app→Tap / diary→registrar sessão, dispensa em memória | `620bcbe` |
 | **3.2** | Trilha de estudo: cadastro de livros/capítulos/exercícios, importação de sumário, status derivado (migração v2) | `cd8100c` |
 
+### Roteiro novo (dez/2026)
+As etapas seguem o [ROTEIRO.md](ROTEIRO.md); as escolhas de cada uma estão no
+[LOG-DAS-ETAPAS.md](LOG-DAS-ETAPAS.md).
+
+| Etapa | Entrega | Commit |
+|---|---|---|
+| 1b-2 | Telas de Músicas: colar, conferir e salvar a cifra | `5cdbaf2` |
+| 1c | Notas do acorde no braço e troca de tom | `6736de5` |
+| 2 | Base que toca: acorde, baixo e bateria | `9e4bb8b` |
+| 3 | Linha de baixo por seção, análise em níveis e gravação junto | `167311b` |
+| 4 | Figuras novas, levadas, versões e tríade com aproximação | `fb80fd0` |
+| 5 | Treino de ouvido: graus, intervalos e progressões | `b1d8ae2` |
+
 **A espinha do marco Módulos 3+5 está fechada.** Só a Trilha (3.2) exigiu mudança de schema
 desde a fundação (3+5.0) — a decisão de desenhar o banco inteiro primeiro se pagou nas
 quatro telas seguintes.
@@ -128,6 +141,9 @@ quatro telas seguintes.
   - **Trilha de estudo (3.2)** ✓ — livros, capítulos e exercícios cadastrados no app, com
     importação de sumário e confirmação antes de remover.
   - **Mapa de teoria (3.3)** — aba desabilitada "(em breve)".
+- **Músicas** — cifra colada e conferida, troca de tom, base que toca, linha de baixo com levadas
+  e versões, gravação tocada junto. Importação de arquivos ainda não existe (etapa 9).
+- **Ouvido** — graus, intervalos e progressões, com as confusões guardadas entre sessões.
 - **Módulo 5 (Diário de Prática)** — página própria: cadastro de exercícios (editar/
   arquivar), registro de sessões (BPM, duração, autoavaliação em estrelas, data com
   backdating, observação), listagem com filtro e exclusão, e **sugestão adaptativa** no

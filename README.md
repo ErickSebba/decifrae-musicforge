@@ -18,10 +18,11 @@ practice journal. The training logic lives in pure TypeScript modules covered by
 | Módulo | O que tem |
 |---|---|
 | **Leitura e Ritmo** | 4 modos (Livre, Tap com níveis e desbloqueio, Cronometrado, Ditado), gerador procedural de ritmo, clave de Fá e de Sol |
+| **Ouvido** | graus sobre a tônica sustentada, respondidos no braço; intervalos; acorde escondido em trechos das suas músicas; cada sessão começa pelo que você mais confunde |
 | **Teoria e Escalas** | escalas, modos, pentatônicas e blues na pauta e no braço com reprodução sincronizada; campo harmônico; editor de frases (grade rítmica + braço → partitura → reprodução); 12 textos teóricos originais |
 | **Progresso** | progresso por exercício com gráfico e mapa de calor, revisão dos textos teóricos e trilha de livros; mapa de teoria em construção |
 | **Diário de Prática** | cadastro de exercícios, registro de sessões (BPM, duração, autoavaliação, observação) e sugestão adaptativa do que praticar |
-| **Músicas** | colar uma cifra, conferir os acordes sobre a letra, corrigir o que não foi entendido e acertar a duração de cada acorde; importação de MusicXML e Guitar Pro prevista |
+| **Músicas** | colar uma cifra e conferir os acordes; trocar o tom; ver as notas do acorde no braço; tocar com uma base de acorde, baixo e bateria; escrever a linha de baixo por seção, com levadas, versões e análise; tocar junto de uma gravação sua. Importação de MusicXML e Guitar Pro prevista |
 
 Número de cordas e afinação são configuração, não constantes, para o app poder atender outros
 instrumentos no futuro.
@@ -34,7 +35,7 @@ instrumentos no futuro.
 - **Web Audio API** para a síntese do som; o relógio do áudio guia toda a temporização
 - **SQLite** (`tauri-plugin-sql`) com migrações versionadas e fallback em memória no navegador
 - **Teoria musical escrita à mão** (`note-utils.ts`, `theory-engine.ts`), sem biblioteca externa
-- **Vitest + Testing Library**: 663 testes em 54 arquivos
+- **Vitest + Testing Library**: 845 testes em 67 arquivos
 
 A lógica fica em motores puros em `src/engine/` (sem React, áudio ou banco), o que permite
 testar cada um isoladamente:
