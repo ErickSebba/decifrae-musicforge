@@ -3,16 +3,16 @@ import { BASS_4_STRING } from "../config/instrument";
 import { buildBacking, secondsPerBeat } from "../engine/backing";
 import { chordMarks, describeMark } from "../engine/chord-fretboard";
 import type { PlacedChord } from "../engine/chord-sheet";
-import { buildSongChart, type ChartChord } from "../engine/song-chart";
-import { readDraft, type SongDraft } from "../engine/song-draft";
-import { shiftKey, TRANSPOSE_MAX, transposeSheet, writtenKey } from "../engine/song-key";
+import type { ChartChord } from "../engine/song-chart";
+import type { SongDraft } from "../engine/song-draft";
+import { TRANSPOSE_MAX } from "../engine/song-key";
 import { useBackingPlayer } from "../hooks/useBackingPlayer";
+import { studyBpm, useSongChart } from "../hooks/useSongChart";
 import { BackingControls } from "./BackingControls";
 import { Fretboard } from "./Fretboard";
 import { SheetLines } from "./SheetLines";
 import { Button, Deck, Icon, Segmented } from "./ui";
 
-const DEFAULT_BPM = 80;
 const WHOLE_SONG = "all";
 
 /**
@@ -26,33 +26,29 @@ export function SongStudy({
   draft: SongDraft;
   onTranspose: (semitones: number) => void;
 }) {
-  const { text, ninthMode, beats, timeSignature, transpose } = draft;
+  const { timeSignature, transpose } = draft;
   const [selected, setSelected] = useState(0);
   const [markText, setMarkText] = useState<"role" | "note">("role");
 
-  const written = useMemo(() => readDraft({ text, ninthMode }), [text, ninthMode]);
-  const informed = /^[A-G][#b]?m?$/.test(draft.key.trim()) ? draft.key.trim() : null;
-  const from = writtenKey(written, informed);
-  const sheet = useMemo(
-    () =>
-      from ? transposeSheet(written, from, transpose, { extensionWithoutSeventh: ninthMode }) : written,
-    [written, from, transpose, ninthMode]
-  );
-  const chart = useMemo(() => buildSongChart(sheet, timeSignature, beats), [sheet, timeSignature, beats]);
+  const { written, sheet, chart, from, key, bassLines } = useSongChart(draft);
   const chords = useMemo(() => chart.flatMap((s) => s.chords), [chart]);
   const byPlaced = useMemo(
     () => new Map<PlacedChord, ChartChord>(chords.map((c) => [c.placed, c])),
     [chords]
   );
 
-  const songBpm = Number(draft.bpm.replace(",", "."));
-  const [bpm, setBpm] = useState(songBpm >= 20 && songBpm <= 300 ? Math.round(songBpm) : DEFAULT_BPM);
+  const [bpm, setBpm] = useState(() => studyBpm(draft));
   const [range, setRange] = useState(WHOLE_SONG);
   const [loop, setLoop] = useState(true);
-  const backing = useMemo(
-    () => buildBacking(range === WHOLE_SONG ? chart : [chart[Number(range)]], timeSignature),
-    [chart, range, timeSignature]
-  );
+  const [ownLine, setOwnLine] = useState(true);
+  const hasLine = bassLines.some(Boolean);
+  const backing = useMemo(() => {
+    const only = range === WHOLE_SONG ? null : Number(range);
+    const lines = ownLine ? bassLines : [];
+    return only === null
+      ? buildBacking(chart, timeSignature, lines)
+      : buildBacking([chart[only]], timeSignature, [lines[only] ?? null]);
+  }, [chart, range, timeSignature, bassLines, ownLine]);
   const player = useBackingPlayer();
   const stopRef = useRef(player.stop);
   useEffect(() => {
@@ -104,7 +100,7 @@ export function SongStudy({
             −
           </Button>
           <strong className="min-w-12 text-center text-xl" data-testid="tom">
-            {shiftKey(from, transpose)}
+            {key}
           </strong>
           <Button
             size="icon"
@@ -144,7 +140,19 @@ export function SongStudy({
             player.setLoop(on);
           }}
           onMute={player.setMuted}
-        />
+        >
+          {hasLine && (
+            <Button
+              size="small"
+              look={ownLine ? "solid" : "line"}
+              aria-pressed={ownLine}
+              disabled={player.playing}
+              onClick={() => setOwnLine(!ownLine)}
+            >
+              Minha linha
+            </Button>
+          )}
+        </BackingControls>
       </section>
 
       {sheet.sections.map((section, i) => (

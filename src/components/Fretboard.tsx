@@ -25,6 +25,8 @@ export interface FretboardProps {
   marks?: readonly FretMark[];
   /** O que escrever nas posições de `marks`: a função ("T", "3") ou o nome da nota. */
   markText?: "role" | "note";
+  /** Posição exata em uso: a nota escolhida ou a que soa. Ganha um anel. */
+  current?: FretPosition | null;
   /**
    * Disparado ao clicar numa posição, com o nome completo da nota (ex.: 'A1') e a
    * posição exata (corda/casa — 2.6, usada pela tablatura do editor de frases).
@@ -53,6 +55,7 @@ export function Fretboard({
   focusNote = null,
   marks,
   markText = "role",
+  current = null,
   onNotePlayed,
 }: FretboardProps) {
   const stringCount = tuning.length;
@@ -218,7 +221,7 @@ export function Fretboard({
               aria-label={`${openNote} traste ${fret} — ${note}${mark ? `, ${describeMark(mark)}` : ""}`}
               tabIndex={tabStop.stringIndex === i && tabStop.fret === fret ? 0 : -1}
               data-pos={`${i}-${fret}`}
-              className={`fret-pos ${fret === 0 ? "fret-pos-open" : ""} ${focused ? "fret-pos-on fret-pos-root" : highlighted ? "fret-pos-on" : ""} ${mark?.kind === "optional" ? "fret-pos-optional" : ""}`}
+              className={`fret-pos ${fret === 0 ? "fret-pos-open" : ""} ${focused ? "fret-pos-on fret-pos-root" : highlighted ? "fret-pos-on" : ""} ${mark?.kind === "optional" ? "fret-pos-optional" : ""} ${current?.stringIndex === i && current.fret === fret ? "fret-pos-current" : ""}`}
               onClick={() => {
                 setCursor({ stringIndex: i, fret });
                 handlePlay();

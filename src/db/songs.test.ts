@@ -83,6 +83,29 @@ describe.skipIf(!createSqlite)("músicas em SQLite real", () => {
     expect(await getSongs()).toHaveLength(1);
   });
 
+  it("linha de baixo volta igual, acompanha a seção e recusa lixo", async () => {
+    const line = {
+      id: "l1", section: 1, name: "Versão 1", transpose: 0, active: true,
+      bars: [[{ figure: "minima" as const, midi: 31, string: 0 }, { figure: "pausa-seminima" as const, midi: null, string: null }]],
+    };
+    const song = await createSong({ text: SHEET, lines: [line] });
+    restartApp();
+    expect((await getSongs())[0].lines).toEqual([line]);
+    await updateSong(song.id, { text: `[Introdução]\nG\n\n${song.text.slice(song.text.indexOf("[Verso]"))}\n\n[Final]\nG` });
+    restartApp();
+    const [moved] = await getSongs();
+    expect(readSong(moved).sections[moved.lines[0].section!].name).toBe(readSong(song).sections[1].name);
+    await expect(updateSong(song.id, { lines: [{ ...line, section: 99 }] })).rejects.toThrow("Linha de baixo inválida");
+  });
+
+  it("banco sem a coluna das linhas é atualizado sem perder músicas", async () => {
+    await createSong({ text: SHEET });
+    await db.execute("ALTER TABLE songs DROP COLUMN lines");
+    await db.execute("DELETE FROM schema_migrations WHERE version = 4");
+    restartApp();
+    expect(await getSongs()).toMatchObject([{ title: "Canto de Exemplo", lines: [] }]);
+  });
+
   it("corrigir um acorde e inserir outro mantém as durações dos demais", async () => {
     const song = await createSong({ text: SHEET, beats: [8, null, null, null, 2, 6] });
     const [, d9] = songChords(readSong(song));

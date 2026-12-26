@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import type { BandPart } from "../engine/band";
 import { SONG_BPM_MAX, SONG_BPM_MIN } from "../db/songs";
 import { Button } from "./ui";
@@ -20,6 +20,7 @@ interface BackingControlsProps {
   loop: boolean;
   onLoop: (loop: boolean) => void;
   onMute: (part: BandPart, muted: boolean) => void;
+  children?: ReactNode;
 }
 
 /** Ajustes da base: andamento, trecho, repetição e o que se quer ouvir. */
@@ -77,6 +78,7 @@ export function BackingControls(props: BackingControlsProps) {
           );
         })}
       </div>
+      {props.children}
     </div>
   );
 }

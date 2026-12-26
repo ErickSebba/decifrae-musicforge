@@ -81,10 +81,18 @@ async function addSongTranspose(db: Database): Promise<void> {
   await db.execute("ALTER TABLE songs ADD COLUMN transpose INTEGER NOT NULL DEFAULT 0");
 }
 
+/** v4 (roteiro 3a): linhas de baixo da música, em JSON (tipo BassLine de bass-line.ts). */
+async function addSongLines(db: Database): Promise<void> {
+  const columns = await db.select<{ name: string }[]>("SELECT name FROM pragma_table_info('songs')");
+  if (columns.some((c) => c.name === "lines")) return;
+  await db.execute("ALTER TABLE songs ADD COLUMN lines TEXT NOT NULL DEFAULT '[]'");
+}
+
 const MIGRATIONS: Migration[] = [
   { version: 1, run: migrateTapProgress },
   { version: 2, run: migrateStudyTrackToBooks },
   { version: 3, run: addSongTranspose },
+  { version: 4, run: addSongLines },
 ];
 
 async function runMigrations(db: Database): Promise<void> {

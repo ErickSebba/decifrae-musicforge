@@ -466,6 +466,45 @@
     color: var(--color-on-light);
   }
 
+  /* Compasso e nota da linha de baixo */
+  .line-bar {
+    display: flex;
+    flex-direction: column;
+    gap: 0.25rem;
+    padding-left: 0.5rem;
+    border-left: 2px solid var(--color-outline);
+  }
+  .line-step {
+    display: flex;
+    min-width: 2.75rem;
+    min-height: 3rem;
+    flex-direction: column;
+    justify-content: center;
+    align-items: center;
+    padding: 0.125rem 0.25rem;
+    border-radius: var(--radius-control);
+    border: 2px solid var(--color-outline);
+    font-weight: 600;
+    line-height: 1.15;
+    scroll-margin-block: 3rem 22rem; /* a barra de baixo, com o braço e as sugestões */
+  }
+  .line-step:hover {
+    background-color: var(--color-raised-high);
+  }
+  .line-step-empty {
+    border-style: dashed;
+    color: var(--fg-soft);
+  }
+  .line-step-on {
+    border-color: var(--color-lilac);
+    background-color: var(--color-raised-high);
+  }
+  .line-step[aria-pressed="true"] {
+    background-color: var(--color-lilac);
+    border-color: var(--color-lilac);
+    color: var(--color-on-light);
+  }
+
   /* Acorde sobre a letra: símbolo e duração. Não entendido leva "?" e borda tracejada. */
   .chord {
     display: inline-flex;
@@ -813,6 +852,10 @@
   }
   .fret-pos-optional text {
     fill: var(--color-lilac);
+  }
+  .fret-pos-current .fret-mark {
+    stroke: var(--color-snow);
+    stroke-width: 4;
   }
   .fret-pos:focus-visible .fret-mark {
     stroke: var(--color-snow);

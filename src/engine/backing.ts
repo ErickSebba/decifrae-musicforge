@@ -4,6 +4,7 @@
  * useBackingPlayer, com os sons de band.ts.
  */
 
+import type { LineNote } from "./bass-line";
 import type { Chord } from "./chord";
 import { pitchClassOf } from "./note-utils";
 import { beatsPerBar, type TimeSignature } from "./rhythm-engine";
@@ -52,14 +53,20 @@ const bassStep = (ts: TimeSignature) => (ts.count === 3 ? beatsPerBar(ts) : beat
 /**
  * Monta a base das seções dadas, em sequência. Cada seção começa um compasso novo, mesmo que
  * a anterior não feche. Acorde não entendido fica em silêncio; a bateria continua.
+ * `lines` traz, na mesma ordem das seções, a linha do usuário; null = o baixo da base.
  */
-export function buildBacking(sections: readonly ChartSection[], ts: TimeSignature): Backing {
+export function buildBacking(
+  sections: readonly ChartSection[],
+  ts: TimeSignature,
+  lines: readonly (readonly LineNote[] | null)[] = []
+): Backing {
   const bar = beatsPerBar(ts);
   const events: BackingEvent[] = [];
   const chords: Backing["chords"] = [];
   let origin = 0;
 
-  for (const section of sections) {
+  sections.forEach((section, i) => {
+    const line = lines[i];
     let at = 0;
     for (const { placed, index, beats } of section.chords) {
       const end = at + beats;
@@ -74,9 +81,12 @@ export function buildBacking(sections: readonly ChartSection[], ts: TimeSignatur
         const midis = chordMidis(placed.chord);
         const midi = bassMidi(placed.chord);
         for (const s of strikes(bar)) events.push({ ...s, part: "chord", midis });
-        for (const s of strikes(bassStep(ts))) events.push({ ...s, part: "bass", midi });
+        if (!line) for (const s of strikes(bassStep(ts))) events.push({ ...s, part: "bass", midi });
       }
       at = end;
+    }
+    for (const { beat, beats, midi } of line ?? []) {
+      events.push({ beat: origin + beat, beats, midi, part: "bass" });
     }
     for (let start = 0; start < at; start += bar) {
       for (const { at: b, hit } of drumBar(ts)) {
@@ -84,7 +94,7 @@ export function buildBacking(sections: readonly ChartSection[], ts: TimeSignatur
       }
     }
     origin += at;
-  }
+  });
   events.sort((a, b) => a.beat - b.beat);
   return { events, chords, totalBeats: origin };
 }

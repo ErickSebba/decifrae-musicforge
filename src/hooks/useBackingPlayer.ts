@@ -46,7 +46,12 @@ export interface PlayerPosition {
 
 const IDLE: PlayerPosition = { count: 0, chordIndex: null };
 
-export function useBackingPlayer() {
+/** `onFrame` recebe a cada quadro o tempo dentro do trecho, em semínimas; null = contagem ou parado. */
+export function useBackingPlayer(onFrame?: (beat: number | null) => void) {
+  const frameCallback = useRef(onFrame);
+  useEffect(() => {
+    frameCallback.current = onFrame;
+  });
   const [playing, setPlaying] = useState(false);
   const [position, setPosition] = useState(IDLE);
   const run = useRef<Run | null>(null);
@@ -73,6 +78,7 @@ export function useBackingPlayer() {
     silence();
     setPlaying(false);
     setPosition(IDLE);
+    frameCallback.current?.(null);
   };
 
   const keep = (nodes: AudioScheduledSourceNode[]) => {
@@ -114,10 +120,12 @@ export function useBackingPlayer() {
       const elapsed = (now - r.countStart) / r.secPerBeat;
       const count = countInBeats(r.timeSignature).filter((b) => b <= elapsed).length;
       next = { count: Math.max(1, count), chordIndex: null };
+      frameCallback.current?.(null);
     } else {
       const inLap = beat % r.backing.totalBeats;
       const chord = r.backing.chords.find((c) => inLap >= c.start && inLap < c.end);
       next = { count: 0, chordIndex: chord?.index ?? null };
+      frameCallback.current?.(inLap);
     }
     setPosition((p) => (p.count === next.count && p.chordIndex === next.chordIndex ? p : next));
   };

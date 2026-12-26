@@ -4,6 +4,7 @@ import {
   songChords,
   type ChordSheet,
 } from "../engine/chord-sheet";
+import { isValidLines, realignLines, type BassLine } from "../engine/bass-line";
 import type { ChordOptions } from "../engine/chord";
 import type { TimeSignature } from "../engine/rhythm-engine";
 import {
@@ -45,6 +46,8 @@ export interface Song {
   beats: BeatOverrides;
   /** Tom para tocar, em semitons a partir do escrito; 0 = como está na cifra. */
   transpose: number;
+  /** Linhas de baixo do usuário, por seção. */
+  lines: BassLine[];
   createdAt: string;
   updatedAt: string;
 }
@@ -62,6 +65,7 @@ export interface SongInput {
   ninthMode?: NinthMode;
   beats?: BeatOverrides;
   transpose?: number;
+  lines?: BassLine[];
 }
 
 interface SongRow {
@@ -76,6 +80,7 @@ interface SongRow {
   ninth_mode: string;
   beats: string;
   transpose: number;
+  lines: string;
   created_at: string;
   updated_at: string;
 }
@@ -103,6 +108,15 @@ export function readSong(song: Pick<Song, "text" | "ninthMode">): ChordSheet {
 
 const symbolsOf = (text: string) => songChords(parseChordSheet(text)).map((c) => c.symbol);
 
+/** Linha gravada que não dá para ler fica de fora, sem impedir a música de abrir. */
+function savedLines(row: SongRow): BassLine[] {
+  const sheet = parseChordSheet(row.sheet_text);
+  const lines = JSON.parse(row.lines) as BassLine[];
+  return lines
+    .map((l) => (l.section !== null && l.section >= sheet.sections.length ? { ...l, section: null } : l))
+    .filter((l) => isValidLines([l], sheet));
+}
+
 function rowToSong(row: SongRow): Song {
   const saved = JSON.parse(row.beats) as { symbols: string[]; beats: BeatOverrides };
   return {
@@ -116,6 +130,7 @@ function rowToSong(row: SongRow): Song {
     ninthMode: row.ninth_mode === "dominant" ? "dominant" : "added",
     beats: realignBeats(saved.symbols, symbolsOf(row.sheet_text), saved.beats),
     transpose: row.transpose,
+    lines: savedLines(row),
     createdAt: row.created_at,
     updatedAt: row.updated_at,
   };
@@ -144,6 +159,9 @@ function validated(song: Song): Song {
   if (song.beats.some((b) => b !== null && !isValidBeats(b))) {
     throw new Error("Duração de acorde inválida");
   }
+  if (!isValidLines(song.lines, parseChordSheet(song.text))) {
+    throw new Error("Linha de baixo inválida");
+  }
   return {
     ...song,
     title,
@@ -163,8 +181,8 @@ async function writeSong(song: Song): Promise<void> {
     await db.execute(
       `INSERT OR REPLACE INTO songs
          (id, title, artist, song_key, time_count, time_unit, bpm, sheet_text, ninth_mode, beats,
-          transpose, created_at, updated_at)
-       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13)`,
+          transpose, lines, created_at, updated_at)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14)`,
       [
         song.id,
         song.title,
@@ -177,6 +195,7 @@ async function writeSong(song: Song): Promise<void> {
         song.ninthMode,
         JSON.stringify({ symbols: symbolsOf(song.text), beats: song.beats }),
         song.transpose,
+        JSON.stringify(song.lines),
         song.createdAt,
         song.updatedAt,
       ]
@@ -217,6 +236,7 @@ export async function createSong(input: SongInput): Promise<Song> {
     ninthMode: input.ninthMode ?? "added",
     beats: input.beats ?? songChords(sheet).map(() => null),
     transpose: input.transpose ?? 0,
+    lines: input.lines ?? [],
     createdAt: now,
     updatedAt: now,
   });
@@ -240,6 +260,8 @@ export async function updateSong(id: string, patch: Partial<SongInput>): Promise
     text,
     beats: patch.beats ?? realignBeats(symbolsOf(current.text), symbolsOf(text), current.beats),
     transpose: patch.transpose ?? current.transpose,
+    lines:
+      patch.lines ?? realignLines(current.lines, parseChordSheet(current.text), parseChordSheet(text)),
     updatedAt: new Date().toISOString(),
   });
   await writeSong(song);

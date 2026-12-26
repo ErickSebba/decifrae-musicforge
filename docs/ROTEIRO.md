@@ -70,10 +70,10 @@ O que essa cifra real exige:
 **Pronta quando:** um trecho repete no andamento escolhido e o acorde aceso acompanha o som.
 
 ### 3. Linha simples
-- **3a.** Editor com compassos e acordes, salvo por seção, em partitura e tablatura.
-- **3b.** Níveis 1 a 3 (tônica, oitava, 5ª) e a função de cada nota.
-- **3c.** Níveis 4 a 6 (aproximações), sugestões e retorno descritivo.
-- **3d.** Tocar uma gravação junto, a partir de um arquivo de áudio do computador (antiga 10a): cover de violão, versão sem baixo ou o próprio usuário ao violão.
+- [x] **3a.** Editor com compassos e acordes, salvo por seção, em partitura e tablatura.
+- [x] **3b.** Níveis 1 a 3 (tônica, oitava, 5ª) e a função de cada nota.
+- [x] **3c.** Níveis 4 a 6 (aproximações), sugestões e retorno descritivo.
+- [x] **3d.** Tocar uma gravação junto, a partir de um arquivo de áudio do computador (antiga 10a): cover de violão, versão sem baixo ou o próprio usuário ao violão.
 
 **Pronta quando:** há uma linha própria salva para a música inteira, com ao menos uma aproximação, e dá para tocá-la junto com uma gravação.
 

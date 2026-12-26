@@ -72,3 +72,14 @@ describe("base da música", () => {
     expect(countInBeats(SIX)).toEqual([0, 0.5, 1, 1.5, 2, 2.5]);
   });
 });
+
+describe("linha do usuário na base", () => {
+  it("troca o baixo só na seção que tem linha, no tempo certo", () => {
+    const chart = buildSongChart(parseChordSheet("[Verso]\nG  D\n\n[Final]\nC"), FOUR);
+    const note = { bar: 1, step: 0, beat: 1.5, beats: 1, midi: 43 };
+    const { events } = buildBacking(chart, FOUR, [null, [note]]);
+    const bass = events.filter((e) => e.part === "bass");
+    expect(bass.map((e) => e.beat)).toEqual([0, 2, 4, 6, 9.5]);
+    expect(bass[4]).toMatchObject({ midi: 43, beats: 1 });
+  });
+});

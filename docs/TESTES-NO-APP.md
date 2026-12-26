@@ -159,6 +159,42 @@ Antes: `cifra.txt` aberta em Estudar. O áudio só dá para conferir pelo que a 
 | H11 | Olhar em 800×600 enquanto toca | O acorde que soa fica sempre visível acima da barra |
 | H12 | Tocar por 3 minutos em repetição | Continua no tempo; nenhum erro |
 
+### I. Linha de baixo (etapa 3a a 3c)
+Antes: `cifra.txt` salva, em G. Modo "Linha". Compasso 4/4.
+
+| ID | Fazer | Esperado |
+|---|---|---|
+| I1 | Na Intro, escolher "mínima" e clicar na corda E, casa 3; depois "semínima", corda A casa 5 e corda A casa 4 | Compasso 1: G (T), D (5), C# (aprox.); o próximo clique já escreve no compasso 2 |
+| I2 | Olhar a partitura; trocar para Tablatura e Ambas | Mesmas notas; casas 3, 5 e 4 nas cordas clicadas; nome do acorde sobre a entrada dele; pausas completam os compassos |
+| I3 | Clicar em uma nota já escrita e em outra casa do braço | Troca só aquela nota; os outros compassos não mudam |
+| I4 | Mudar a duração, mover, apagar e "Desfazer" até o começo | Cada passo volta; duração que não cabe fica desligada |
+| I5 | Seção vazia: "Preencher com a tônica" | Uma nota por acorde, na entrada dele; em G/B a nota é B |
+| I6 | Cursor no último tempo do compasso de G, antes de D9 | Sugestões C#, D# (cromática), C, E (da escala), A (dominante); clicar escreve a nota |
+| I7 | Níveis 1 a 6 na linha de tônicas | O 1 é cumprido; nos outros a lista diz o que falta, com o compasso certo |
+| I8 | Escrever C# antes de D9 e escolher o nível 4 | A contagem de trocas preparadas sobe |
+| I9 | "Tocar" | Conta um compasso; a nota que soa acende na grade, no braço e o cursor anda na pauta; repete a seção; o braço não escreve enquanto toca |
+| I10 | Salvar, fechar, reabrir com `--manter` | A linha volta igual |
+| I11 | Em Estudar, subir 2 meios tons e voltar a Linha | As notas subiram junto (G vira A) e as funções são as mesmas |
+| I12 | Em Estudar, tocar com e sem "Minha linha" | A música segue sem tropeço; sem linha escrita, o botão não aparece |
+| I13 | Em Conferir, inserir uma seção nova antes das outras no texto e aplicar | A linha continua na seção dela |
+| I14 | Mudar para 3/4 e para 6/8 em Conferir | A grade e a pauta seguem o compasso; nada quebra |
+| I15 | Escrever uma linha inteira em 800×600 | O compasso em uso fica sempre visível acima da barra |
+| I16 | Prender o banco e salvar a linha | Aviso de falha; a linha continua na tela; salvar depois funciona |
+
+### J. Gravação junto (etapa 3d)
+Antes: música salva. Crie um WAV curto na pasta temporária (tom puro) e escolha pelo campo de arquivo (CDP `DOM.setFileInputFiles`).
+
+| ID | Fazer | Esperado |
+|---|---|---|
+| J1 | Escolher o arquivo e tocar | Duração certa; a posição anda |
+| J2 | Marcar início e fim com a gravação tocando | Repete só o trecho marcado |
+| J3 | Velocidade 50% | A posição anda na metade do ritmo |
+| J4 | Fechar e reabrir com `--manter` | Gravação, marcas e velocidade continuam |
+| J5 | Alternar Estudar e Linha com a gravação tocando | Não para |
+| J6 | Escolher um arquivo que não é áudio | Mensagem clara; o app continua |
+| J7 | "Tirar gravação"; depois excluir uma música que tem gravação | Some; nenhum erro |
+| J8 | Música ainda não salva | O painel da gravação não aparece |
+
 ## Registro das verificações
 
 O verificador acrescenta uma linha por rodada.

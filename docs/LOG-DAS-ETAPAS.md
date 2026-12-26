@@ -3,6 +3,18 @@
 O que foi feito em cada etapa, da mais nova para a mais antiga. Começa em 2026-12-26, com o fluxo
 contínuo; antes disso, veja os commits.
 
+## 3. Linha simples (2026-12-26)
+- **3a:** modo "Linha" na música: escreve pelo braço, compasso a compasso, em partitura, tablatura
+  ou ambas. Salva com a música, por seção. Dá para começar pela tônica ou copiar de seção igual.
+- **3b e 3c:** função de cada nota, aproximações, níveis 1 a 6, o que falta em cada nível e
+  sugestões para o próximo acorde. O texto descreve; não há nota de certo ou errado.
+- **3d:** gravação do computador tocada junto, com velocidade e trecho repetido.
+- **Escolhas:** mexer em uma nota só afeta o compasso dela. O ritmo de cada nível é sugestão, não
+  exigência. Linha escrita em um tom acompanha a troca de tom. A gravação fica só neste computador,
+  uma por música, e é independente da base (acertar as duas é da etapa 10).
+- **Banco:** migração 4 acrescenta `songs.lines`, sem mexer no que existe.
+- **Verificação:** pendente (testes I e J).
+
 ## 2. Base que toca (2026-12-26)
 - **Feito:** 2a, sons de acorde, baixo e bateria; 2b, contagem, andamento, trecho e repetição, em
   4/4, 3/4 e 6/8; 2c, bateria simples por compasso. O acorde que soa acende na cifra e no braço.

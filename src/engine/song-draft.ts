@@ -4,6 +4,7 @@
  * `dirty: true`, e as durações acompanham o texto por realignBeats.
  */
 
+import { realignLines, type BassLine } from "./bass-line";
 import type { ChordOptions } from "./chord";
 import {
   cleanSheetText,
@@ -40,6 +41,8 @@ export interface SongDraft {
   beats: BeatOverrides;
   /** Tom para tocar, em semitons a partir do escrito. */
   transpose: number;
+  /** Linhas de baixo do usuário, por seção. */
+  lines: BassLine[];
   /** Texto aberto para edição e ainda não aplicado; null = editor de texto fechado. */
   editingText: string | null;
   /** Há mudança que ainda não foi gravada. */
@@ -57,6 +60,7 @@ interface SavedSong {
   ninthMode: NinthMode;
   beats: BeatOverrides;
   transpose: number;
+  lines: BassLine[];
 }
 
 const symbolsOf = (text: string) => songChords(parseChordSheet(text)).map((c) => c.symbol);
@@ -81,6 +85,7 @@ export function draftFromText(raw: string, id: string): SongDraft {
     ninthMode: "added",
     beats: chords.map(() => null),
     transpose: (sheet.capo ?? 0) % 12, // com capotraste, a música soa acima do que está escrito
+    lines: [],
     editingText: null,
     dirty: true,
   };
@@ -99,6 +104,7 @@ export function draftFromSong(song: SavedSong): SongDraft {
     ninthMode: song.ninthMode,
     beats: song.beats,
     transpose: song.transpose,
+    lines: song.lines,
     editingText: null,
     dirty: false,
   };
@@ -110,7 +116,7 @@ export const hasUnsaved = (draft: SongDraft) =>
 
 /** Campos no formato de gravação. BPM que não é número segue como NaN e a gravação recusa. */
 export function draftToInput(draft: SongDraft) {
-  const { title, artist, timeSignature, text, ninthMode, beats, transpose } = draft;
+  const { title, artist, timeSignature, text, ninthMode, beats, transpose, lines } = draft;
   const bpm = draft.bpm.trim().replace(",", ".");
   return {
     title,
@@ -120,6 +126,7 @@ export function draftToInput(draft: SongDraft) {
     ninthMode,
     beats,
     transpose,
+    lines,
     key: draft.key.trim() || null,
     bpm: bpm === "" ? null : Number(bpm),
   };
@@ -137,6 +144,7 @@ export function changeText(draft: SongDraft, raw: string): SongDraft {
     ...draft,
     text,
     beats: realignBeats(symbolsOf(draft.text), after, draft.beats),
+    lines: realignLines(draft.lines, parseChordSheet(draft.text), parseChordSheet(text)),
     dirty: true,
   };
 }

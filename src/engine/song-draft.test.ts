@@ -35,7 +35,7 @@ describe("rascunho da música", () => {
   it("ida e volta com a música gravada", () => {
     const saved = {
       id: "x", title: "T", artist: "", key: null, timeSignature: FOUR, bpm: 92,
-      text: "G  D9", ninthMode: "added" as const, beats: [2, null], transpose: 2,
+      text: "G  D9", ninthMode: "added" as const, beats: [2, null], transpose: 2, lines: [],
     };
     const draft = draftFromSong(saved);
     expect(draft).toMatchObject({ key: "", bpm: "92", dirty: false });

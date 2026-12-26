@@ -9,8 +9,11 @@ quando ele responder. Marque o item ao conferir.
 - [ ] **Escalas:** o cursor acompanha o som?
 - [ ] **Base:** o som de acorde, baixo e bateria serve para ensaiar? O volume entre eles está bom?
 - [ ] **Base:** em 6/8, a batida e o andamento parecem certos?
+- [ ] **Linha:** as sugestões de aproximação soam bem nas suas músicas?
+- [ ] **Gravação:** a 50% ou 70% da velocidade, o som ainda serve para estudar?
 
 ## Gosto
+- [ ] **Linha:** escrever clicando no braço é rápido o bastante?
 - [ ] **Músicas:** o traço que liga sílabas separadas por um acorde ("n—a rua") está bom de ler?
 
 ## Decisões
