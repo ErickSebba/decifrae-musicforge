@@ -1,6 +1,7 @@
 import { create } from "zustand";
 import type { Clef } from "../engine/rhythm-engine";
 import type { SongDraft } from "../engine/song-draft";
+import type { TheoryTopicId } from "../data/theory-content-seed";
 import type { StaveDisplayMode } from "../components/RhythmStaff";
 
 export type ModuleId = "home" | "reading" | "ear" | "theory" | "progress" | "library" | "practice";
@@ -10,6 +11,9 @@ export interface ReadingTarget {
   mode: string;
   levelId?: string;
 }
+
+/** O que abrir em Teoria e Escalas: um exercício no braço ou uma escala. */
+export type TheoryTarget = { drill: string } | { scale: TheoryTopicId };
 
 interface AppState {
   activeModule: ModuleId;
@@ -41,6 +45,11 @@ interface AppState {
   /** Exercício de ouvido a abrir ("degrees:maior"), vindo de uma sugestão. */
   earTarget: string | null;
   setEarTarget: (exerciseId: string | null) => void;
+  theoryTarget: TheoryTarget | null;
+  setTheoryTarget: (target: TheoryTarget | null) => void;
+  /** Tópico do mapa a mostrar aberto em Progresso. */
+  mapTarget: string | null;
+  setMapTarget: (topicId: string | null) => void;
   diaryPrefillExerciseId: string | null;
   setDiaryPrefillExerciseId: (id: string | null) => void;
   /** Sugestões dispensadas nesta sessão (chave `source:id`); não persiste — reaparece na próxima abertura. */
@@ -65,6 +74,10 @@ export const useAppStore = create<AppState>((set) => ({
   setReadingTarget: (readingTarget) => set({ readingTarget }),
   earTarget: null,
   setEarTarget: (earTarget) => set({ earTarget }),
+  theoryTarget: null,
+  setTheoryTarget: (theoryTarget) => set({ theoryTarget }),
+  mapTarget: null,
+  setMapTarget: (mapTarget) => set({ mapTarget }),
   diaryPrefillExerciseId: null,
   setDiaryPrefillExerciseId: (diaryPrefillExerciseId) => set({ diaryPrefillExerciseId }),
   dismissedSuggestions: new Set<string>(),

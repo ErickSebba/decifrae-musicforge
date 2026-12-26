@@ -338,7 +338,7 @@ const SIGNATURES = ["C", "Db", "D", "Eb", "E", "F", "F#", "G", "Ab", "A", "Bb", 
 const RARE_SIGNATURES = ["C#", "Gb", "Cb"];
 
 /** Tom maior da armadura. D# e G# maiores não têm armadura: viram Eb e Ab, que soam igual. */
-function keyToken(key: string): string {
+export function keyToken(key: string): string {
   const major = key.endsWith("m") ? relativeMajorOf(key.slice(0, -1)) : key;
   return SIGNATURES.includes(major) || RARE_SIGNATURES.includes(major) ? major : SIGNATURES[pitchClassOf(major)];
 }

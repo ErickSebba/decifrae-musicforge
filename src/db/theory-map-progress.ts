@@ -1,3 +1,4 @@
+import { STATUS_ORDER, type TheoryNodeStatus } from "../engine/theory-map";
 import { initDb } from "./database";
 import { failIfDesktop, type DbOperation } from "./failure";
 
@@ -13,7 +14,7 @@ import { failIfDesktop, type DbOperation } from "./failure";
  * isolada. Mesmo padrão de fallback do level-progress.
  */
 
-export type TheoryNodeStatus = "nao_iniciado" | "estudando" | "praticado" | "dominado";
+export type { TheoryNodeStatus };
 export type TheoryStatusOrigin = "manual" | "auto";
 
 export interface TheoryNodeProgress {
@@ -21,8 +22,6 @@ export interface TheoryNodeProgress {
   status: Exclude<TheoryNodeStatus, "nao_iniciado">;
   updatedAt: string;
 }
-
-const STATUS_ORDER: TheoryNodeStatus[] = ["nao_iniciado", "estudando", "praticado", "dominado"];
 
 /**
  * Resolve o status final dado o atual e o pedido. Puro: manual = pedido exato;

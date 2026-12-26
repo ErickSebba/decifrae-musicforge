@@ -1,6 +1,7 @@
 /** Nome, nota mínima e ordem de cada exercício do app, a partir do que o banco guarda. Puro. */
 
 import { EAR_PASS, parseEarExercise } from "./ear-training";
+import { drillById, DRILL_PASS } from "./theory-drill";
 import { CURATED_LEVELS } from "./levels";
 import { DIFFICULTY_LABELS, timeLimitForDifficulty, TIMED_PASS, type Difficulty } from "./reading-engine";
 
@@ -34,7 +35,8 @@ export function exerciseInfo(kind: string, id: string): ExerciseInfo | null {
     const ear = parseEarExercise(id);
     return ear && { label: ear.label, passThreshold: EAR_PASS, order: 300 };
   }
-  return null;
+  const drill = kind === "theory" ? drillById(id) : null;
+  return drill && { label: `No braço: ${drill.label}`, passThreshold: DRILL_PASS, order: 400 };
 }
 
 export const exerciseLabel = (kind: string, id: string) => exerciseInfo(kind, id)?.label ?? id;

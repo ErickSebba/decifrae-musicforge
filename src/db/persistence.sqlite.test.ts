@@ -111,7 +111,7 @@ describe.skipIf(!createSqlite)("persistência em SQLite real", () => {
       const versions = await db.select<{ version: number }[]>(
         "SELECT version FROM schema_migrations ORDER BY version"
       );
-      expect(versions.map((v) => v.version)).toEqual([1, 2, 3, 4]);
+      expect(versions.map((v) => v.version)).toEqual([1, 2, 3, 4, 5]);
       expect(await getStudyBooks()).toHaveLength(6);
     });
 
@@ -277,12 +277,34 @@ describe.skipIf(!createSqlite)("persistência em SQLite real", () => {
     restartApp();
 
     const entries = await getContentEntries();
-    expect(entries).toHaveLength(12);
+    expect(entries).toHaveLength(38);
     expect(entries.find((e) => e.id === "theory-dorian")).toMatchObject({
       reviewStatus: "contem_erro",
       note: "rever a 6ª",
     });
     expect(entries.filter((e) => e.reviewStatus === "confirmado")).toHaveLength(11);
+  });
+
+  it("mapa de teoria: exercício salvo promove o tópico, e resultado pior não rebaixa", async () => {
+    await saveExerciseResult("theory", "triades", 0.5, false);
+    expect(await getTheoryMapProgress()).toMatchObject([{ nodeId: "triades", status: "estudando" }]);
+    await saveExerciseResult("theory", "triades", 0.85, true);
+    await saveExerciseResult("theory", "triades", 0.1, false);
+    restartApp();
+    expect(await getTheoryMapProgress()).toMatchObject([{ nodeId: "triades", status: "praticado" }]);
+  });
+
+  it("migração v5: o mapa nasce com o que já foi praticado, uma vez só", async () => {
+    await saveExerciseResult("ear", "degrees:triade", 0.9, true);
+    await saveExerciseResult("ear", "degrees:maior", 0.9, true);
+    await db.execute("DELETE FROM theory_map_progress"); // como num banco anterior ao mapa
+    await db.execute("DELETE FROM schema_migrations WHERE version = 5");
+    restartApp();
+    expect(await getTheoryMapProgress()).toMatchObject([{ nodeId: "ouvido-graus", status: "praticado" }]);
+
+    await setTheoryNodeStatus("ouvido-graus", "nao_iniciado", "manual");
+    restartApp();
+    expect(await getTheoryMapProgress()).toEqual([]);
   });
 
   it("mapa de teoria: automático só promove; manual rebaixa e zera", async () => {

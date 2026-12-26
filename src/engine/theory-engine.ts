@@ -417,6 +417,43 @@ export function diatonicTriads(tonic: string, mode: KeyMode): Triad[] {
   });
 }
 
+export interface SeventhChord {
+  degree: number;
+  notes: [string, string, string, string];
+  /** Cifra que o parseChord entende: "C7M", "Dm7", "G7", "Bm7(b5)". */
+  symbol: string;
+  roman: string;
+}
+
+/** As 7 tétrades do tom: a tríade de cada grau mais a 7ª da própria escala. */
+export function diatonicSevenths(tonic: string, mode: KeyMode): SeventhChord[] {
+  const scale = mode === "major" ? majorScale(tonic) : naturalMinorScale(tonic);
+  return diatonicTriads(tonic, mode).map((triad, i) => {
+    const seventh = scale[(i + 6) % 7];
+    const major = intervalBetween(triad.notes[0], seventh).quality === "M";
+    const half = triad.quality === "diminished"; // a 7ª diatônica sobre ela é menor: meio-diminuto
+    const ending = half ? "m7(b5)" : (triad.quality === "minor" ? "m" : "") + (major ? "7M" : "7");
+    return {
+      degree: triad.degree,
+      notes: [...triad.notes, seventh],
+      symbol: triad.notes[0] + ending,
+      roman: half ? `${triad.roman.replace("°", "")}ø` : triad.roman + (major ? "7M" : "7"),
+    };
+  });
+}
+
+const raised = (note: string) => transpose(note, interval("A", 1));
+
+/** Menor harmônica: a natural com a 7ª subida um semitom. */
+export function harmonicMinorScale(tonic: string): string[] {
+  return naturalMinorScale(tonic).map((n, i) => (i === 6 ? raised(n) : n));
+}
+
+/** Menor melódica (forma ascendente): a natural com a 6ª e a 7ª subidas. */
+export function melodicMinorScale(tonic: string): string[] {
+  return naturalMinorScale(tonic).map((n, i) => (i >= 5 ? raised(n) : n));
+}
+
 // ---------------------------------------------------------------------------
 // Central de Conteúdo (Módulo 3.4) — SÓ o tipo; persistência é da sub-etapa 2.4
 // ---------------------------------------------------------------------------

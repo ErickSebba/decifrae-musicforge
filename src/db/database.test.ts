@@ -107,7 +107,7 @@ describe("migração v1 — banco novo", () => {
 
 describe("migração v1 — versão já aplicada", () => {
   it("com v1 E v2 aplicadas, nada roda nem re-registra", async () => {
-    routeSelects({ oldTableExists: true, appliedVersions: [1, 2, 3, 4] });
+    routeSelects({ oldTableExists: true, appliedVersions: [1, 2, 3, 4, 5] });
     await initDb();
 
     const sql = executedSql();
@@ -130,13 +130,13 @@ describe("migração v2 — trilha de estudo pro banco (drop antigo + seed dos 6
     expect(seedInserts).toHaveLength(6);
     // seed idempotente por id determinístico
     expect(seedInserts[0][1]).toEqual(["seed-hal-leonard", "Hal Leonard Bass Method", 0]);
-    expect(registeredVersions()).toEqual([2, 3, 4]);
+    expect(registeredVersions()).toEqual([2, 3, 4, 5]);
   });
 
-  it("v1 e v2 pendentes (banco antigo): ambas rodam, registra [1, 2, 3, 4] em ordem", async () => {
+  it("v1 e v2 pendentes (banco antigo): ambas rodam, registra [1, 2, 3, 4, 5] em ordem", async () => {
     routeSelects({ oldTableExists: true, appliedVersions: [] });
     await initDb();
-    expect(registeredVersions()).toEqual([1, 2, 3, 4]);
+    expect(registeredVersions()).toEqual([1, 2, 3, 4, 5]);
   });
 });
 
@@ -169,7 +169,7 @@ describe("migração v1 — falha ENTRE a cópia e o drop (cenário exigido)", (
     expect(sql.filter((s) => s.includes("INSERT OR IGNORE INTO exercise_progress"))).toHaveLength(1);
     expect(sql.filter((s) => s.includes("DROP TABLE IF EXISTS tap_level_progress"))).toHaveLength(1);
     // Re-run completa as DUAS migrações pendentes (v1 travou antes; agora v1 e v2 rodam).
-    expect(registeredVersions()).toEqual([1, 2, 3, 4]);
+    expect(registeredVersions()).toEqual([1, 2, 3, 4, 5]);
   });
 
   it("initDb que falhou não cacheia o singleton (retry possível)", async () => {

@@ -1,6 +1,7 @@
 import { initDb } from "./database";
 import { failIfDesktop, type DbOperation } from "./failure";
 import type { ContentEntry } from "../engine/theory-engine";
+import { THEORY_MAP } from "../data/theory-map";
 import { THEORY_CONTENT, sectionsToBody, type TheoryTopicId } from "../data/theory-content-seed";
 
 /**
@@ -8,11 +9,9 @@ import { THEORY_CONTENT, sectionsToBody, type TheoryTopicId } from "../data/theo
  * Espelha o padrão do level-progress.ts: regras em JS testáveis com banco mockado +
  * fallback em memória no modo web (npm run dev sem Tauri), com warn UMA vez.
  *
- * Seed LAZY e IDEMPOTENTE: na primeira leitura, se a tabela estiver VAZIA, insere as
- * 12 entradas de teoria geradas de THEORY_CONTENT (checagem única por COUNT — simples
- * e auditável, não INSERT OR IGNORE linha a linha). review_status inicial "confirmado":
- * o usuário é o AUTOR do conteúdo, já validado contra as fontes dele — não é texto
- * gerado pelo app aguardando revisão.
+ * Seed LAZY e IDEMPOTENTE: na primeira leitura, insere as entradas que faltam, sem tocar nas
+ * que existem. As 12 escalas nascem "confirmado": o usuário é o autor delas. Os textos do mapa de
+ * teoria (6b) foram escritos pelo app e nascem "nao_revisado".
  */
 
 interface ContentRow {
@@ -54,10 +53,15 @@ function rowToEntry(row: ContentRow): ContentEntry {
   };
 }
 
-/** As 12 entradas de teoria geradas da fonte única (theory-content-seed). */
+/** As 12 escalas (theory-content-seed) e os textos do mapa de teoria (theory-map). */
 function buildSeedEntries(): ContentEntry[] {
   const createdAt = new Date().toISOString();
-  return (Object.keys(THEORY_CONTENT) as TheoryTopicId[]).map((topic) => ({
+  const lessons = THEORY_MAP.flatMap(({ id, title, lesson }): ContentEntry[] =>
+    lesson
+      ? [{ id: `map-${id}`, topic: `map-${id}`, title, body: lesson, reviewStatus: "nao_revisado", note: "", createdAt }]
+      : []
+  );
+  const scales = (Object.keys(THEORY_CONTENT) as TheoryTopicId[]).map((topic) => ({
     id: `theory-${topic}`,
     topic,
     title: THEORY_CONTENT[topic].title,
@@ -66,6 +70,7 @@ function buildSeedEntries(): ContentEntry[] {
     note: "",
     createdAt,
   }));
+  return [...scales, ...lessons];
 }
 
 function seedMemoryIfEmpty() {
@@ -75,13 +80,13 @@ function seedMemoryIfEmpty() {
   }
 }
 
-async function seedDbIfEmpty(): Promise<void> {
+async function seedMissing(): Promise<void> {
   const db = await initDb();
-  const rows = await db.select<{ n: number }[]>("SELECT COUNT(*) AS n FROM content_entries");
-  if ((rows[0]?.n ?? 0) > 0) return; // já semeado — idempotência por checagem única
-  for (const e of buildSeedEntries()) {
+  const rows = await db.select<{ id: string }[]>("SELECT id FROM content_entries");
+  const saved = new Set(rows.map((r) => r.id));
+  for (const e of buildSeedEntries().filter((entry) => !saved.has(entry.id))) {
     await db.execute(
-      `INSERT INTO content_entries (id, topic, title, body, review_status, note, created_at)
+      `INSERT OR IGNORE INTO content_entries (id, topic, title, body, review_status, note, created_at)
        VALUES ($1, $2, $3, $4, $5, $6, $7)`,
       [e.id, e.topic, e.title, e.body, e.reviewStatus, e.note, e.createdAt]
     );
@@ -92,7 +97,7 @@ async function seedDbIfEmpty(): Promise<void> {
 function ensureSeeded(): Promise<void> {
   if (dbUnavailable) return Promise.resolve();
   if (!seedPromise) {
-    seedPromise = seedDbIfEmpty().catch((error) => {
+    seedPromise = seedMissing().catch((error) => {
       seedPromise = null; // falha não fica cacheada: a próxima leitura tenta o banco de novo
       warnFallback(error, "read");
       seedMemoryIfEmpty();

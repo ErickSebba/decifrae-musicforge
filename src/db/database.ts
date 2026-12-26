@@ -1,4 +1,6 @@
 import Database from "@tauri-apps/plugin-sql";
+import { THEORY_MAP } from "../data/theory-map";
+import { earnedStatus } from "../engine/theory-map";
 
 let _db: Database | null = null;
 /** Abertura em andamento — chamadas simultâneas esperam a mesma, sem migrar em paralelo. */
@@ -88,11 +90,37 @@ async function addSongLines(db: Database): Promise<void> {
   await db.execute("ALTER TABLE songs ADD COLUMN lines TEXT NOT NULL DEFAULT '[]'");
 }
 
+/**
+ * v5 (roteiro 6b): o que já foi praticado antes de o mapa existir entra nele uma vez só. Depois
+ * disso o mapa muda por exercício novo ou à mão, e rebaixar à mão não é desfeito aqui.
+ */
+async function fillTheoryMap(db: Database): Promise<void> {
+  const rows = await db.select<
+    { kind: string; exercise_id: string; best_ratio: number; passed: number; attempts_count: number; last_attempted_at: string }[]
+  >("SELECT * FROM exercise_progress");
+  const results = rows.map((r) => ({
+    kind: r.kind,
+    exerciseId: r.exercise_id,
+    bestRatio: r.best_ratio,
+    passed: r.passed !== 0,
+    attemptsCount: r.attempts_count,
+  }));
+  for (const topic of THEORY_MAP) {
+    const status = earnedStatus(topic, results);
+    if (status === "nao_iniciado") continue;
+    await db.execute(
+      "INSERT OR IGNORE INTO theory_map_progress (node_id, status, updated_at) VALUES ($1, $2, $3)",
+      [topic.id, status, new Date().toISOString()]
+    );
+  }
+}
+
 const MIGRATIONS: Migration[] = [
   { version: 1, run: migrateTapProgress },
   { version: 2, run: migrateStudyTrackToBooks },
   { version: 3, run: addSongTranspose },
   { version: 4, run: addSongLines },
+  { version: 5, run: fillTheoryMap },
 ];
 
 async function runMigrations(db: Database): Promise<void> {

@@ -6,6 +6,8 @@ import {
   updateContentEntryReview,
 } from "./content-entries";
 import { initDb } from "./database";
+import { THEORY_MAP } from "../data/theory-map";
+import { THEORY_CONTENT } from "../data/theory-content-seed";
 
 // SQLite real não roda em jsdom — mocka o módulo de banco (mesmo padrão do
 // level-progress.test.ts). Seed e mapeamento ficam em JS pra serem verificáveis aqui.
@@ -32,12 +34,17 @@ function row(overrides: Partial<Record<string, unknown>> = {}) {
   };
 }
 
-/** Responde COUNT com n e SELECTs subsequentes com as linhas dadas. */
-function mockCountThen(n: number, rows: unknown[] = []) {
+/** O seed pergunta os ids que já existem; os demais SELECTs recebem as linhas dadas. */
+function mockRows(existingIds: string[], rows: unknown[] = []) {
   mockDb.select.mockImplementation(async (sql: string) =>
-    sql.includes("COUNT(*)") ? [{ n }] : rows
+    sql.includes("SELECT id") ? existingIds.map((id) => ({ id })) : rows
   );
 }
+
+const ALL_IDS = [
+  ...Object.keys(THEORY_CONTENT).map((topic) => `theory-${topic}`),
+  ...THEORY_MAP.filter((t) => t.lesson).map((t) => `map-${t.id}`),
+];
 
 beforeEach(() => {
   vi.clearAllMocks();
@@ -47,53 +54,61 @@ beforeEach(() => {
 });
 
 describe("seed idempotente", () => {
-  it("tabela vazia: insere as 12 entradas com review_status confirmado e id theory-<topic>", async () => {
-    mockCountThen(0);
+  const inserts = () =>
+    mockDb.execute.mock.calls
+      .filter(([sql]) => String(sql).includes("INSERT OR IGNORE INTO content_entries"))
+      .map(([, params]) => params as string[]);
+
+  it("tabela vazia: 12 escalas confirmadas e 26 textos do mapa por revisar", async () => {
+    mockRows([]);
     await getContentEntries();
 
-    const inserts = mockDb.execute.mock.calls.filter(([sql]) =>
-      String(sql).includes("INSERT INTO content_entries")
-    );
-    expect(inserts).toHaveLength(12);
-
-    const params = inserts.map(([, p]) => p as string[]);
-    for (const [id, topic, title, body, reviewStatus] of params) {
+    const params = inserts();
+    expect(params).toHaveLength(38);
+    const scales = params.filter(([id]) => id.startsWith("theory-"));
+    expect(scales).toHaveLength(12);
+    for (const [id, topic, title, body, reviewStatus] of scales) {
       expect(id).toBe(`theory-${topic}`);
       expect(title).not.toBe("");
       expect(body).toContain("**Fórmula intervalar:**");
       expect(reviewStatus).toBe("confirmado");
     }
-    const topics = params.map(([, topic]) => topic);
-    expect(topics).toContain("major");
-    expect(topics).toContain("blues");
+    const lessons = params.filter(([id]) => id.startsWith("map-"));
+    expect(lessons).toHaveLength(26);
+    expect(lessons.every(([, , , body, status]) => body !== "" && status === "nao_revisado")).toBe(true);
+  });
+
+  it("banco de antes do mapa: entra só o que falta", async () => {
+    mockRows(ALL_IDS.filter((id) => id.startsWith("theory-")));
+    await getContentEntries();
+
+    expect(inserts()).toHaveLength(26);
+    expect(inserts().every(([id]) => id.startsWith("map-"))).toBe(true);
   });
 
   it("tabela já populada: ZERO inserts", async () => {
-    mockCountThen(12, [row()]);
+    mockRows(ALL_IDS, [row()]);
     await getContentEntries();
 
-    const inserts = mockDb.execute.mock.calls.filter(([sql]) =>
-      String(sql).includes("INSERT INTO content_entries")
-    );
-    expect(inserts).toHaveLength(0);
+    expect(inserts()).toHaveLength(0);
   });
 
-  it("múltiplas leituras na mesma sessão: o seed (COUNT) roda uma vez só", async () => {
-    mockCountThen(0);
+  it("múltiplas leituras na mesma sessão: o seed roda uma vez só", async () => {
+    mockRows([]);
     await getContentEntries();
     await getContentEntryByTopic("dorian");
     await getContentEntries();
 
-    const counts = mockDb.select.mock.calls.filter(([sql]) =>
-      String(sql).includes("COUNT(*)")
+    const seeds = mockDb.select.mock.calls.filter(([sql]) =>
+      String(sql).includes("SELECT id")
     );
-    expect(counts).toHaveLength(1);
+    expect(seeds).toHaveLength(1);
   });
 });
 
 describe("getContentEntryByTopic", () => {
   it("mapeia a linha do banco pro modelo (snake_case → camelCase)", async () => {
-    mockCountThen(12, [row()]);
+    mockRows(ALL_IDS, [row()]);
     const entry = await getContentEntryByTopic("dorian");
 
     expect(entry).toMatchObject({
@@ -106,14 +121,14 @@ describe("getContentEntryByTopic", () => {
   });
 
   it("retorna null para topic sem entrada", async () => {
-    mockCountThen(12, []);
+    mockRows(ALL_IDS, []);
     expect(await getContentEntryByTopic("inexistente")).toBeNull();
   });
 });
 
 describe("updateContentEntryReview (3+5.0 — CRUD da tela 3.4)", () => {
   it("atualiza review_status e note da entrada existente", async () => {
-    mockCountThen(12, [row()]);
+    mockRows(ALL_IDS, [row()]);
     await updateContentEntryReview("theory-dorian", "contem_erro", "conferir b7 no livro");
 
     const update = mockDb.execute.mock.calls.find(([sql]) =>
@@ -124,7 +139,7 @@ describe("updateContentEntryReview (3+5.0 — CRUD da tela 3.4)", () => {
   });
 
   it("id inexistente LANÇA e não executa UPDATE", async () => {
-    mockCountThen(12, []);
+    mockRows(ALL_IDS, []);
     await expect(
       updateContentEntryReview("theory-ghost", "confirmado", "")
     ).rejects.toThrow("não encontrada");
@@ -144,7 +159,7 @@ describe("fallback em memória (SQLite indisponível)", () => {
 
   it("semeia em memória, resolve por topic e avisa UMA vez só", async () => {
     const entries = await getContentEntries();
-    expect(entries).toHaveLength(12);
+    expect(entries).toHaveLength(38);
 
     const dorian = await getContentEntryByTopic("dorian");
     expect(dorian?.title).toBe("Modo Dórico");

@@ -207,12 +207,13 @@ export function filterDismissed(
 export type SuggestionTarget =
   | { type: "reading"; mode: string; levelId: string }
   | { type: "ear"; exerciseId: string }
+  | { type: "theory"; exerciseId: string }
   | { type: "log-diary"; exerciseId: string };
 
 /**
  * Decide o destino do clique a partir do `source` (e `kind`, p/ app):
  * - diary → registrar sessão daquele exercício;
- * - app + kind 'ear' → o exercício no módulo Ouvido;
+ * - app + kind 'ear' → o exercício no módulo Ouvido; 'theory' → o do braço, em Teoria;
  * - app + kind 'tap'/'dictation'/'timed' → modo do Módulo 1 com o nível (ou dificuldade) do id.
  * Órfão (id sem nível) é problema do CONSUMIDOR (cai no "nível atual"), não daqui.
  */
@@ -220,6 +221,7 @@ export function resolveSuggestionTarget(
   s: Pick<PracticeSuggestion, "source" | "id" | "kind">
 ): SuggestionTarget {
   if (s.source === "diary") return { type: "log-diary", exerciseId: s.id };
+  if (s.kind === "theory") return { type: "theory", exerciseId: s.id };
   if (s.kind === "ear") return { type: "ear", exerciseId: s.id };
   return { type: "reading", mode: s.kind ?? "tap", levelId: s.id };
 }

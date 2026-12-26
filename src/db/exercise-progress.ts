@@ -1,5 +1,7 @@
 import { initDb } from "./database";
 import { failIfDesktop, type DbOperation } from "./failure";
+import { setTheoryNodeStatus } from "./theory-map-progress";
+import { earnedStatus, topicsWith } from "../engine/theory-map";
 
 /**
  * Progresso agregado por exercício do APP (3.1) — fonte única pros modos do Módulo 1
@@ -12,7 +14,7 @@ import { failIfDesktop, type DbOperation } from "./failure";
  * Fallback em memória no modo web (npm run dev sem Tauri), warn UMA vez.
  */
 
-export type ExerciseKind = "tap" | "timed" | "dictation" | "ear";
+export type ExerciseKind = "tap" | "timed" | "dictation" | "ear" | "theory";
 
 export interface ExerciseProgressRecord {
   kind: ExerciseKind;
@@ -146,8 +148,25 @@ function saveToMemory(kind: ExerciseKind, exerciseId: string, ratio: number, pas
  * Registra uma tentativa concluída: merge das regras + incremento do dia local no heatmap.
  * (Dois writes não-transacionais — aceitável: heatmap é contagem informativa, e o padrão
  * do plugin não dá transação confiável; ver comentário de migração no database.ts.)
+ * Também promove os tópicos do mapa de teoria que usam o exercício.
  */
 export async function saveExerciseResult(
+  kind: ExerciseKind,
+  exerciseId: string,
+  ratio: number,
+  passed: boolean
+): Promise<void> {
+  await writeResult(kind, exerciseId, ratio, passed);
+  // O mapa vem depois: se ele falhar, o resultado já está guardado.
+  const topics = topicsWith(kind, exerciseId);
+  if (topics.length === 0) return;
+  const records = await getExerciseProgress();
+  for (const topic of topics) {
+    await setTheoryNodeStatus(topic.id, earnedStatus(topic, records), "auto");
+  }
+}
+
+async function writeResult(
   kind: ExerciseKind,
   exerciseId: string,
   ratio: number,
