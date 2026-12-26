@@ -22,6 +22,7 @@ import {
   type StudyChapter,
   type StudyExercise,
 } from "../db/study-track";
+import { ignoreDbError } from "../db/failure";
 import {
   deriveBookStatus,
   deriveChapterStatus,
@@ -219,20 +220,24 @@ export function StudyTrackPanel() {
       setChaptersByBook(chByBook);
       setExercisesByChapter(exByCh);
       setLoaded(true);
-    })();
+    })().catch(ignoreDbError);
     return () => {
       cancelled = true;
     };
   }, []);
 
   /** Envolve uma mutação: limpa erro, roda, recarrega; erros de negócio viram mensagem. */
-  const run = async (fn: () => Promise<unknown>) => {
+  const run = async (fn: () => Promise<unknown>): Promise<boolean> => {
     setError("");
     try {
       await fn();
       await loadAll();
+      return true;
     } catch (err) {
       setError(err instanceof Error ? err.message : "Erro na operação");
+      // Operação em vários passos pode ter parado no meio: mostra o que ficou guardado.
+      await loadAll().catch(() => {});
+      return false;
     }
   };
 
@@ -311,7 +316,8 @@ export function StudyTrackPanel() {
           onClick={(e) => {
             e.currentTarget.blur();
             if (!newBookTitle.trim()) return;
-            void run(() => createBook(newBookTitle, newBookAuthor)).then(() => {
+            void run(() => createBook(newBookTitle, newBookAuthor)).then((ok) => {
+              if (!ok) return; // mantém o que foi digitado
               setNewBookTitle("");
               setNewBookAuthor("");
             });
@@ -422,9 +428,9 @@ export function StudyTrackPanel() {
                       onClick={() => {
                         const title = chapterDraft[book.id] ?? "";
                         if (!title.trim()) return;
-                        void run(() => addChapter(book.id, title)).then(() =>
-                          setChapterDraft({ ...chapterDraft, [book.id]: "" })
-                        );
+                        void run(() => addChapter(book.id, title)).then((ok) => {
+                          if (ok) setChapterDraft({ ...chapterDraft, [book.id]: "" });
+                        });
                       }}
                     />
                   </div>
@@ -449,7 +455,8 @@ export function StudyTrackPanel() {
                           <button
                             onClick={(e) => {
                               e.currentTarget.blur();
-                              void run(() => importSyllabus(book.id, preview.parsed)).then(() => {
+                              void run(() => importSyllabus(book.id, preview.parsed)).then((ok) => {
+                                if (!ok) return;
                                 setImportText({ ...importText, [book.id]: "" });
                                 setImportOpen(toggle(importOpen, book.id));
                                 setExpandedBooks(new Set(expandedBooks).add(book.id));
@@ -606,9 +613,9 @@ export function StudyTrackPanel() {
                                   onClick={() => {
                                     const label = exerciseDraft[ch.id] ?? "";
                                     if (!label.trim()) return;
-                                    void run(() => addExercise(ch.id, label)).then(() =>
-                                      setExerciseDraft({ ...exerciseDraft, [ch.id]: "" })
-                                    );
+                                    void run(() => addExercise(ch.id, label)).then((ok) => {
+                                      if (ok) setExerciseDraft({ ...exerciseDraft, [ch.id]: "" });
+                                    });
                                   }}
                                 />
                               </div>

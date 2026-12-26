@@ -1,4 +1,5 @@
 import { initDb } from "./database";
+import { failIfDesktop, type DbOperation } from "./failure";
 import type { ParsedChapter, StudyStatus } from "../engine/study-track";
 
 /**
@@ -63,8 +64,10 @@ const memChapters = new Map<string, StudyChapter>();
 const memExercises = new Map<string, StudyExercise>();
 let dbUnavailable = false;
 let warnedOnce = false;
+let memSeeded = false;
 
-function warnFallback(error: unknown) {
+function warnFallback(error: unknown, operation: DbOperation) {
+  failIfDesktop(error, operation); // app instalado: lança, não cai pra memória
   dbUnavailable = true;
   if (!warnedOnce) {
     warnedOnce = true;
@@ -77,7 +80,9 @@ function warnFallback(error: unknown) {
 
 function seedMemoryIfEmpty() {
   // Espelha o seed da migração v2 (os 6 livros), pra a tela web não nascer vazia.
-  if (memBooks.size > 0) return;
+  // Uma vez só: lista vazia depois do seed = o usuário apagou tudo.
+  if (memSeeded) return;
+  memSeeded = true;
   const seed = [
     ["seed-hal-leonard", "Hal Leonard Bass Method"],
     ["seed-jaco", "Jaco Pastorius Bass Method"],
@@ -129,7 +134,7 @@ export async function getStudyBooks(): Promise<StudyBook[]> {
     const rows = await db.select<BookRow[]>("SELECT * FROM study_books");
     return rows.map(bookToRow).sort(byPosition);
   } catch (error) {
-    warnFallback(error);
+    warnFallback(error, "read");
     seedMemoryIfEmpty();
     return [...memBooks.values()].sort(byPosition);
   }
@@ -147,7 +152,7 @@ export async function getChapters(bookId: string): Promise<StudyChapter[]> {
     );
     return rows.map(chapterToRow).sort(byPosition);
   } catch (error) {
-    warnFallback(error);
+    warnFallback(error, "read");
     return [...memChapters.values()].filter((c) => c.bookId === bookId).sort(byPosition);
   }
 }
@@ -164,7 +169,7 @@ export async function getExercises(chapterId: string): Promise<StudyExercise[]> 
     );
     return rows.map(exerciseToRow).sort(byPosition);
   } catch (error) {
-    warnFallback(error);
+    warnFallback(error, "read");
     return [...memExercises.values()].filter((e) => e.chapterId === chapterId).sort(byPosition);
   }
 }
@@ -185,7 +190,7 @@ async function run(sql: string, params: unknown[], memFallback: () => void): Pro
     const db = await initDb();
     await db.execute(sql, params);
   } catch (error) {
-    warnFallback(error);
+    warnFallback(error, "write");
     memFallback();
   }
 }
@@ -381,7 +386,7 @@ async function findChapter(id: string): Promise<StudyChapter | null> {
     const rows = await db.select<ChapterRow[]>("SELECT * FROM study_chapters WHERE id = $1", [id]);
     return rows[0] ? chapterToRow(rows[0]) : null;
   } catch (error) {
-    warnFallback(error);
+    warnFallback(error, "read");
     return memChapters.get(id) ?? null;
   }
 }
@@ -393,7 +398,7 @@ async function findExercise(id: string): Promise<StudyExercise | null> {
     const rows = await db.select<ExerciseRow[]>("SELECT * FROM study_exercises WHERE id = $1", [id]);
     return rows[0] ? exerciseToRow(rows[0]) : null;
   } catch (error) {
-    warnFallback(error);
+    warnFallback(error, "read");
     return memExercises.get(id) ?? null;
   }
 }
@@ -480,4 +485,5 @@ export function _resetStudyTrackFallback() {
   memExercises.clear();
   dbUnavailable = false;
   warnedOnce = false;
+  memSeeded = false;
 }

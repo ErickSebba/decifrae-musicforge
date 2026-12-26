@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import type { ContentEntry } from "../engine/theory-engine";
 import { getContentEntries, updateContentEntryReview } from "../db/content-entries";
+import { ignoreDbError } from "../db/failure";
 
 /**
  * Central de Conteúdo — tela de revisão (3.4, UI pura sobre o CRUD da 3+5.0).
@@ -65,7 +66,7 @@ export function ContentReviewCenter() {
       if (cancelled) return;
       setEntries(result);
       setLoaded(true);
-    });
+    }).catch(ignoreDbError);
     return () => {
       cancelled = true;
     };

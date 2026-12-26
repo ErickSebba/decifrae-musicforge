@@ -12,6 +12,7 @@ import {
   type ExerciseProgressRecord,
 } from "../db/exercise-progress";
 import { getExercises, getSessions, type Exercise, type PracticeSession } from "../db/practice-diary";
+import { ignoreDbError } from "../db/failure";
 import { useAppStore } from "../store/useAppStore";
 
 /**
@@ -54,7 +55,7 @@ export function SuggestionsPanel() {
         setSessions(sessionsResult);
         setLoaded(true);
       }
-    );
+    ).catch(ignoreDbError);
     return () => {
       cancelled = true;
     };
@@ -66,7 +67,8 @@ export function SuggestionsPanel() {
       exercises, // Exercise → DiaryExerciseInput
       sessions, // PracticeSession → DiarySessionInput
     };
-    const ranked = suggestPractice(input, new Date(), LIMIT * 3);
+    // Corta só DEPOIS de tirar as dispensadas, senão elas escondem as seguintes.
+    const ranked = suggestPractice(input, new Date());
     return filterDismissed(ranked, dismissedSuggestions).slice(0, LIMIT);
   }, [progress, exercises, sessions, dismissedSuggestions]);
 

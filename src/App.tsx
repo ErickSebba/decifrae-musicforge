@@ -1,4 +1,5 @@
-import type { ComponentType } from "react";
+import { useState, type ComponentType } from "react";
+import { DbFailureNotice } from "./components/DbFailureNotice";
 import { useAppStore, type ModuleId } from "./store/useAppStore";
 import { ReadingAndRhythm } from "./pages/ReadingAndRhythm";
 import { TheoryAndScales } from "./pages/TheoryAndScales";
@@ -25,6 +26,7 @@ const PAGES: Record<ModuleId, ComponentType> = {
 export default function App() {
   const { activeModule, setActiveModule } = useAppStore();
   const Page = PAGES[activeModule];
+  const [reloads, setReloads] = useState(0); // muda a key → remonta a página e relê o banco
 
   return (
     <div className="flex h-full" style={{ background: "var(--color-bg-primary)" }}>
@@ -63,7 +65,8 @@ export default function App() {
 
       {/* Main content */}
       <main className="flex-1 overflow-auto p-8">
-        <Page />
+        <DbFailureNotice onReload={() => setReloads((n) => n + 1)} />
+        <Page key={`${activeModule}-${reloads}`} />
       </main>
     </div>
   );

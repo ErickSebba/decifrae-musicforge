@@ -1,4 +1,5 @@
 import { initDb } from "./database";
+import { failIfDesktop, type DbOperation } from "./failure";
 
 /**
  * Progresso do mapa de teoria (3.3). O grafo de tópicos é FIXO no código — aqui vive só
@@ -46,7 +47,8 @@ const memoryStore = new Map<string, TheoryNodeProgress>();
 let dbUnavailable = false;
 let warnedOnce = false;
 
-function warnFallback(error: unknown) {
+function warnFallback(error: unknown, operation: DbOperation) {
+  failIfDesktop(error, operation); // app instalado: lança, não cai pra memória
   dbUnavailable = true;
   if (!warnedOnce) {
     warnedOnce = true;
@@ -73,7 +75,7 @@ export async function getTheoryMapProgress(): Promise<TheoryNodeProgress[]> {
     const rows = await db.select<TheoryRow[]>("SELECT * FROM theory_map_progress");
     return rows.map(rowToProgress);
   } catch (error) {
-    warnFallback(error);
+    warnFallback(error, "read");
     return [...memoryStore.values()];
   }
 }
@@ -118,7 +120,7 @@ export async function setTheoryNodeStatus(
       [nodeId, resolved, new Date().toISOString()]
     );
   } catch (error) {
-    warnFallback(error);
+    warnFallback(error, "write");
     applyInMemory(nodeId, requested, origin);
   }
 }

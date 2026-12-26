@@ -35,6 +35,7 @@ export interface DiarySessionInput {
   practicedOn: string; // 'YYYY-MM-DD'
   bpm: number | null;
   rating: number | null; // 1..5
+  createdAt?: string; // ISO — desempata sessões do mesmo dia
 }
 
 export interface SuggestionInput {
@@ -73,8 +74,17 @@ export const RECENT_SESSIONS = 5;
 const MS_PER_DAY = 86_400_000;
 const RATING_MAX = 5;
 
-/** Dias inteiros decorridos (nunca negativo). Aceita ISO e 'YYYY-MM-DD'. */
+/**
+ * Dias inteiros decorridos (nunca negativo). ISO: por tempo decorrido. 'YYYY-MM-DD' é dia
+ * LOCAL: diferença de calendário (new Date() leria como meia-noite UTC e erraria o dia).
+ */
 function daysSince(dateStr: string, today: Date): number {
+  const day = /^(\d{4})-(\d{2})-(\d{2})$/.exec(dateStr);
+  if (day) {
+    const from = Date.UTC(Number(day[1]), Number(day[2]) - 1, Number(day[3]));
+    const to = Date.UTC(today.getFullYear(), today.getMonth(), today.getDate());
+    return Math.max(0, Math.round((to - from) / MS_PER_DAY));
+  }
   const then = new Date(dateStr).getTime();
   if (Number.isNaN(then)) return 0;
   return Math.max(0, Math.floor((today.getTime() - then) / MS_PER_DAY));
@@ -125,7 +135,11 @@ function scoreDiaryExercise(
   // Cronológicas (antiga → recente); "recentes" = últimas RECENT_SESSIONS.
   const chronological = allSessions
     .filter((s) => s.exerciseId === exercise.id)
-    .sort((a, b) => a.practicedOn.localeCompare(b.practicedOn));
+    .sort(
+      (a, b) =>
+        a.practicedOn.localeCompare(b.practicedOn) ||
+        (a.createdAt ?? "").localeCompare(b.createdAt ?? "")
+    );
 
   if (chronological.length === 0) {
     return {

@@ -24,6 +24,7 @@ import {
   type ExerciseProgressRecord,
   type PracticeDayRecord,
 } from "../db/exercise-progress";
+import { ignoreDbError } from "../db/failure";
 import { getSessions, type PracticeSession } from "../db/practice-diary";
 import { SuggestionsPanel } from "./SuggestionsPanel";
 
@@ -115,7 +116,7 @@ export function ExerciseProgressPanel() {
         setSessions(sessionsResult);
         setLoaded(true);
       }
-    );
+    ).catch(ignoreDbError);
     return () => {
       cancelled = true;
     };

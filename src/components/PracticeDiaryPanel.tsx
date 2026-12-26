@@ -5,6 +5,7 @@ import {
   RATING_MAX,
   addSession,
   archiveExercise,
+  unarchiveExercise,
   createExercise,
   deleteSession,
   getExercises,
@@ -13,6 +14,7 @@ import {
   type Exercise,
   type PracticeSession,
 } from "../db/practice-diary";
+import { ignoreDbError } from "../db/failure";
 import { localDayString } from "../db/exercise-progress";
 import { groupSessionsByExercise, summarizeSessions } from "../engine/diary-stats";
 import { SuggestionsPanel } from "./SuggestionsPanel";
@@ -135,7 +137,7 @@ export function PracticeDiaryPanel() {
       setExercises(ex);
       setSessions(se);
       setLoaded(true);
-    });
+    }).catch(ignoreDbError);
     return () => {
       cancelled = true;
     };
@@ -210,8 +212,17 @@ export function PracticeDiaryPanel() {
     try {
       await archiveExercise(id);
       await reload();
-    } catch {
-      /* arquivar id válido não lança; ignorável */
+    } catch (error) {
+      ignoreDbError(error); // id válido não lança erro de negócio; falha do banco já foi avisada
+    }
+  };
+
+  const unarchive = async (id: string) => {
+    try {
+      await unarchiveExercise(id);
+      await reload();
+    } catch (error) {
+      ignoreDbError(error);
     }
   };
 
@@ -239,8 +250,12 @@ export function PracticeDiaryPanel() {
 
   const removeSession = async (id: string) => {
     setConfirmDeleteId(null);
-    await deleteSession(id);
-    await reload();
+    try {
+      await deleteSession(id);
+      await reload();
+    } catch (error) {
+      ignoreDbError(error);
+    }
   };
 
   if (!loaded) return null;
@@ -407,7 +422,7 @@ export function PracticeDiaryPanel() {
                     <span className="text-xs mt-1" style={{ color: "var(--color-text-muted)" }}>
                       {summary.count === 0
                         ? "sem sessões registradas"
-                        : `${summary.count} sessõe${summary.count > 1 ? "s" : ""}` +
+                        : `${summary.count} ${summary.count === 1 ? "sessão" : "sessões"}` +
                           (summary.maxBpm != null ? ` · recorde ${summary.maxBpm} BPM` : "") +
                           (summary.avgRatingRecent != null
                             ? ` · média recente ${summary.avgRatingRecent.toFixed(1)}/${RATING_MAX}`
@@ -415,7 +430,18 @@ export function PracticeDiaryPanel() {
                           (summary.lastPracticedOn ? ` · última ${summary.lastPracticedOn}` : "")}
                     </span>
                   </div>
-                  {!ex.archived && (
+                  {ex.archived ? (
+                    <button
+                      onClick={(e) => {
+                        e.currentTarget.blur();
+                        void unarchive(ex.id);
+                      }}
+                      className="text-xs px-2.5 py-1 rounded-md"
+                      style={{ background: "var(--color-bg-primary)", color: "var(--color-text-muted)", border: "1px solid var(--color-border)" }}
+                    >
+                      Reativar
+                    </button>
+                  ) : (
                     <div className="flex gap-2">
                       <button
                         onClick={(e) => {

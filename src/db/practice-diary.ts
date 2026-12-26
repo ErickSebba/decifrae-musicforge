@@ -1,4 +1,5 @@
 import { initDb } from "./database";
+import { failIfDesktop, type DbOperation } from "./failure";
 import { localDayString } from "./exercise-progress";
 
 /**
@@ -84,7 +85,8 @@ const memorySessions = new Map<string, PracticeSession>();
 let dbUnavailable = false;
 let warnedOnce = false;
 
-function warnFallback(error: unknown) {
+function warnFallback(error: unknown, operation: DbOperation) {
+  failIfDesktop(error, operation); // app instalado: lança, não cai pra memória
   dbUnavailable = true;
   if (!warnedOnce) {
     warnedOnce = true;
@@ -144,7 +146,7 @@ async function writeExercise(exercise: Exercise): Promise<void> {
       ]
     );
   } catch (error) {
-    warnFallback(error);
+    warnFallback(error, "write");
     memoryExercises.set(exercise.id, exercise);
   }
 }
@@ -160,7 +162,7 @@ export async function getExercises(includeArchived = false): Promise<Exercise[]>
       const rows = await db.select<ExerciseRow[]>("SELECT * FROM exercises");
       all = rows.map(rowToExercise);
     } catch (error) {
-      warnFallback(error);
+      warnFallback(error, "read");
       all = [...memoryExercises.values()];
     }
   }
@@ -218,6 +220,13 @@ export async function archiveExercise(id: string): Promise<void> {
   await writeExercise({ ...current, archived: true });
 }
 
+/** Traz de volta um exercício arquivado. Idempotente. */
+export async function unarchiveExercise(id: string): Promise<void> {
+  const current = await requireExercise(id);
+  if (!current.archived) return;
+  await writeExercise({ ...current, archived: false });
+}
+
 /** Sessões do diário (todas, ou só de um exercício), mais recentes primeiro. */
 export async function getSessions(exerciseId?: string): Promise<PracticeSession[]> {
   let all: PracticeSession[];
@@ -234,7 +243,7 @@ export async function getSessions(exerciseId?: string): Promise<PracticeSession[
         : await db.select<SessionRow[]>("SELECT * FROM practice_sessions");
       all = rows.map(rowToSession);
     } catch (error) {
-      warnFallback(error);
+      warnFallback(error, "read");
       all = [...memorySessions.values()];
     }
   }
@@ -284,7 +293,7 @@ export async function addSession(input: SessionInput): Promise<PracticeSession> 
       ]
     );
   } catch (error) {
-    warnFallback(error);
+    warnFallback(error, "write");
     memorySessions.set(session.id, session);
   }
   return session;
@@ -304,7 +313,7 @@ export async function deleteSession(id: string): Promise<void> {
     const db = await initDb();
     await db.execute("DELETE FROM practice_sessions WHERE id = $1", [id]);
   } catch (error) {
-    warnFallback(error);
+    warnFallback(error, "write");
     memorySessions.delete(id);
   }
 }

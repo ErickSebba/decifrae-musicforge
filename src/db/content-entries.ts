@@ -1,4 +1,5 @@
 import { initDb } from "./database";
+import { failIfDesktop, type DbOperation } from "./failure";
 import type { ContentEntry } from "../engine/theory-engine";
 import { THEORY_CONTENT, sectionsToBody, type TheoryTopicId } from "../data/theory-content-seed";
 
@@ -29,7 +30,8 @@ let dbUnavailable = false;
 let warnedOnce = false;
 let seedPromise: Promise<void> | null = null;
 
-function warnFallback(error: unknown) {
+function warnFallback(error: unknown, operation: DbOperation) {
+  failIfDesktop(error, operation); // app instalado: lança, não cai pra memória
   dbUnavailable = true;
   if (!warnedOnce) {
     warnedOnce = true;
@@ -88,9 +90,11 @@ async function seedDbIfEmpty(): Promise<void> {
 
 /** Garante o seed uma única vez por sessão (promise cacheada); cai pro fallback se o banco faltar. */
 function ensureSeeded(): Promise<void> {
+  if (dbUnavailable) return Promise.resolve();
   if (!seedPromise) {
     seedPromise = seedDbIfEmpty().catch((error) => {
-      warnFallback(error);
+      seedPromise = null; // falha não fica cacheada: a próxima leitura tenta o banco de novo
+      warnFallback(error, "read");
       seedMemoryIfEmpty();
     });
   }
@@ -106,7 +110,7 @@ export async function getContentEntries(): Promise<ContentEntry[]> {
     const rows = await db.select<ContentRow[]>("SELECT * FROM content_entries");
     return rows.map(rowToEntry);
   } catch (error) {
-    warnFallback(error);
+    warnFallback(error, "read");
     seedMemoryIfEmpty();
     return [...memoryStore.values()];
   }
@@ -126,7 +130,7 @@ export async function getContentEntryByTopic(topic: string): Promise<ContentEntr
     );
     return rows[0] ? rowToEntry(rows[0]) : null;
   } catch (error) {
-    warnFallback(error);
+    warnFallback(error, "read");
     seedMemoryIfEmpty();
     return [...memoryStore.values()].find((e) => e.topic === topic) ?? null;
   }
@@ -170,7 +174,7 @@ export async function updateContentEntryReview(
     ]);
   } catch (error) {
     if (error instanceof Error && error.message.includes("não encontrada")) throw error;
-    warnFallback(error);
+    warnFallback(error, "write");
     seedMemoryIfEmpty();
     updateReviewInMemory(id, reviewStatus, note);
   }

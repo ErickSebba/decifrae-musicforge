@@ -1,4 +1,5 @@
 import { initDb } from "./database";
+import { failIfDesktop, type DbOperation } from "./failure";
 
 /**
  * Progresso agregado por exercício do APP (3.1) — fonte única pros modos do Módulo 1
@@ -65,7 +66,8 @@ const memoryDays = new Map<string, number>(); // `${day}|${kind}` -> count
 let dbUnavailable = false;
 let warnedOnce = false;
 
-function warnFallback(error: unknown) {
+function warnFallback(error: unknown, operation: DbOperation) {
+  failIfDesktop(error, operation); // app instalado: lança, não cai pra memória
   dbUnavailable = true;
   if (!warnedOnce) {
     warnedOnce = true;
@@ -127,7 +129,7 @@ export async function getExerciseProgress(kind?: ExerciseKind): Promise<Exercise
       : await db.select<ExerciseProgressRow[]>("SELECT * FROM exercise_progress");
     return rows.map(rowToRecord);
   } catch (error) {
-    warnFallback(error);
+    warnFallback(error, "read");
     const all = [...memoryStore.values()];
     return kind ? all.filter((r) => r.kind === kind) : all;
   }
@@ -194,7 +196,7 @@ export async function saveExerciseResult(
       [day, kind, (dayRows[0]?.count ?? 0) + 1]
     );
   } catch (error) {
-    warnFallback(error);
+    warnFallback(error, "write");
     saveToMemory(kind, exerciseId, ratio, passed);
   }
 }
@@ -212,7 +214,7 @@ export async function getPracticeDays(): Promise<PracticeDayRecord[]> {
     const rows = await db.select<PracticeDayRow[]>("SELECT * FROM practice_days");
     return rows.map((r) => ({ day: r.day, kind: r.kind as ExerciseKind, count: r.count }));
   } catch (error) {
-    warnFallback(error);
+    warnFallback(error, "read");
     return [...memoryDays.entries()].map(([key, count]) => {
       const [day, kind] = key.split("|");
       return { day, kind: kind as ExerciseKind, count };

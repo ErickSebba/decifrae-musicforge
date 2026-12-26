@@ -59,7 +59,10 @@ export function parseNote(note: string): { pitchClass: number; octave: number } 
 /** Número MIDI de um nome com oitava. A4 ("A4") = 69. */
 export function noteToMidi(note: string): number {
   const { pitchClass, octave } = parseNote(note);
-  return 12 * (octave + 1) + pitchClass;
+  // A oitava é a da LETRA: Cb4 fica logo abaixo de C4 e B#3 é a mesma altura de C4.
+  const name = pitchClassName(normalizeAccidentals(note)).toUpperCase();
+  const letterShift = name === "CB" ? -12 : name === "B#" ? 12 : 0;
+  return 12 * (octave + 1) + pitchClass + letterShift;
 }
 
 /** Nome (com sustenido) + oitava a partir de um número MIDI. */

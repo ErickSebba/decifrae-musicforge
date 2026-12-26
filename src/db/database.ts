@@ -1,6 +1,8 @@
 import Database from "@tauri-apps/plugin-sql";
 
 let _db: Database | null = null;
+/** Abertura em andamento — chamadas simultâneas esperam a mesma, sem migrar em paralelo. */
+let _opening: Promise<Database> | null = null;
 
 /**
  * Migrações versionadas (fase 3+5.0). schema_migrations registra as APLICADAS.
@@ -88,7 +90,14 @@ async function runMigrations(db: Database): Promise<void> {
 
 export async function initDb(): Promise<Database> {
   if (_db) return _db;
+  // Falha não fica guardada: a próxima chamada tenta abrir de novo.
+  _opening ??= openDb().finally(() => {
+    _opening = null;
+  });
+  return _opening;
+}
 
+async function openDb(): Promise<Database> {
   const db = await Database.load("sqlite:musicforge.db");
 
   await db.execute(`
@@ -244,4 +253,5 @@ export function getDb(): Database {
 /** Só para testes: reseta o singleton (initDb mockado nos testes de CRUD usa isto indiretamente). */
 export function _resetDbSingleton() {
   _db = null;
+  _opening = null;
 }

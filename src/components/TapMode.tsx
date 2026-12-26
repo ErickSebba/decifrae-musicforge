@@ -34,6 +34,8 @@ export function TapMode({ level, onNextLevel, onFinished }: TapModeProps) {
   const [ready, setReady] = useState(false);
   const [metronome, setMetronome] = useState(true);
   const [bpm, setBpm] = useState(level.suggestedBpm);
+  // Texto em digitação no campo de BPM; null = mostra o BPM valendo.
+  const [bpmDraft, setBpmDraft] = useState<string | null>(null);
 
   // Passada do gerador (3c-1): nasce no mount e é re-sorteada a CADA start() — Iniciar e
   // Repetir são tentativas novas, logo padrões novos.
@@ -144,11 +146,18 @@ export function TapMode({ level, onNextLevel, onFinished }: TapModeProps) {
           type="number"
           min={BPM_MIN}
           max={BPM_MAX}
-          value={bpm}
+          value={bpmDraft ?? bpm}
           disabled={running}
           onChange={(e) => {
+            // Limitar a cada tecla impede digitar ("9" viraria 40); o limite vem ao sair.
+            setBpmDraft(e.target.value);
             const v = Number(e.target.value);
-            if (!Number.isNaN(v)) setBpm(Math.min(BPM_MAX, Math.max(BPM_MIN, v)));
+            if (v >= BPM_MIN && v <= BPM_MAX) setBpm(v);
+          }}
+          onBlur={() => {
+            const v = Number(bpmDraft);
+            if (bpmDraft) setBpm(Math.min(BPM_MAX, Math.max(BPM_MIN, v)));
+            setBpmDraft(null);
           }}
           className="w-16 px-2 py-1 text-sm"
           style={{

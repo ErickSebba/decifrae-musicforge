@@ -12,6 +12,7 @@ import {
   type ProgressRecord,
 } from "../engine/levels";
 import { getLevelProgress, saveLevelResult } from "../db/level-progress";
+import { ignoreDbError } from "../db/failure";
 import { playNoteByName } from "../engine/audio-engine";
 import { pitchClassName } from "../engine/note-utils";
 import {
@@ -63,7 +64,7 @@ function TapSection({ initialLevelId }: { initialLevelId?: string }) {
       const passed = new Set(records.filter((p) => p.passed).map((p) => p.levelId));
       const current = CURATED_LEVELS.findIndex((lv) => open.has(lv.id) && !passed.has(lv.id));
       setLevelIndex(current >= 0 ? current : CURATED_LEVELS.length - 1);
-    });
+    }).catch(ignoreDbError);
     return () => {
       cancelled = true;
     };
@@ -78,7 +79,8 @@ function TapSection({ initialLevelId }: { initialLevelId?: string }) {
   const onFinished = (summary: LevelSummary) => {
     saveLevelResult(level.id, summary.ratio, summary.passed)
       .then(getLevelProgress)
-      .then(setProgress);
+      .then(setProgress)
+      .catch(ignoreDbError);
   };
 
   return (

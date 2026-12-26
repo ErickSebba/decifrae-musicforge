@@ -32,6 +32,7 @@ import {
   type TheoryTopicId,
 } from "../data/theory-content-seed";
 import { getContentEntryByTopic } from "../db/content-entries";
+import { ignoreDbError } from "../db/failure";
 
 /** Tônicas oferecidas: as 12 com armadura padrão (mesmo conjunto validado nos testes do motor). */
 const TONICS = ["C", "G", "D", "A", "E", "B", "F#", "F", "Bb", "Eb", "Ab", "Db"];
@@ -149,7 +150,7 @@ export function TheoryAndScales() {
     setEntry(null);
     void getContentEntryByTopic(kind).then((result) => {
       if (!cancelled) setEntry(result);
-    });
+    }).catch(ignoreDbError);
     return () => {
       cancelled = true;
     };

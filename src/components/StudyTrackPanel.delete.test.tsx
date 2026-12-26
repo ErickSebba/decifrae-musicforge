@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { StudyTrackPanel } from "./StudyTrackPanel";
 import {
@@ -33,6 +33,21 @@ async function renderPanel() {
   render(<StudyTrackPanel />);
   await screen.findByText("Método A");
 }
+
+it("se salvar falhar, o texto digitado continua no campo", async () => {
+  await seed();
+  await renderPanel();
+  const field = screen.getByPlaceholderText("Título do livro");
+  fireEvent.change(field, { target: { value: "Método C" } });
+
+  const uuid = vi.spyOn(crypto, "randomUUID").mockImplementation(() => {
+    throw new Error("falhou");
+  });
+  fireEvent.click(screen.getByRole("button", { name: "Novo livro" }));
+  expect(await screen.findByText("falhou")).toBeInTheDocument();
+  uuid.mockRestore();
+  expect(field).toHaveValue("Método C");
+});
 
 describe("StudyTrackPanel — confirmação ao remover", () => {
   it("remover livro mostra o que vai junto e não apaga antes do Sim", async () => {
