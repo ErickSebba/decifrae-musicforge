@@ -118,7 +118,8 @@ const TS_3_4: TimeSignature = { count: 3, unit: 4 };
 /**
  * Perfis de nível, na ordem didática dos métodos de baixo. l1–l5 completam o arco de
  * FIGURAS em 4/4 (semínima → mínima → semibreve → pausas → colcheias); o l6 introduz o
- * compasso 3/4 com figuras já conhecidas — uma variável nova por vez. O padrão de cada
+ * compasso 3/4 com figuras já conhecidas — uma variável nova por vez. l7 e l8 trazem as figuras
+ * das levadas (pausa de colcheia e semínima pontuada). O padrão de cada
  * tentativa nasce de generateLevelPass (rhythm-generator.ts) a partir destes perfis.
  */
 export const CURATED_LEVELS: TapLevel[] = [
@@ -177,6 +178,24 @@ export const CURATED_LEVELS: TapLevel[] = [
     timeSignature: TS_3_4,
     suggestedBpm: 70,
     structure: { type: "through", bars: 4 },
+    passThreshold: 0.8,
+  },
+  {
+    id: "l7-pausa-colcheia",
+    name: "Pausa de colcheia",
+    vocabulary: ["seminima", "colcheia", "pausa-colcheia"],
+    timeSignature: TS_4_4,
+    suggestedBpm: 60,
+    structure: { type: "loop", bars: 2, repeats: 2 },
+    passThreshold: 0.8,
+  },
+  {
+    id: "l8-pontuada",
+    name: "Semínima pontuada",
+    vocabulary: ["seminima", "minima", "colcheia", "seminima-pontuada"],
+    timeSignature: TS_4_4,
+    suggestedBpm: 60,
+    structure: { type: "loop", bars: 2, repeats: 2 },
     passThreshold: 0.8,
   },
 ];

@@ -43,7 +43,7 @@ export function LineSummary({
       <div className="text-sm" role="status" aria-label="Situação no nível">
         {check.prepared && check.prepared.total > 0 && (
           <p>
-            {check.prepared.done} de {check.prepared.total} trocas de acorde com essa aproximação.
+            {check.prepared.done} de {check.prepared.total} trocas de acorde com {level === 7 ? "" : "essa "}aproximação.
           </p>
         )}
         {check.met ? (

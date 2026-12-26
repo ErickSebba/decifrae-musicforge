@@ -3,6 +3,17 @@
 O que foi feito em cada etapa, da mais nova para a mais antiga. Começa em 2026-12-26, com o fluxo
 contínuo; antes disso, veja os commits.
 
+## 4. Levada e tríade (2026-12-26)
+- **4a:** semínima pontuada e pausa de colcheia no Tap (níveis 7 e 8), no Ditado, no editor de
+  frases e na linha. O gerador não cria mais nota longa no contratempo: isso é síncope, da etapa 8.
+- **4b:** 7 levadas em 4/4, 3 em 3/4 e 2 em 6/8, todas nossas; versões por seção; "Travar ritmo" e
+  "Travar notas".
+- **4c:** nível 7, tríade com aproximação.
+- **Escolhas:** a levada vale para a seção inteira; troca de acorde no meio de uma figura corta a
+  figura. Trocar uma nota mantém a duração dela.
+- **Defeito antigo corrigido:** um acorde de D# (3ª = F##) quebrava a tela de Estudar.
+- **Verificação:** pendente (testes K).
+
 ## 3. Linha simples (2026-12-26)
 - **3a:** modo "Linha" na música: escreve pelo braço, compasso a compasso, em partitura, tablatura
   ou ambas. Salva com a música, por seção. Dá para começar pela tônica ou copiar de seção igual.

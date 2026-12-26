@@ -19,8 +19,14 @@ import { BASS_4_STRING } from "../config/instrument";
 /** BPM fixo do playback da frase (mesma decisão da 2.3 — controle ajustável é backlog). */
 const PHRASE_BPM = 90;
 
-/** Durações da v1 (subconjunto do catálogo; semibreve fica pra depois — trivial de incluir). */
-const EDITOR_FIGURES: FigureId[] = ["seminima", "colcheia", "minima", "pausa-seminima"];
+const EDITOR_FIGURES: FigureId[] = [
+  "seminima",
+  "colcheia",
+  "minima",
+  "seminima-pontuada",
+  "pausa-seminima",
+  "pausa-colcheia",
+];
 
 /** Largura do passo na grade: proporcional à duração, como numa linha do tempo. */
 const REM_PER_BEAT = 5.5;

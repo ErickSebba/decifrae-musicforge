@@ -33,13 +33,16 @@ const SHARP_NAMES = ["C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#",
 
 /** Normaliza acidentes unicode (♯/♭) para ASCII (#/b). */
 function normalizeAccidentals(name: string): string {
-  return name.replace("♯", "#").replace("♭", "b");
+  return name.replace(/♯/g, "#").replace(/♭/g, "b");
 }
 
 /** Classe de altura (0–11) de um nome sem oitava, ex.: "F#" e "Gb" -> 6. */
 export function pitchClassOf(name: string): number {
   const normalized = normalizeAccidentals(name);
   const key = normalized.charAt(0).toUpperCase() + normalized.slice(1);
+  // Acorde de D# tem F##, e o de Cb°, Ebb: o acidente dobrado soma mais um semitom.
+  const double = /^([A-G](#|b))\2$/.exec(key);
+  if (double) return (PITCH_CLASS[double[1]] + (double[2] === "#" ? 1 : 11)) % 12;
   const pc = PITCH_CLASS[key];
   if (pc === undefined) {
     throw new Error(`Nota inválida: "${name}"`);

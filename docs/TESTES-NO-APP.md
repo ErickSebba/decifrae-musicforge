@@ -195,6 +195,25 @@ Antes: música salva. Crie um WAV curto na pasta temporária (tom puro) e escolh
 | J7 | "Tirar gravação"; depois excluir uma música que tem gravação | Some; nenhum erro |
 | J8 | Música ainda não salva | O painel da gravação não aparece |
 
+### K. Figuras, levadas e versões (etapa 4)
+Antes: `cifra.txt` salva, em G, 4/4. Modo "Linha", seção Intro.
+
+| ID | Fazer | Esperado |
+|---|---|---|
+| K1 | Leitura e Ritmo, Tap: ver os níveis 7 e 8 (podem estar trancados; no Ditado eles abrem) | "Pausa de colcheia" e "Semínima pontuada"; a pauta mostra a pausa e o ponto; cada compasso fecha |
+| K2 | Teoria, editor de frases: um passo com semínima pontuada e outro com pausa de colcheia; tocar | Aparecem certos na pauta e o cursor passa por eles |
+| K3 | Aplicar cada levada à Intro | Compassos cheios, cada acorde começa na tônica; a pauta concorda com a grade |
+| K4 | Levada "Balada"; "Nova versão"; levada "Oitavas"; alternar as versões | Cada versão guarda a sua levada |
+| K5 | Salvar, reabrir com `--manter` | As duas versões estão lá, com a mesma escolhida; Estudar toca a escolhida |
+| K6 | "Travar ritmo" e clicar em casas do braço | Só as notas mudam, pulando as pausas; duração e levada ficam desligadas |
+| K7 | "Travar notas" e trocar a levada ou a duração | O ritmo muda e as notas continuam; o braço toca, mas não escreve |
+| K8 | Levada "Tríade com aproximação" e nível 7 | O nível é cumprido na Intro; apagar uma nota da tríade diz qual falta |
+| K9 | "Apagar versão" e "Desfazer" | Volta; ao apagar a única, a seção fica vazia |
+| K10 | Seção com acorde de passagem ("D9 ( D4  D )") e levada "Respiro" | A nota entra junto com cada acorde |
+| K11 | Compasso 3/4 e 6/8: aplicar as levadas | Lista própria de cada compasso; compassos cheios |
+| K12 | Apagar no texto (Conferir) uma seção que tem linha; voltar a Linha | Botão "Trazer linha de seção apagada" devolve a linha |
+| K13 | Colar `[Verso]` e `D#  G#m` e abrir Estudar e Linha | Nada quebra; a 3ª de D# aparece no braço |
+
 ## Registro das verificações
 
 O verificador acrescenta uma linha por rodada.

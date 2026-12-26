@@ -11,6 +11,7 @@ quando ele responder. Marque o item ao conferir.
 - [ ] **Base:** em 6/8, a batida e o andamento parecem certos?
 - [ ] **Linha:** as sugestões de aproximação soam bem nas suas músicas?
 - [ ] **Gravação:** a 50% ou 70% da velocidade, o som ainda serve para estudar?
+- [ ] **Levadas:** as 12 soam bem? Alguma que você usa na igreja faz falta?
 
 ## Gosto
 - [ ] **Linha:** escrever clicando no braço é rápido o bastante?

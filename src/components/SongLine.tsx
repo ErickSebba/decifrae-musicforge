@@ -3,15 +3,17 @@ import { BASS_4_STRING } from "../config/instrument";
 import { bassMidi, buildBacking, secondsPerBeat } from "../engine/backing";
 import {
   activeLine,
+  addVersion,
   barBeats,
   barCount,
   barsAt,
   changeFigure,
+  changePitch,
+  chooseVersion,
   isEmptyLine,
   isRest,
   lineNotes,
   linePosition,
-  lineRange,
   lineToTex,
   moveStep,
   removeStep,
@@ -24,6 +26,7 @@ import {
   type LineCursor,
 } from "../engine/bass-line";
 import { chordMarks } from "../engine/chord-fretboard";
+import { applyGroove, approachMidi, groovesFor } from "../engine/grooves";
 import {
   APPROACH_LABELS,
   lineChords,
@@ -31,10 +34,8 @@ import {
   readLine,
   suggestApproaches,
   type ApproachKind,
-  type LineChord,
-  type Suggestion,
 } from "../engine/line-analysis";
-import { noteToMidi, pitchClassOf } from "../engine/note-utils";
+import { noteToMidi } from "../engine/note-utils";
 import { beatsPerBar } from "../engine/rhythm-engine";
 import { FIGURE_LABELS, FIGURES, type FigureId } from "../engine/rhythm-generator";
 import type { SongDraft } from "../engine/song-draft";
@@ -46,9 +47,20 @@ import { Fretboard } from "./Fretboard";
 import { LineSummary } from "./LineSummary";
 import { RhythmStaff, type RhythmStaffHandle } from "./RhythmStaff";
 import { StaveDisplayToggle } from "./StaveDisplayToggle";
-import { Button, Deck, Icon } from "./ui";
+import { Button, Deck, Icon, Segmented } from "./ui";
 
-const LINE_FIGURES: FigureId[] = ["semibreve", "minima", "seminima", "colcheia", "pausa-seminima"];
+/** Nome curto na barra; o completo fica para leitores de tela. */
+const LINE_FIGURES: [FigureId, string][] = [
+  ["semibreve", "semibreve"],
+  ["minima", "mínima"],
+  ["seminima-pontuada", "pontuada"],
+  ["seminima", "semínima"],
+  ["colcheia", "colcheia"],
+  ["pausa-seminima", "pausa"],
+  ["pausa-colcheia", "½ pausa"],
+];
+/** O que fica fixo enquanto se escreve: nada, o ritmo (só mudam as notas) ou as notas. */
+type Lock = "none" | "rhythm" | "notes";
 const APPROACHES: ApproachKind[] = ["chromatic", "scale", "dominant"];
 const REM_PER_BEAT = 3.25;
 const START: LineCursor = { bar: 0, step: 0 };
@@ -68,6 +80,7 @@ export function SongLine({ draft, onLines }: { draft: SongDraft; onLines: (lines
   const section = chart[chosen];
   const [cursor, setCursor] = useState<LineCursor>(START);
   const [figure, setFigure] = useState<FigureId>("seminima");
+  const [lock, setLock] = useState<Lock>("none");
   const [past, setPast] = useState<BassLine[][]>([]);
   const [bpm, setBpm] = useState(() => studyBpm(draft));
   const [loop, setLoop] = useState(true);
@@ -138,7 +151,7 @@ export function SongLine({ draft, onLines }: { draft: SongDraft; onLines: (lines
   const shownId = `line-${shown.bar}-${shown.step}`;
   useEffect(() => {
     document.getElementById(shownId)?.scrollIntoView?.({ block: "nearest" });
-  }, [shownId, chosen]);
+  }, [shownId, chosen, bars]);
 
   const write = (chosenFigure: FigureId, note: { midi: number; string: number } | null) => {
     const result = writeStep(bars, at, chosenFigure, note, ts, count);
@@ -146,7 +159,17 @@ export function SongLine({ draft, onLines }: { draft: SongDraft; onLines: (lines
     store(result.bars);
     setCursor(result.cursor);
   };
-  const inputFigure: FigureId = isRest(figure) ? "seminima" : figure;
+  // Trocar uma nota mantém a duração dela; a figura escolhida vale para notas novas.
+  const inputFigure: FigureId = current && !isRest(current.figure) ? current.figure : figure;
+  /** Clique no braço: escreve, ou só troca a altura com o ritmo travado. */
+  const play = (note: { midi: number; string: number }) => {
+    if (player.playing || lock === "notes") return;
+    if (lock === "none") return write(inputFigure, note);
+    const result = changePitch(bars, at, note, count);
+    if (!result) return;
+    store(result.bars);
+    setCursor(result.cursor);
+  };
   const pickFigure = (next: FigureId) => {
     if (isRest(next)) return write(next, null);
     setFigure(next);
@@ -168,10 +191,10 @@ export function SongLine({ draft, onLines }: { draft: SongDraft; onLines: (lines
   const target = nextSpan ? nextSpan.chord : after;
   const targetSymbol = nextSpan ? nextSpan.symbol : after?.symbol;
   const suggestions =
-    span?.chord && target && span.end - atBeat <= 2 && room > 0 ? suggestApproaches(span.chord, target, key) : [];
+    span?.chord && target && span.end - atBeat <= 2 && (lock === "none" ? room > 0 : lock === "rhythm" && current?.midi != null) ? suggestApproaches(span.chord, target, key) : [];
   const arrival = nextSpan && reading.notes.find((n) => n.beat === nextSpan.start);
   const suggested = suggestions.flatMap((s) => {
-    const midi = suggestionMidi(s, target!, arrival?.midi ?? null);
+    const midi = approachMidi(s, target!, arrival?.midi ?? null, BASS_4_STRING);
     return midi === null ? [] : [{ ...s, midi }];
   });
 
@@ -185,6 +208,21 @@ export function SongLine({ draft, onLines }: { draft: SongDraft; onLines: (lines
       );
     return source && same && !isEmptyLine(source.bars) ? [{ name: other.name || "Sem nome", index: i, source }] : [];
   });
+
+  const versions = lines.filter((l) => l.section === chosen);
+  const stray = lines.filter((l) => l.section === null);
+  const change = (next: BassLine[]) => {
+    setPast([...past.slice(-49), lines]);
+    onLines(next);
+    setCursor(START);
+  };
+  const groove = (id: string) => {
+    const found = groovesFor(ts).find((g) => g.id === id);
+    if (!found || chords.length === 0) return;
+    const keep = lock === "notes" ? bars : null;
+    store(applyGroove(found, { chords, count, ts, key, after, tuning: BASS_4_STRING, keep }));
+    setCursor(START);
+  };
 
   const hidden = bars.slice(count).some((b) => b.length > 0);
   const empty = isEmptyLine(bars);
@@ -205,6 +243,7 @@ export function SongLine({ draft, onLines }: { draft: SongDraft; onLines: (lines
           onRange={(id) => {
             setChosen(Number(id));
             setCursor(START);
+            setLock("none");
           }}
           loop={loop}
           onLoop={(on) => {
@@ -217,7 +256,7 @@ export function SongLine({ draft, onLines }: { draft: SongDraft; onLines: (lines
 
       {empty && (
         <section className="panel flex flex-col gap-3 px-5 py-4" aria-label="Começar a linha">
-          <p>Esta seção ainda não tem linha. Clique no braço para escrever ou comece por aqui:</p>
+          <p>Esta seção ainda não tem linha. Clique no braço para escrever, aplique uma levada ou comece por aqui:</p>
           <div className="flex flex-wrap gap-2">
             <Button
               onClick={() =>
@@ -243,6 +282,89 @@ export function SongLine({ draft, onLines }: { draft: SongDraft; onLines: (lines
       )}
 
       <section className="panel flex flex-col gap-3 px-5 py-4" aria-label="Compassos">
+        <div className="flex flex-wrap items-center gap-2 text-sm">
+          <select
+            className="field text-sm"
+            aria-label="Levada"
+            disabled={player.playing || lock === "rhythm"}
+            value=""
+            onChange={(e) => groove(e.target.value)}
+          >
+            <option value="" disabled>
+              Aplicar levada
+            </option>
+            {groovesFor(ts).map((g) => (
+              <option key={g.id} value={g.id}>
+                {g.name}
+              </option>
+            ))}
+          </select>
+          <Segmented
+            label="Travar"
+            options={[
+              { id: "none", label: "Livre" },
+              { id: "rhythm", label: "Travar ritmo", disabled: empty },
+              { id: "notes", label: "Travar notas", disabled: empty },
+            ]}
+            value={lock}
+            onChange={setLock}
+            disabled={player.playing}
+          />
+          {line && (
+            <>
+              <select
+                className="field text-sm"
+                aria-label="Versão"
+                disabled={player.playing}
+                value={line.id}
+                onChange={(e) => change(chooseVersion(lines, chosen, e.target.value))}
+              >
+                {versions.map((v) => (
+                  <option key={v.id} value={v.id}>
+                    {v.name}
+                  </option>
+                ))}
+              </select>
+              <Button
+                size="small"
+                disabled={player.playing || empty}
+                onClick={() => change(addVersion(lines, line, crypto.randomUUID()))}
+              >
+                Nova versão
+              </Button>
+              <Button
+                look="bare"
+                size="small"
+                disabled={player.playing}
+                onClick={() => {
+                  change(lines.filter((l) => l !== line));
+                  setLock("none");
+                }}
+              >
+                Apagar versão
+              </Button>
+            </>
+          )}
+          {stray.map((l) => (
+            <Button
+              key={l.id}
+              size="small"
+              onClick={() =>
+                change(
+                  lines.map((o) =>
+                    o === l
+                      ? { ...l, section: chosen, active: true, name: `Versão ${versions.length + 1}` }
+                      : o.section === chosen
+                        ? { ...o, active: false }
+                        : o
+                  )
+                )
+              }
+            >
+              Trazer linha de seção apagada
+            </Button>
+          ))}
+        </div>
         <div className="flex flex-wrap gap-x-2 gap-y-4">
           {Array.from({ length: count }, (_, b) => {
             const bar = bars[b] ?? [];
@@ -334,24 +456,11 @@ export function SongLine({ draft, onLines }: { draft: SongDraft; onLines: (lines
           <Icon name={player.playing ? "stop" : "play"} />
           {!player.playing ? "Tocar" : player.position.count > 0 ? `Contagem ${player.position.count}` : "Parar"}
         </Button>
-        <div className="seg" role="group" aria-label="Duração">
-          {LINE_FIGURES.map((f) => (
-            <button
-              key={f}
-              type="button"
-              aria-pressed={f === inputFigure}
-              disabled={player.playing || FIGURES[f].beats > room}
-              onClick={() => pickFigure(f)}
-            >
-              {FIGURE_LABELS[f].replace(/ de semínima$/, "")}
-            </button>
-          ))}
-        </div>
         <div className="flex gap-1">
           <Button
             size="icon"
             aria-label="Mover nota para trás"
-            disabled={player.playing || !current || at.step === 0}
+            disabled={player.playing || lock !== "none" || !current || at.step === 0}
             onClick={() => {
               store(moveStep(bars, at, -1)!);
               setCursor({ ...at, step: at.step - 1 });
@@ -362,7 +471,7 @@ export function SongLine({ draft, onLines }: { draft: SongDraft; onLines: (lines
           <Button
             size="icon"
             aria-label="Mover nota para frente"
-            disabled={player.playing || !current || at.step >= bars[at.bar].length - 1}
+            disabled={player.playing || lock !== "none" || !current || at.step >= bars[at.bar].length - 1}
             onClick={() => {
               store(moveStep(bars, at, 1)!);
               setCursor({ ...at, step: at.step + 1 });
@@ -373,7 +482,7 @@ export function SongLine({ draft, onLines }: { draft: SongDraft; onLines: (lines
           <Button
             size="icon"
             aria-label="Apagar nota"
-            disabled={player.playing || !current}
+            disabled={player.playing || lock !== "none" || !current}
             onClick={() => {
               store(removeStep(bars, at));
               setCursor(at);
@@ -385,13 +494,31 @@ export function SongLine({ draft, onLines }: { draft: SongDraft; onLines: (lines
             Desfazer
           </Button>
         </div>
-        <p className="min-w-0 flex-1 text-sm text-fg-soft" role="status">
+        <p className="min-w-32 flex-1 text-sm text-fg-soft" role="status">
           {player.playing
             ? chordShown?.symbol
-            : room <= 0
+            : lock === "notes"
+              ? "Notas travadas: mude a duração ou a levada."
+              : lock === "rhythm"
+                ? `Ritmo travado: trocar a nota do compasso ${at.bar + 1}, em ${chordHere?.symbol}`
+                : room <= 0
               ? "Compasso cheio. Escolha uma nota para trocar."
               : `${current ? "Trocar nota" : "Próxima nota"}: compasso ${at.bar + 1}, em ${chordHere?.symbol}`}
         </p>
+        <div className="seg seg-tight" role="group" aria-label="Duração">
+          {LINE_FIGURES.map(([f, short]) => (
+            <button
+              key={f}
+              type="button"
+              aria-label={FIGURE_LABELS[f]}
+              aria-pressed={f === inputFigure}
+              disabled={player.playing || lock === "rhythm" || FIGURES[f].beats > room || (lock === "notes" && isRest(f))}
+              onClick={() => pickFigure(f)}
+            >
+              {short}
+            </button>
+          ))}
+        </div>
         {suggested.length > 0 && !player.playing && (
           <div className="flex w-full flex-wrap items-center gap-2 text-sm" role="group" aria-label="Sugestões">
             <span>Para {targetSymbol}:</span>
@@ -407,10 +534,7 @@ export function SongLine({ draft, onLines }: { draft: SongDraft; onLines: (lines
                       size="small"
                       aria-label={`${s.note}, aproximação ${APPROACH_LABELS[kind]}`}
                       onClick={() =>
-                        write(inputFigure, {
-                          midi: s.midi,
-                          string: linePosition(s.midi, null, BASS_4_STRING).stringIndex,
-                        })
+                        play({ midi: s.midi, string: linePosition(s.midi, null, BASS_4_STRING).stringIndex })
                       }
                     >
                       {s.note}
@@ -433,7 +557,7 @@ export function SongLine({ draft, onLines }: { draft: SongDraft; onLines: (lines
                   : null
             }
             onNotePlayed={(note, position) => {
-              if (!player.playing) write(inputFigure, { midi: noteToMidi(note), string: position.stringIndex });
+              play({ midi: noteToMidi(note), string: position.stringIndex });
             }}
           />
         </div>
@@ -442,19 +566,3 @@ export function SongLine({ draft, onLines }: { draft: SongDraft; onLines: (lines
   );
 }
 
-/** Altura da sugestão perto da nota de chegada; null = não existe no braço. */
-function suggestionMidi(s: Suggestion, target: NonNullable<LineChord["chord"]>, arrival: number | null): number | null {
-  const [low, high] = lineRange(BASS_4_STRING);
-  const root = bassMidi(target);
-  const known = arrival !== null && (arrival - root) % 12 === 0;
-  // Sem chegada escrita, vale a tônica grave ou, se faltar braço embaixo dela, a de cima.
-  const bases = known ? [arrival] : [root, root + 12];
-  const offsets = s.kind === "dominant" ? [-5, 7] : [s.offset];
-  for (const base of bases) {
-    for (const offset of offsets) {
-      const midi = base + offset;
-      if (midi >= low && midi <= high && midi % 12 === pitchClassOf(s.note)) return midi;
-    }
-  }
-  return null;
-}

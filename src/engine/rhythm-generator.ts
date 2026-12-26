@@ -14,7 +14,9 @@ const FIGURE_DEFS = {
   minima: { beats: 2 },
   semibreve: { beats: 4 },
   colcheia: { beats: 0.5 },
+  "seminima-pontuada": { beats: 1.5 },
   "pausa-seminima": { beats: 1, rest: true },
+  "pausa-colcheia": { beats: 0.5, rest: true },
 } as const satisfies Record<string, RhythmEvent>;
 
 export type FigureId = keyof typeof FIGURE_DEFS;
@@ -28,7 +30,9 @@ export const FIGURE_LABELS: Record<FigureId, string> = {
   minima: "mínima",
   semibreve: "semibreve",
   colcheia: "colcheia",
+  "seminima-pontuada": "semínima pontuada",
   "pausa-seminima": "pausa de semínima",
+  "pausa-colcheia": "pausa de colcheia",
 };
 
 /** Fonte de aleatoriedade injetável: retorna [0, 1). */
@@ -58,12 +62,22 @@ function sameBar(a: RhythmEvent[], b: RhythmEvent[]): boolean {
   );
 }
 
-/** Uma tentativa de encher o compasso; null se chegar num resto que nenhuma figura cobre. */
+/**
+ * Uma tentativa de encher o compasso; null se chegar num resto que nenhuma figura cobre.
+ * No contratempo só entra figura que completa o tempo: nota longa ali é síncope, assunto de
+ * um nível próprio. Duas pausas de colcheia no mesmo tempo seriam uma pausa de semínima.
+ */
 function tryFillBar(figures: FigureId[], barLen: number, rng: Rng): RhythmEvent[] | null {
   const bar: RhythmEvent[] = [];
   let remaining = barLen;
   while (remaining > 0) {
-    const fitting = figures.filter((f) => FIGURES[f].beats <= remaining);
+    const offBeat = !Number.isInteger(barLen - remaining);
+    const afterRest = Boolean(bar[bar.length - 1]?.rest);
+    const fitting = figures.filter(
+      (f) =>
+        FIGURES[f].beats <= remaining &&
+        (!offBeat || (FIGURES[f].beats === 0.5 && !(afterRest && FIGURES[f].rest)))
+    );
     if (fitting.length === 0) return null;
     const fig = FIGURES[pickFrom(fitting, rng)];
     bar.push({ ...fig });

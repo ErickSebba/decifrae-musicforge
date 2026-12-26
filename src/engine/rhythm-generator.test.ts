@@ -89,6 +89,29 @@ describe("generateLevelPass — fuzz sobre os 6 perfis (100 seeds cada)", () => 
   });
 });
 
+describe("figuras das levadas", () => {
+  const TS = { count: 4, unit: 4 };
+  it("no contratempo só entra o que completa o tempo; nunca duas pausas de colcheia seguidas nele", () => {
+    const all: FigureId[] = ["seminima", "minima", "colcheia", "seminima-pontuada", "pausa-colcheia"];
+    let dotted = 0;
+    for (let seed = 1; seed <= 300; seed++) {
+      let at = 0;
+      let before: RhythmEvent | null = null;
+      for (const ev of generateBar(all, TS, mulberry32(seed))) {
+        if (!Number.isInteger(at)) {
+          expect(ev.beats).toBe(0.5);
+          expect(Boolean(ev.rest && before?.rest)).toBe(false);
+        }
+        if (ev.beats === 1.5) dotted++;
+        at += ev.beats;
+        before = ev;
+      }
+      expect(at).toBe(4);
+    }
+    expect(dotted).toBeGreaterThan(20);
+  });
+});
+
 describe("generateBar — regras e blindagens", () => {
   const TS_3_4 = { count: 3, unit: 4 };
   const TS_4_4 = { count: 4, unit: 4 };

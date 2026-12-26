@@ -144,8 +144,20 @@ export function classifyTap(
   return { result: bestDiff <= windows.perfectMs ? "perfect" : "good", index: bestIndex };
 }
 
-/** Beats (em semínimas) → token de duração do alphaTex. Usado também pelo phraseToTex (2.5). */
-export const DURATION_TOKEN: Record<number, string> = { 4: "1", 2: "2", 1: "4", 0.5: "8", 0.25: "16" };
+const DURATION_TOKEN: Record<number, string> = { 4: "1", 2: "2", 1: "4", 0.5: "8", 0.25: "16" };
+
+/**
+ * Uma batida em alphaTex: duração, conteúdo ("c3", "3.4", "r") e efeitos. O ponto de aumento é
+ * um efeito e divide as mesmas chaves com os outros. Duração sem figura única lança: desenhar
+ * outra coisa deixaria a pauta e o cursor em tempos diferentes.
+ */
+export function texBeat(beats: number, content: string, effects: string[] = []): string {
+  const dotted = DURATION_TOKEN[beats] === undefined && DURATION_TOKEN[beats / 1.5] !== undefined;
+  const token = DURATION_TOKEN[dotted ? beats / 1.5 : beats];
+  if (!token) throw new Error(`Não há figura de ${beats} batida(s)`);
+  const all = dotted ? ["d", ...effects] : effects;
+  return `:${token} ${content}${all.length > 0 ? ` {${all.join(" ")}}` : ""}`;
+}
 
 /**
  * Clave de escrita (só notação — as alturas absolutas não mudam). Tokens do alphaTex
@@ -172,8 +184,7 @@ export function patternToTex(pattern: RhythmPattern, options: PatternToTexOption
   // Em sol a escrita sobe uma 8ª (convenção de guitarra): c3 → c4, região legível da pauta.
   const pitch = options.pitch ?? (clef === "G" ? "c4" : "c3");
   const clefToken = CLEF_TOKEN[clef];
-  const eventToken = (ev: RhythmEvent) =>
-    `:${DURATION_TOKEN[ev.beats] ?? "4"} ${ev.rest ? "r" : pitch}`;
+  const eventToken = (ev: RhythmEvent) => texBeat(ev.beats, ev.rest ? "r" : pitch);
 
   const ts = options.timeSignature;
   const header = ts

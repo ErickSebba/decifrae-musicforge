@@ -71,7 +71,7 @@ describe("editor da linha", () => {
     click("Desfazer");
     click("Desfazer");
     expect(labels(1).slice(0, 2)).toEqual(["G, semínima, tônica", "B, semínima, 3"]);
-    click("pausa");
+    click("pausa de semínima");
     expect(labels(1)[0]).toBe("pausa");
   });
 
@@ -158,5 +158,46 @@ describe("editor da linha", () => {
     click("Preencher com a tônica");
     expect(labels(2)[0]).toBe("pausa");
     expect(labels(3)[0]).toBe("D, semibreve, tônica");
+  });
+
+  it("duas versões da seção com levadas diferentes, salvas e trocáveis", async () => {
+    await open();
+    const levada = (id: string) => fireEvent.change(screen.getByLabelText("Levada"), { target: { value: id } });
+    levada("balada");
+    expect(labels(1)).toEqual(["G, semínima pontuada, tônica", "G, colcheia, tônica", "D, mínima, 5"]);
+    click("Nova versão");
+    levada("oitavas");
+    expect(labels(1)).toHaveLength(8);
+    click("Salvar música");
+    await waitFor(() => expect(screen.queryByRole("button", { name: "Salvar música" })).toBeNull());
+    expect((await getSongs())[0].lines.map((l) => [l.name, l.bars[0].length, l.active])).toEqual([
+      ["Versão 1", 3, false],
+      ["Versão 2", 8, true],
+    ]);
+    const versions = screen.getByLabelText<HTMLSelectElement>("Versão");
+    fireEvent.change(versions, { target: { value: versions.options[0].value } });
+    expect(labels(1)).toHaveLength(3);
+  });
+
+  it("travar ritmo muda só as notas; travar notas muda só o ritmo", async () => {
+    await open();
+    fireEvent.change(screen.getByLabelText("Levada"), { target: { value: "balada" } });
+    click("Travar ritmo");
+    fret("A1", 2);
+    fret("A1", 5);
+    expect(labels(1)).toEqual(["B, semínima pontuada, 3", "D, colcheia, 5", "D, mínima, 5"]);
+    expect(button("colcheia")).toBeDisabled();
+    click("Travar notas");
+    fret("E1", 3);
+    fireEvent.change(screen.getByLabelText("Levada"), { target: { value: "firme" } });
+    expect(labels(1)).toEqual(["B, mínima, 3", "D, mínima, 5"]);
+  });
+
+  it("linha de seção apagada do texto pode ser trazida para outra", async () => {
+    const line = { id: "x", section: null, name: "Versão 1", transpose: 0, active: true, bars: [[{ figure: "minima" as const, midi: 31, string: 0 }]] };
+    await open({ lines: [line] });
+    click("Trazer linha de seção apagada");
+    expect(labels(1)[0]).toBe("G, mínima, tônica");
+    expect(screen.queryByRole("button", { name: /Trazer linha/ })).toBeNull();
   });
 });

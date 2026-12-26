@@ -341,6 +341,10 @@
     color: var(--picked-fg);
   }
 
+  .seg-tight > button {
+    padding-inline: 0.625rem;
+    font-size: var(--text-sm);
+  }
   .seg-wide > button {
     flex: 1 1 auto;
     min-height: var(--spacing-control);

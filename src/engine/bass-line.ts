@@ -8,7 +8,7 @@
 
 import type { ChordSheet } from "./chord-sheet";
 import { noteToMidi } from "./note-utils";
-import { beatsPerBar, CLEF_TOKEN, DURATION_TOKEN, type Clef, type TimeSignature } from "./rhythm-engine";
+import { beatsPerBar, CLEF_TOKEN, texBeat, type Clef, type TimeSignature } from "./rhythm-engine";
 import { FIGURES, type FigureId } from "./rhythm-generator";
 import { relativeMajorOf } from "./theory-engine";
 import { fretPositionFor, type FretPosition } from "./theory-tex";
@@ -122,6 +122,30 @@ export function changeFigure(
   return withBar(bars, at.bar, bars[at.bar].map((s, i) => (i === at.step ? { ...s, figure } : s)));
 }
 
+/** Próxima nota a partir do cursor (sem contar pausas); null = não há. */
+export function nextNote(bars: readonly LineBar[], from: LineCursor, count: number): LineCursor | null {
+  for (let bar = from.bar; bar < count; bar++) {
+    const steps = bars[bar] ?? [];
+    for (let step = bar === from.bar ? from.step : 0; step < steps.length; step++) {
+      if (steps[step].midi !== null) return { bar, step };
+    }
+  }
+  return null;
+}
+
+/** Troca só a altura, com o ritmo travado, e vai para a nota seguinte. null = acabaram as notas. */
+export function changePitch(
+  bars: readonly LineBar[],
+  at: LineCursor,
+  note: { midi: number; string: number },
+  count: number
+): { bars: LineBar[]; cursor: LineCursor } | null {
+  const to = nextNote(bars, at, count);
+  if (!to) return null;
+  const next = withBar(bars, to.bar, bars[to.bar].map((s, i) => (i === to.step ? { ...s, ...note } : s)));
+  return { bars: next, cursor: nextNote(next, { bar: to.bar, step: to.step + 1 }, count) ?? to };
+}
+
 export const removeStep = (bars: readonly LineBar[], at: LineCursor): LineBar[] =>
   withBar(bars, at.bar, (bars[at.bar] ?? []).filter((_, i) => i !== at.step));
 
@@ -226,6 +250,19 @@ export function matchSections(before: ChordSheet, after: ChordSheet): (number | 
   return result;
 }
 
+/** Cópia da versão que toca, já escolhida, para mudar sem perder a original. */
+export function addVersion(lines: readonly BassLine[], source: BassLine, id: string): BassLine[] {
+  const own = lines.filter((l) => l.section === source.section);
+  const number = Math.max(...own.map((l) => Number(/(\d+)$/.exec(l.name)?.[1] ?? 0))) + 1;
+  return [
+    ...lines.map((l) => (l.section === source.section ? { ...l, active: false } : l)),
+    { ...source, id, name: `Versão ${number}`, active: true },
+  ];
+}
+
+export const chooseVersion = (lines: readonly BassLine[], section: number, id: string): BassLine[] =>
+  lines.map((l) => (l.section === section ? { ...l, active: l.id === id } : l));
+
 /** Leva as linhas para a cifra editada. Seção que sumiu deixa a linha guardada, sem lugar. */
 export function realignLines(lines: BassLine[], before: ChordSheet, after: ChordSheet): BassLine[] {
   if (lines.length === 0) return lines;
@@ -302,16 +339,17 @@ export function lineToTex(
       const at = step.midi === null ? null : linePosition(step.midi, step.string, tuning);
       const beats = stepBeats(step);
       const pitch = at ? `${at.fret}.${tuning.length - at.stringIndex}` : "r";
-      return { text: `:${DURATION_TOKEN[beats]} ${pitch}`, end: (end += beats) };
+      return { beats, content: pitch, end: (end += beats) };
     });
     for (const beats of fillingRests(barLen - barBeats(bar))) {
-      tokens.push({ text: `:${DURATION_TOKEN[beats]} r`, end: (end += beats) });
+      tokens.push({ beats, content: "r", end: (end += beats) });
     }
     return tokens
-      .map(({ text, end }) => {
+      .map(({ beats, content, end }) => {
         const names: string[] = [];
         while (next < opts.chords.length && opts.chords[next].start < end) names.push(opts.chords[next++].symbol);
-        return names.length > 0 ? `${text} {txt "${names.join(" ").replace(/["\\]/g, "")}"}` : text;
+        const text = names.join(" ").replace(/["\\]/g, "");
+        return texBeat(beats, content, names.length > 0 ? [`txt "${text}"`] : []);
       })
       .join(" ");
   });
@@ -338,8 +376,7 @@ export function rootLine(
     for (let at = start; at < end; ) {
       const bar = Math.floor(at / barLen);
       const room = Math.min(end, (bar + 1) * barLen) - at;
-      // Acorde não entendido vira pausa; sem figura de pausa desse tamanho, a nota seguinte
-      // entraria adiantada, então o resto do compasso fica em silêncio.
+      // Acorde não entendido vira pausa.
       const figure =
         support === null
           ? fittingFigure("pausa-seminima", room)

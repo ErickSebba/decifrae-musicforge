@@ -224,7 +224,7 @@ export function noteRole(note: ReadNote, hasChord: boolean): string {
 // Níveis
 // ---------------------------------------------------------------------------
 
-export type LineLevel = 1 | 2 | 3 | 4 | 5 | 6;
+export type LineLevel = 1 | 2 | 3 | 4 | 5 | 6 | 7;
 
 export const LINE_LEVELS: Record<LineLevel, { name: string; rule: string; rhythm: string }> = {
   1: {
@@ -257,6 +257,22 @@ export const LINE_LEVELS: Record<LineLevel, { name: string; rule: string; rhythm
     rule: "A última nota antes da troca é a 5ª do acorde seguinte.",
     rhythm: "mínima, pausa e semínima",
   },
+  7: {
+    name: "Tríade com aproximação",
+    rule: "Tônica, 3ª e 5ª em qualquer ordem depois da entrada, e uma aproximação antes da troca.",
+    rhythm: "quatro semínimas; depois, semínima pontuada e colcheia",
+  },
+};
+
+/** Trecho menor que isto não tem espaço para a tríade e a aproximação. */
+const TRIAD_BEATS = 3;
+
+/** Notas da tríade que se espera ouvir. Sem 3ª (sus), a 4ª ou a 2ª fica no lugar dela. */
+const triadOf = (chord: Chord) => {
+  const third = chord.tones.some((t) => t.role === "3");
+  return chord.tones.filter(
+    (t) => t.role === "T" || t.role === "5" || (t.role === "3" && !t.mayBeOmitted) || (!third && (t.role === "4" || t.role === "2"))
+  );
 };
 
 const APPROACH_OF: Partial<Record<LineLevel, ApproachKind>> = { 4: "chromatic", 5: "scale", 6: "dominant" };
@@ -283,6 +299,10 @@ export function checkLevel(reading: LineReading, level: LineLevel): LevelCheck {
   for (const note of notes) {
     const span = spans.find((s) => note.beat >= s.start && note.beat < s.end);
     if (!span?.chord || (note.degree && allowed.includes(note.degree))) continue;
+    if (level === 7) {
+      const chord = span.chord;
+      if (chord.tones.some((t) => /^[T2345]$/.test(t.role) && pitchClassOf(t.note) === mod12(note.midi))) continue;
+    }
     if (level >= 4 && note.approach.length > 0) continue;
     if (note.beat === span.start) continue; // já apontada acima
     missing.push({
@@ -305,15 +325,37 @@ export function checkLevel(reading: LineReading, level: LineLevel): LevelCheck {
     missing.push({ beat: 0, text: "falta usar a 5ª" });
   }
 
+  if (level === 7) {
+    for (const span of spans) {
+      if (!span.chord || span.end - span.start < TRIAD_BEATS) continue;
+      const inside = notes.filter((n) => n.beat >= span.start && n.beat < span.end);
+      // A aproximação vem depois da tríade: ela não conta como uma das três notas.
+      const final = transitions.find((t) => t.from === span)?.note;
+      const approaches = final && final.approach.length > 0 && final.degree !== "T";
+      const heard = new Set(inside.filter((n) => !approaches || n !== final).map((n) => mod12(n.midi)));
+      const absent = triadOf(span.chord).filter((t) => !heard.has(pitchClassOf(t.note)));
+      if (absent.length > 0) {
+        missing.push({ beat: span.start, text: `${span.symbol} sem ${absent.map((t) => t.note).join(" e ")}` });
+      }
+    }
+  }
+
   const kind = APPROACH_OF[level];
   let prepared: LevelCheck["prepared"] = null;
-  if (kind) {
+  if (kind || level === 7) {
     // Baixo escrito com barra: preparar pela 5ª é opcional.
-    const asked = transitions.filter((t) => t.asked && !(kind === "dominant" && t.to.chord?.bass));
-    const done = asked.filter((t) => t.note?.approach.includes(kind));
+    const asked = transitions.filter(
+      (t) =>
+        t.asked &&
+        !(kind === "dominant" && t.to.chord?.bass) &&
+        (level < 7 || t.from.end - t.from.start >= TRIAD_BEATS)
+    );
+    const done = asked.filter((t) =>
+      kind ? t.note?.approach.includes(kind) : t.note && t.note.approach.length > 0 && t.note.degree !== "T"
+    );
     prepared = { done: done.length, total: asked.length };
     for (const t of asked) {
-      if (!done.includes(t)) missing.push({ beat: t.to.start, text: `${t.from.symbol} → ${t.to.symbol} sem essa aproximação` });
+      if (!done.includes(t)) missing.push({ beat: t.to.start, text: `${t.from.symbol} → ${t.to.symbol} sem ${kind ? "essa " : ""}aproximação` });
     }
   }
   missing.sort((a, b) => a.beat - b.beat);

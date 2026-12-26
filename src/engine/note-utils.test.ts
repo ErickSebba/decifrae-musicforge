@@ -53,3 +53,13 @@ describe("pitchClassName", () => {
     expect(pitchClassName("E1")).toBe("E");
   });
 });
+
+describe("acidente dobrado", () => {
+  it("F## soa como G e Ebb como D; mistura continua inválida", () => {
+    expect(pitchClassOf("F##")).toBe(7);
+    expect(pitchClassOf("Ebb")).toBe(2);
+    expect(pitchClassOf("B##")).toBe(1);
+    expect(pitchClassOf("Cbb")).toBe(10);
+    expect(() => pitchClassOf("F#b")).toThrow();
+  });
+});

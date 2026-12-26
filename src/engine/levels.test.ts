@@ -23,9 +23,9 @@ const w: RhythmEvent = { beats: 4 };
 const rq: RhythmEvent = { beats: 1, rest: true };
 
 describe("perfis curados — configuração", () => {
-  it("há 6 perfis: l1–l5 em 4/4 e l6 em 3/4, thresholds válidos", () => {
-    expect(CURATED_LEVELS).toHaveLength(6);
-    for (const lv of CURATED_LEVELS.slice(0, 5)) {
+  it("há 8 perfis: l6 em 3/4 e os outros em 4/4, thresholds válidos", () => {
+    expect(CURATED_LEVELS).toHaveLength(8);
+    for (const lv of CURATED_LEVELS.filter((_, i) => i !== 5)) {
       expect(lv.timeSignature).toEqual({ count: 4, unit: 4 });
     }
     expect(CURATED_LEVELS[5].timeSignature).toEqual({ count: 3, unit: 4 });

@@ -11,7 +11,7 @@
  * "expandir primeiro, derivar depois", como no restante do sistema rítmico.
  */
 
-import { CLEF_TOKEN, DURATION_TOKEN, msPerBeat, type Clef } from "./rhythm-engine";
+import { CLEF_TOKEN, msPerBeat, texBeat, type Clef } from "./rhythm-engine";
 import { FIGURES, type FigureId } from "./rhythm-generator";
 import { spell, spelledName, spelledPitchClass } from "./theory-engine";
 import { midiToNoteName, noteToMidi, parseNote, pitchClassName } from "./note-utils";
@@ -180,11 +180,11 @@ function isSilentStep(step: PhraseStep): boolean {
 export function phraseToTex(steps: PhraseStep[], clef: Clef, tempo: number): string {
   const clefShift = clef === "G" ? 1 : 0;
   const tokens = steps.map((step) => {
-    const durToken = DURATION_TOKEN[FIGURES[step.duration].beats] ?? "4";
-    if (isSilentStep(step)) return `:${durToken} r`;
+    const { beats } = FIGURES[step.duration];
+    if (isSilentStep(step)) return texBeat(beats, "r");
     const name = pitchClassName(step.note!).toLowerCase();
     const writtenOctave = parseNote(step.note!).octave + 1 + clefShift;
-    return `:${durToken} ${name}${writtenOctave}`;
+    return texBeat(beats, `${name}${writtenOctave}`);
   });
   return `\\tempo ${tempo}\n\\clef ${CLEF_TOKEN[clef]}\n.\n${tokens.join(" ")}`;
 }
@@ -242,8 +242,8 @@ function frettedHeader(clef: Clef, tempo: number, tuning: string[]): string {
 }
 
 /** Token fretted: alphaTex conta cordas da mais aguda (1) pra mais grave. */
-function frettedToken(position: FretPosition, durationToken: string, stringCount: number): string {
-  return `:${durationToken} ${position.fret}.${stringCount - position.stringIndex}`;
+function frettedToken(position: FretPosition, beats: number, stringCount: number): string {
+  return texBeat(beats, `${position.fret}.${stringCount - position.stringIndex}`);
 }
 
 /**
@@ -265,7 +265,7 @@ export function scaleToFrettedTex(
         `Nota fora do alcance do instrumento: ${w.name}${w.octave} (soante abaixo da corda mais grave)`
       );
     }
-    return frettedToken(position, "4", opts.tuning.length);
+    return frettedToken(position, 1, opts.tuning.length);
   });
   return frettedHeader(clef, opts.tempo, opts.tuning) + tokens.join(" ");
 }
@@ -281,11 +281,11 @@ export function phraseToFrettedTex(
   tuning: string[]
 ): string {
   const tokens = steps.map((step) => {
-    const durToken = DURATION_TOKEN[FIGURES[step.duration].beats] ?? "4";
-    if (isSilentStep(step)) return `:${durToken} r`;
+    const { beats } = FIGURES[step.duration];
+    if (isSilentStep(step)) return texBeat(beats, "r");
     const position = step.position ?? fretPositionFor(noteToMidi(step.note!), tuning);
-    if (!position) return `:${durToken} r`; // inalcançável no instrumento: silencioso, defensivo
-    return frettedToken(position, durToken, tuning.length);
+    if (!position) return texBeat(beats, "r"); // inalcançável no instrumento: silencioso, defensivo
+    return frettedToken(position, beats, tuning.length);
   });
   return frettedHeader(clef, tempo, tuning) + tokens.join(" ");
 }

@@ -78,9 +78,9 @@ O que essa cifra real exige:
 **Pronta quando:** há uma linha própria salva para a música inteira, com ao menos uma aproximação, e dá para tocá-la junto com uma gravação.
 
 ### 4. Levada e tríade
-- **4a.** Pausa de colcheia e semínima pontuada no Tap, no gerador e no editor.
-- **4b.** Levadas prontas; travar o ritmo para variar as notas, ou o contrário.
-- **4c.** Nível 7 (tríade com aproximação).
+- [x] **4a.** Pausa de colcheia e semínima pontuada no Tap, no gerador e no editor.
+- [x] **4b.** Levadas prontas; travar o ritmo para variar as notas, ou o contrário.
+- [x] **4c.** Nível 7 (tríade com aproximação).
 
 **Pronta quando:** a mesma seção tem duas versões salvas, com levadas diferentes.
 
