@@ -6,13 +6,22 @@
 import { bassMidi } from "./backing";
 import { fittingFigure, linePosition, lineRange, type LineBar, type LineStep } from "./bass-line";
 import type { Chord } from "./chord";
-import { supportOf, suggestApproaches, type LineChord, type Suggestion } from "./line-analysis";
+import {
+  landmarkReach,
+  lineSpans,
+  startTone,
+  supportOf,
+  suggestApproaches,
+  type LineChord,
+  type StartTone,
+  type Suggestion,
+} from "./line-analysis";
 import { pitchClassOf } from "./note-utils";
 import { beatsPerBar, type TimeSignature } from "./rhythm-engine";
 import { FIGURES, type FigureId } from "./rhythm-generator";
 
-/** T, 3ª, 5ª e 8ª do acorde; "a" = aproximação do próximo; null = pausa. */
-type GrooveRole = "T" | "3" | "5" | "8" | "a" | null;
+/** T, 3ª, 5ª e 8ª do acorde; "a" = aproximação do próximo; "+" e "-" = cerco; null = pausa. */
+type GrooveRole = "T" | "3" | "5" | "8" | "a" | "+" | "-" | null;
 
 export interface Groove {
   id: string;
@@ -49,6 +58,10 @@ export const GROOVES: Groove[] = [
   {
     id: "triade", name: "Tríade com aproximação", signature: "4/4",
     steps: [["seminima", "T"], ["seminima", "3"], ["seminima", "5"], ["seminima", "a"]],
+  },
+  {
+    id: "cerco", name: "Tríade com cerco", signature: "4/4",
+    steps: [["seminima", "T"], ["seminima", "3"], ["seminima", "5"], ["colcheia", "+"], ["colcheia", "-"]],
   },
   { id: "firme-3", name: "Firme", signature: "3/4", steps: [["seminima", "T"], ["minima", "5"]] },
   { id: "valsa", name: "Valsa", signature: "3/4", steps: [["seminima", "T"], ["seminima", "5"], ["seminima", "8"]] },
@@ -95,6 +108,66 @@ export function approachMidi(s: Suggestion, target: Chord, arrival: number | nul
   return null;
 }
 
+/**
+ * Notas que cercam a chegada (meio tom acima, meio tom abaixo) e a chegada em si. A tônica na
+ * corda solta mais grave não tem nota abaixo: aí a chegada é a oitava de cima.
+ */
+export function enclosureMidis(
+  target: Chord,
+  arrival: number | null,
+  tuning: string[]
+): { above: number; below: number; arrival: number } | null {
+  const [low, high] = lineRange(tuning);
+  const root = bassMidi(target);
+  const known = arrival !== null && (arrival - root) % 12 === 0;
+  const base = (known ? [arrival] : [root, root + 12]).find((b) => b - 1 >= low && b + 1 <= high);
+  return base === undefined ? null : { above: base + 1, below: base - 1, arrival: base };
+}
+
+/** Altura em que cada acorde começa, na 3ª ou na 5ª dele. Sem 3ª (A5), a tônica; null = não entendido. */
+export const startMidis = (chords: readonly LineChord[], start: StartTone): (number | null)[] =>
+  chords.map(({ chord }) => {
+    if (!chord) return null;
+    const note = startTone(chord, start);
+    return note ? above(bassMidi(chord), note) : bassMidi(chord);
+  });
+
+/**
+ * Marcos (nível 10): a nota de cada acorde mais perto da anterior. Começa na tônica do primeiro
+ * acorde; se o caminho não couber no braço, tenta as outras notas dele.
+ */
+export function landmarkMidis(chords: readonly LineChord[], tuning: string[]): (number | null)[] {
+  const [low, high] = lineRange(tuning);
+  const all = Array.from({ length: high - low + 1 }, (_, i) => low + i);
+  const tones = (chord: Chord) => {
+    const classes = chord.tones.map((t) => pitchClassOf(t.note));
+    return all.filter((m) => classes.includes(m % 12));
+  };
+  const spans = lineSpans(chords).filter((s) => s.chord);
+  if (spans.length === 0) return chords.map(() => null);
+  const first = spans[0].chord!;
+  const root = bassMidi(first);
+  const starts = tones(first).sort(
+    (a, b) => Number((a - root) % 12 !== 0) - Number((b - root) % 12 !== 0) || Math.abs(a - root) - Math.abs(b - root)
+  );
+  const walk = (start: number) => {
+    const path = [start];
+    let smooth = true;
+    for (const { chord } of spans.slice(1)) {
+      const from = path[path.length - 1];
+      const next = tones(chord!).reduce((a, b) => (Math.abs(b - from) < Math.abs(a - from) ? b : a));
+      smooth &&= Math.abs(next - from) <= landmarkReach(from, chord!);
+      path.push(next);
+    }
+    return { path, smooth };
+  };
+  const path = (starts.map(walk).find((w) => w.smooth) ?? walk(starts[0])).path;
+  return chords.map((c) => {
+    const at = spans.findIndex((s) => c.start >= s.start && c.start < s.end);
+    return c.chord && at !== -1 ? path[at] : null;
+  });
+}
+
 /** Divide uma duração em figuras, da maior para a menor. */
 function split(beats: number, rest: boolean): FigureId[] {
   const figures: FigureId[] = [];
@@ -128,6 +201,8 @@ export function applyGroove(groove: Groove, context: GrooveContext): LineBar[] {
   const barLen = beatsPerBar(ts);
   const end = chords[chords.length - 1]?.end ?? 0;
   const chordAt = (beat: number) => chords.find((c) => beat >= c.start && beat < c.end);
+  /** Acordes que tocam uma oitava acima, porque o cerco levou até lá. */
+  const raised = new Set<LineChord>();
 
   return Array.from({ length: count }, (_, b) => {
     const bar: LineStep[] = [];
@@ -162,7 +237,17 @@ export function applyGroove(groove: Groove, context: GrooveContext): LineBar[] {
               midi = best ? approachMidi(best, next, null, tuning) : null;
             }
           }
-          midi ??= roleMidi(chord, enters ? "T" : role === "a" || role === null ? "3" : role);
+          if ((role === "+" || role === "-") && !enters && i === 0) {
+            const next = place!.end >= end ? after : (chordAt(place!.end)?.chord ?? null);
+            if (next && place!.end <= at - (at % barLen) + barLen && pitchClassOf(supportOf(next)) !== pitchClassOf(supportOf(chord))) {
+              const around = enclosureMidis(next, null, tuning);
+              midi = around && (role === "+" ? around.above : around.below);
+              const landing = chordAt(place!.end);
+              if (around && landing && around.arrival > bassMidi(next)) raised.add(landing);
+            }
+          }
+          const plain = role === "a" || role === "+" || role === null ? "3" : role === "-" ? "5" : role;
+          midi ??= roleMidi(chord, enters ? "T" : plain) + (raised.has(place!) ? 12 : 0);
           bar.push({ figure: piece, midi, string: linePosition(midi, null, tuning).stringIndex });
         }
       }

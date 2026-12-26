@@ -3,6 +3,24 @@
 O que foi feito em cada etapa, da mais nova para a mais antiga. Começa em 2026-12-26, com o fluxo
 contínuo; antes disso, veja os commits.
 
+## 7. Improviso (2026-12-26)
+**Plano**
+- **7a:** níveis 8 (cerco), 9 (começar na 3ª ou na 5ª) e 10 (marcos próximos) na leitura da linha;
+  sugestão e levada com cerco; preencher a seção com a 3ª, a 5ª ou os marcos.
+- **7b:** nível 11 (frase: um ritmo que volta e uma pausa) e desafios opcionais com limites.
+- **7c:** modo "Improviso" na música: tocar no braço (mouse) ou no teclado do computador sobre a
+  base, gravar as notas, ouvir de volta e ler o que foi tocado, com o atraso de cada nota. O
+  improviso fica guardado e uma volta pode virar versão da linha.
+
+**Feito**
+- **7a:** níveis 8, 9 e 10. No banco de levadas entrou "Tríade com cerco"; na seção vazia, dá para
+  começar com a 3ª, a 5ª ou marcos próximos. Quem começa o acorde na 3ª ou na 5ª prepara essa nota.
+- **7b:** nível 11 e 6 desafios, na linha escrita e no improviso.
+- **7c:** modo Improviso, com 1, 2 ou 4 voltas. A base da gravação não tem baixo.
+- **Escolhas:** guarda-se a nota e o instante, não o áudio. O improviso leva os acordes da hora, então
+  editar a cifra não o estraga. O instante desconta o atraso da saída de som.
+- **Banco:** tabela nova `song_takes`; nada do que existe muda.
+
 ## 6. Estudo guiado (2026-12-26)
 **Plano**
 - **6a:** Cronometrado (rodada de 10 notas) e Ditado entram no Progresso; BPM no Ditado.

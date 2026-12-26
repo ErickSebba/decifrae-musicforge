@@ -275,6 +275,34 @@ O exercício no braço diz a nota pedida; "Mostrar" revela os lugares certos.
 | M26 | "Tríade com aproximação", "De Db para Ab", na corda E: casas 9, 1, 4 e 3; "Mostrar" | A casa 4, já acesa, passa a mostrar a marca com "Ab"; tocá-la termina a pergunta |
 | M25 | Uma escala que sobe, começando em uma tônica aguda demais | Avisa que a próxima não cabe no braço, sem contar erro |
 
+### N. Improviso (etapa 7)
+Use uma música salva em 4/4, com BPM e pelo menos uma seção de 4 acordes. O som do improviso é o do
+app; não há microfone. Teclas: fila do Z = corda E, A = corda A, Q = corda D, 1 = corda G.
+
+| ID | Fazer | Esperado |
+|---|---|---|
+| N1 | Linha, levada "Tríade com cerco" em uma seção com trocas de acorde; nível 8 | Meio tom acima e meio tom abaixo da tônica seguinte, em colcheias; o nível diz quantas trocas têm cerco |
+| N2 | Linha: no último tempo de um acorde, usar uma sugestão de "cerco" | Entram duas colcheias no lugar daquele tempo; o resto do compasso e o seguinte não mudam; "Desfazer" volta |
+| N3 | Seção vazia: "Com a 3ª", "Com a 5ª", "Com marcos próximos"; níveis 9 e 10 | Cada preenchimento cumpre o nível dele; no 9, trocar 3ª e 5ª muda o que falta |
+| N4 | Nível 11 em uma linha com o mesmo ritmo em dois compassos, com e sem pausa | Sem pausa, diz que falta; com pausa, a linha segue o nível |
+| N5 | Cada um dos 6 desafios, com uma linha que cumpre e outra que não | Aponta o compasso certo e o motivo; nada é bloqueado |
+| N6 | Improviso: "Gravar", tocar pelo teclado depois da contagem, deixar chegar ao fim | Para sozinho, mostra a pauta e a descrição; as notas e os tempos são os tocados |
+| N7 | Gravar apertando e segurando no braço, com o mouse | A nota começa ao apertar e dura até soltar; na pauta, nota longa sai ligada |
+| N8 | "Ouvir", em "Como toquei" e em "No tempo" | O primeiro mantém os atrasos; o segundo cai nas colcheias; o cursor e o anel acompanham |
+| N9 | "Parar" no meio; "Parar" sem tocar nada; tocar só na contagem | Guarda até onde foi; sem notas, avisa e não guarda; nota da contagem não entra |
+| N10 | "Nota a nota" | Compasso, tempo, nota, função e diferença em ms de cada nota |
+| N11 | Fechar e reabrir com `--manter` | Os improvisos continuam lá e tocam |
+| N12 | Gravar 2 voltas e guardar a segunda como linha; abrir Linha; salvar e reabrir | Vira uma versão nova na seção certa; as versões antigas continuam |
+| N13 | Mudar o tom em Estudar e voltar ao Improviso | O antigo toca no tom em que foi gravado, mas não vira linha; um novo grava no tom novo |
+| N14 | Escolher um desafio antes de gravar | A descrição diz se ficou dentro do limite |
+| N15 | "Apagar" um improviso; excluir a música | Pede confirmação; os improvisos da música saem do banco |
+| N16 | Gravar em 3/4 e em 6/8 | Contagem, compassos e pauta certos |
+| N17 | Trocar de modo ou de módulo gravando e ouvindo | O som para; nenhum erro; ao voltar, a tela está normal |
+| N18 | Prender o banco ao terminar uma gravação | Aviso de falha; o improviso continua na tela |
+| N19 | Digitar em campos e usar as listas com o teclado | Nenhuma nota soa enquanto o foco está no campo |
+| N20 | Improviso de 4 voltas em 800×600 | Nada cortado; ouvindo, a pauta segue o cursor até o usuário rolar a tela |
+| N21 | Música ainda não salva, Improviso | Pede para salvar antes |
+
 ## Registro das verificações
 
 O verificador acrescenta uma linha por rodada.

@@ -27,6 +27,7 @@ import {
 import { useAppStore } from "../store/useAppStore";
 import { RecordingPlayer } from "./RecordingPlayer";
 import { SheetLines } from "./SheetLines";
+import { SongImprov } from "./SongImprov";
 import { SongLine } from "./SongLine";
 import { SongStudy } from "./SongStudy";
 import { Button, Deck, Segmented } from "./ui";
@@ -39,11 +40,12 @@ const SIGNATURES = SONG_TIME_SIGNATURES.map((ts) => ({ id: signatureId(ts), labe
 
 /**
  * Música aberta. "Conferir" mostra a cifra como foi escrita, para corrigir; "Estudar" mostra
- * no tom escolhido, com o braço; "Linha" escreve o baixo de cada seção. Música já guardada abre em Estudar.
+ * no tom escolhido, com o braço; "Linha" escreve o baixo de cada seção; "Improviso" grava o que se
+ * toca sobre a base. Música já guardada abre em Estudar.
  */
 export function SongEditor({ draft }: { draft: SongDraft }) {
   const setSongDraft = useAppStore((s) => s.setSongDraft);
-  const [view, setView] = useState<"study" | "line" | "review">(
+  const [view, setView] = useState<"study" | "line" | "improv" | "review">(
     draft.stored && !hasUnsaved(draft) ? "study" : "review"
   );
   const [selected, setSelected] = useState<number | null>(null);
@@ -165,6 +167,7 @@ export function SongEditor({ draft }: { draft: SongDraft }) {
           options={[
             { id: "study", label: "Estudar", disabled: textEdit !== null },
             { id: "line", label: "Linha", disabled: textEdit !== null },
+            { id: "improv", label: "Improviso", disabled: textEdit !== null },
             { id: "review", label: "Conferir" },
           ]}
           value={view}
@@ -176,9 +179,11 @@ export function SongEditor({ draft }: { draft: SongDraft }) {
       {view !== "review" ? (
         <>
           {errorMessage}
-          {draft.stored && <RecordingPlayer songId={draft.id} />}
+          {draft.stored && view !== "improv" && <RecordingPlayer songId={draft.id} />}
           {view === "study" ? (
             <SongStudy draft={draft} onTranspose={(transpose) => patch({ transpose })} />
+          ) : view === "improv" ? (
+            <SongImprov draft={draft} onLines={(lines) => patch({ lines })} />
           ) : (
             <SongLine draft={draft} onLines={(lines) => patch({ lines })} />
           )}

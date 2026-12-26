@@ -904,6 +904,7 @@
  * vertical fina (~3px) que marca a posição; o bar cursor é o realce do compasso atual.
  */
 .at-cursor-bar {
+  scroll-margin-block: 1rem 24rem; /* a barra de baixo, com o braço */
   background-color: color-mix(in srgb, var(--color-vivid) 22%, transparent);
 }
 

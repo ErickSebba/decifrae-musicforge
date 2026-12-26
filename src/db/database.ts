@@ -305,6 +305,16 @@ async function openDb(): Promise<Database> {
     )
   `);
 
+  // Improvisos gravados sobre a base (roteiro 7c): as notas tocadas, em JSON (tipo Take).
+  await db.execute(`
+    CREATE TABLE IF NOT EXISTS song_takes (
+      id         TEXT PRIMARY KEY,
+      song_id    TEXT NOT NULL,
+      created_at TEXT NOT NULL,
+      data       TEXT NOT NULL
+    )
+  `);
+
   // Treino de ouvido (roteiro 5d): o que o usuário responde no lugar de quê.
   await db.execute(`
     CREATE TABLE IF NOT EXISTS ear_confusions (

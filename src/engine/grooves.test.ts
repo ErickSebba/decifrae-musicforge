@@ -1,9 +1,9 @@
 import { describe, expect, it } from "vitest";
 import * as alphaTab from "@coderline/alphatab";
 import { BASS_4_STRING } from "../config/instrument";
-import { addVersion, barBeats, changePitch, chooseVersion, lineNotes, lineToTex, type LineBar } from "./bass-line";
+import { addVersion, barBeats, changePitch, chooseVersion, lineNotes, lineToTex, rootLine, type LineBar } from "./bass-line";
 import { parseChordSheet } from "./chord-sheet";
-import { applyGroove, GROOVES, groovesFor, type GrooveContext } from "./grooves";
+import { applyGroove, GROOVES, groovesFor, landmarkMidis, startMidis, type GrooveContext } from "./grooves";
 import { checkLevel, lineChords, readLine } from "./line-analysis";
 import { beatsPerBar } from "./rhythm-engine";
 import { buildSongChart } from "./song-chart";
@@ -50,6 +50,29 @@ describe("levadas", () => {
     expect(level("triade", 7)).toMatchObject({ met: true, prepared: { done: 4, total: 4 } });
     expect(level("pulso", 3).met).toBe(true);
     expect(level("pulso", 7).missing[0].text).toBe("G sem B");
+  });
+  it("tríade com cerco cumpre o nível 8, mesmo quando o acorde seguinte é o da corda solta", () => {
+    for (const text of ["G  D  Em  C  G", "A  E  A  Em  G", "C  F  Bb  C"]) {
+      const context = of(text);
+      const notes = lineNotes(applyGroove(groove("cerco"), context), FOUR, context.count * 4);
+      const reading = readLine(notes, { chords: context.chords, key: "G" });
+      expect(checkLevel(reading, 8).missing).toEqual([]);
+    }
+  });
+  it("cerco sem troca de acorde no compasso toca notas do acorde", () => {
+    expect(shape(applyGroove(groove("cerco"), of("G"))[0])).toBe("seminima:31 seminima:35 seminima:38 colcheia:35 colcheia:38");
+  });
+  it("começar na 3ª ou na 5ª, e marcos próximos, cumprem os níveis 9 e 10", () => {
+    for (const text of ["G  D  Em  C", "Em  G#  Bdim  C7x  F", "D9  D  Dsus4  A5  Eb"]) {
+      const context = of(text);
+      const reading = (midis: (number | null)[]) => {
+        const filled = rootLine(context.chords.map((c, i) => ({ ...c, support: midis[i] })), context.count, FOUR, BASS_4_STRING);
+        return readLine(lineNotes(filled, FOUR, context.count * 4), { chords: context.chords, key: "G" });
+      };
+      expect(checkLevel(reading(startMidis(context.chords, "3")), 9, { start: "3" }).missing).toEqual([]);
+      expect(checkLevel(reading(startMidis(context.chords, "5")), 9, { start: "5" }).missing).toEqual([]);
+      expect(checkLevel(reading(landmarkMidis(context.chords, BASS_4_STRING)), 10).missing).toEqual([]);
+    }
   });
   it("com as notas travadas, muda o ritmo e mantém as alturas", () => {
     const context = of("G");

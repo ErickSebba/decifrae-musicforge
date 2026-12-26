@@ -17,9 +17,13 @@ interface BackingControlsProps {
   ranges: { id: string; label: string }[];
   range: string;
   onRange: (id: string) => void;
-  loop: boolean;
-  onLoop: (loop: boolean) => void;
+  loop?: boolean;
+  onLoop?: (loop: boolean) => void;
   onMute: (part: BandPart, muted: boolean) => void;
+  /** false = a base não tem baixo: quem toca é o usuário. */
+  bass?: boolean;
+  /** false = a base toca o trecho uma vez; some o botão de repetir. */
+  repeats?: boolean;
   children?: ReactNode;
 }
 
@@ -53,11 +57,13 @@ export function BackingControls(props: BackingControlsProps) {
           </option>
         ))}
       </select>
-      <Button aria-pressed={props.loop} look={props.loop ? "solid" : "line"} size="small" onClick={() => props.onLoop(!props.loop)}>
-        Repetir
-      </Button>
+      {props.repeats !== false && (
+        <Button aria-pressed={props.loop} look={props.loop ? "solid" : "line"} size="small" onClick={() => props.onLoop?.(!props.loop)}>
+          Repetir
+        </Button>
+      )}
       <div className="flex gap-1" role="group" aria-label="O que tocar">
-        {PARTS.map(({ id, label }) => {
+        {PARTS.filter((p) => p.id !== "bass" || props.bass !== false).map(({ id, label }) => {
           const on = !muted.has(id);
           return (
             <Button

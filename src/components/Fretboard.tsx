@@ -1,4 +1,4 @@
-import { useMemo, useRef, useState, type KeyboardEvent } from "react";
+import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from "react";
 import { playNoteByName } from "../engine/audio-engine";
 import { noteAtFret, parseNote, pitchClassName, pitchClassOf } from "../engine/note-utils";
 import { describeMark, type FretMark } from "../engine/chord-fretboard";
@@ -45,6 +45,11 @@ export interface FretboardProps {
   onNotePlayed?: (note: string, position: FretPosition) => void;
   /** false = o clique não soa; quem usa cuida do som. */
   sound?: boolean;
+  /**
+   * Tocar ao vivo: chamado ao APERTAR (não ao soltar), devolve o que fazer ao soltar. Quando vem,
+   * substitui `sound` e `onNotePlayed`.
+   */
+  onPress?: (note: string, position: FretPosition) => () => void;
 }
 
 // Geometria (unidades do viewBox). Cores ficam nos tokens de index.css.
@@ -72,7 +77,19 @@ export function Fretboard({
   current = null,
   onNotePlayed,
   sound = true,
+  onPress,
 }: FretboardProps) {
+  const release = useRef<(() => void) | null>(null);
+  const letGo = () => {
+    release.current?.();
+    release.current = null;
+  };
+  // Soltar pode acontecer fora do braço.
+  useEffect(() => {
+    const ends = ["pointerup", "pointercancel"];
+    ends.forEach((e) => window.addEventListener(e, letGo));
+    return () => ends.forEach((e) => window.removeEventListener(e, letGo));
+  }, []);
   const stringCount = tuning.length;
   const svgRef = useRef<SVGSVGElement>(null);
   // Uma parada de Tab só para o braço inteiro; dentro dele, setas andam por corda e casa.
@@ -241,14 +258,25 @@ export function Fretboard({
               tabIndex={tabStop.stringIndex === i && tabStop.fret === fret ? 0 : -1}
               data-pos={`${i}-${fret}`}
               className={`fret-pos ${fret === 0 ? "fret-pos-open" : ""} ${focused ? "fret-pos-on fret-pos-root" : highlighted ? "fret-pos-on" : ""} ${kind === "optional" || kind === "wrong" ? `fret-pos-${kind}` : ""} ${current?.stringIndex === i && current.fret === fret ? "fret-pos-current" : ""}`}
-              onClick={() => {
+              onPointerDown={(e) => {
+                if (!onPress || e.button > 0) return;
+                letGo();
+                release.current = onPress(note, { stringIndex: i, fret });
+              }}
+              onKeyUp={letGo}
+              onClick={(e) => {
                 setCursor({ stringIndex: i, fret });
-                handlePlay();
+                if (!onPress) handlePlay();
+                else if (e.detail === 0) onPress(note, { stringIndex: i, fret })(); // leitor de tela
               }}
               onKeyDown={(e) => {
                 if (e.key === "Enter" || e.key === " ") {
                   e.preventDefault();
-                  handlePlay();
+                  if (!onPress) handlePlay();
+                  else if (!e.repeat) {
+                    letGo();
+                    release.current = onPress(note, { stringIndex: i, fret });
+                  }
                 } else {
                   moveCursor(e, { stringIndex: i, fret });
                 }

@@ -1,6 +1,6 @@
 /**
- * Leitura da linha de baixo (etapas 3b e 3c): função de cada nota, aproximações, níveis 1 a 6
- * e sugestões. Puro. Descreve o que foi escrito; nunca dá nota nem marca certo ou errado.
+ * Leitura da linha de baixo (etapas 3b, 3c e 7): função de cada nota, aproximações, níveis e
+ * sugestões. Puro. Descreve o que foi escrito; nunca dá nota nem marca certo ou errado.
  *
  * Regras e fontes em docs/plano-improviso-e-ouvido.md, seção 3.
  */
@@ -36,7 +36,12 @@ export interface ReadNote extends LineNote {
   approach: ApproachKind[];
   /** O que ela prepara: o próximo acorde ou a 5ª do acorde atual. */
   approachTo: string | null;
+  /** Uma das duas notas de um cerco: meio tom acima e meio tom abaixo da chegada. */
+  enclosure: boolean;
 }
+
+/** A nota prepara outra, por aproximação ou por cerco. */
+export const prepares = (note: ReadNote) => note.approach.length > 0 || note.enclosure;
 
 /** Acordes da seção, cada um com o tempo em que entra e sai. */
 export function lineChords(section: ChartSection): LineChord[] {
@@ -114,13 +119,19 @@ function acceptedScale(from: Chord | null, to: Chord, key: string | null): Set<n
   return new Set([...adjusted(scale, from), ...adjusted(scale, to), ...scaleOfChord(to)].map(pitchClassOf));
 }
 
+/** Nota de chegada: a classe e, se já foi escrita, a altura exata. */
+interface Target {
+  pc: number;
+  midi: number | null;
+}
+
 /**
  * Tipos de aproximação de `midi` para a altura `target`. Com a nota de chegada conhecida, a
  * distância é a real; sem ela (próxima seção), vale a menor distância em qualquer oitava.
  */
 function approachKinds(
   midi: number,
-  target: { pc: number; midi: number | null },
+  target: Target,
   scale: Set<number>,
   current: number | null
 ): ApproachKind[] {
@@ -146,6 +157,8 @@ export interface Transition {
   to: LineSpan;
   /** Último ataque antes da troca; null = nenhum. */
   note: ReadNote | null;
+  /** Os dois últimos ataques cercam a chegada. */
+  enclosed: boolean;
   /** false = trecho curto demais ou acorde não entendido: nada é pedido. */
   asked: boolean;
 }
@@ -169,26 +182,50 @@ export function readLine(notes: readonly LineNote[], context: LineContext): Line
       degree: chord && degreeOf(note.midi, chord),
       approach: [],
       approachTo: null,
+      enclosure: false,
     };
   });
 
   const inSpan = (span: LineSpan) => read.filter((n) => n.beat >= span.start && n.beat < span.end);
+  /** Marca o cerco: `a` e `b`, em qualquer ordem, a meio tom de cada lado da chegada. */
+  const enclose = (a: ReadNote | undefined, b: ReadNote | null, target: Target, symbol: string) => {
+    if (!a || !b || Math.abs(a.midi - b.midi) !== 2) return false;
+    const middle = (a.midi + b.midi) / 2;
+    if (target.midi === null ? mod12(middle) !== target.pc : middle !== target.midi) return false;
+    for (const note of [a, b]) {
+      note.enclosure = true;
+      note.approachTo ??= symbol;
+    }
+    return true;
+  };
   const prepare = (from: LineSpan, chord: Chord, symbol: string, arrival: ReadNote | null) => {
-    const note = lastOf(inSpan(from));
+    const inside = inSpan(from);
+    const note = lastOf(inside);
     const pc = pitchClassOf(supportOf(chord));
-    if (!note || pc === from.support) return note;
-    const target = { pc, midi: arrival && mod12(arrival.midi) === pc ? arrival.midi : null };
-    const kinds = approachKinds(note.midi, target, acceptedScale(from.chord, chord, key), from.support);
+    if (!note || pc === from.support) return { note, enclosed: false };
+    const scale = acceptedScale(from.chord, chord, key);
+    const landsOnRoot = !!arrival && mod12(arrival.midi) === pc;
+    const root: Target = { pc, midi: landsOnRoot ? arrival.midi : null };
+    const kinds = approachKinds(note.midi, root, scale, from.support);
+    let enclosed = enclose(inside[inside.length - 2], note, root, symbol);
+    if (arrival && !landsOnRoot && degreeOf(arrival.midi, chord)) {
+      // Quem começa o acorde na 3ª ou na 5ª prepara essa nota, e não a tônica.
+      const target: Target = { pc: mod12(arrival.midi), midi: arrival.midi };
+      kinds.push(...approachKinds(note.midi, target, scale, from.support).filter((k) => k !== "dominant"));
+      enclosed = enclose(inside[inside.length - 2], note, target, symbol) || enclosed;
+    }
     note.approach = [...new Set([...note.approach, ...kinds])];
     if (kinds.length > 0) note.approachTo ??= symbol;
-    return note;
+    return { note, enclosed };
   };
 
   const transitions = spans.slice(0, -1).map((from, i): Transition => {
     const to = spans[i + 1];
     const arrival = read.find((n) => n.beat === to.start) ?? null;
-    const note = to.chord ? prepare(from, to.chord, to.symbol, arrival) : lastOf(inSpan(from));
-    return { from, to, note, asked: !!from.chord && !!to.chord && from.end - from.start >= 2 };
+    const { note, enclosed } = to.chord
+      ? prepare(from, to.chord, to.symbol, arrival)
+      : { note: lastOf(inSpan(from)), enclosed: false };
+    return { from, to, note, enclosed, asked: !!from.chord && !!to.chord && from.end - from.start >= 2 };
   });
 
   // Último acorde: vale chegar de volta ao começo da seção ou à seção seguinte. Nunca é pedido.
@@ -202,10 +239,13 @@ export function readLine(notes: readonly LineNote[], context: LineContext): Line
   read.forEach((note, i) => {
     const next = read[i + 1];
     const chord = chordAt(note.beat);
-    if (!next || !chord || note.degree || note.approach.length > 0 || chordAt(next.beat) !== chord) return;
+    if (!next || !chord || chordAt(next.beat) !== chord) return;
     const fifth = fifthOf(chord);
     if (!fifth || mod12(next.midi) !== pitchClassOf(fifth)) return;
-    const target = { pc: pitchClassOf(fifth), midi: next.midi };
+    const target: Target = { pc: pitchClassOf(fifth), midi: next.midi };
+    const before = read[i - 1];
+    if (before && chordAt(before.beat) === chord) enclose(before, note, target, `5ª de ${chord.symbol}`);
+    if (note.degree || prepares(note)) return;
     note.approach = approachKinds(note.midi, target, acceptedScale(chord, chord, key), null);
     if (note.approach.length > 0) note.approachTo = `5ª de ${chord.symbol}`;
   });
@@ -216,6 +256,7 @@ export function readLine(notes: readonly LineNote[], context: LineContext): Line
 /** Texto curto da nota na grade: função, aproximação ou "fora". */
 export function noteRole(note: ReadNote, hasChord: boolean): string {
   if (note.degree) return note.degree;
+  if (note.enclosure) return "cerco";
   if (note.approach.length > 0) return "aprox.";
   return hasChord ? "fora" : "";
 }
@@ -224,7 +265,7 @@ export function noteRole(note: ReadNote, hasChord: boolean): string {
 // Níveis
 // ---------------------------------------------------------------------------
 
-export type LineLevel = 1 | 2 | 3 | 4 | 5 | 6 | 7;
+export type LineLevel = 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 | 11;
 
 export const LINE_LEVELS: Record<LineLevel, { name: string; rule: string; rhythm: string }> = {
   1: {
@@ -262,7 +303,70 @@ export const LINE_LEVELS: Record<LineLevel, { name: string; rule: string; rhythm
     rule: "Tônica, 3ª e 5ª em qualquer ordem depois da entrada, e uma aproximação antes da troca.",
     rhythm: "quatro semínimas; depois, semínima pontuada e colcheia",
   },
+  8: {
+    name: "Cerco",
+    rule: "As duas últimas notas antes da troca cercam a tônica seguinte: meio tom acima e meio tom abaixo, em qualquer ordem.",
+    rhythm: "duas colcheias no fim do acorde",
+  },
+  9: {
+    name: "Começar na 3ª ou na 5ª",
+    rule: "Cada acorde começa na nota escolhida, e não na tônica. A banda soa diferente quando o baixo faz isso.",
+    rhythm: "um que você já toque bem",
+  },
+  10: {
+    name: "Marcos próximos",
+    rule: "Cada acorde começa em uma nota dele, a até um tom da primeira nota do acorde anterior. Toque só essas notas; depois preencha.",
+    rhythm: "uma nota por acorde; depois, livre",
+  },
+  11: {
+    name: "Frase",
+    rule: "Um ritmo de pelo menos duas notas volta em outro compasso, e há ao menos uma pausa. As notas são livres.",
+    rhythm: "com pausa de colcheia ou semínima pontuada",
+  },
 };
+
+/** Nota em que cada acorde deve começar no nível 9. */
+export type StartTone = "3" | "5";
+
+/** 3ª ou 5ª do acorde. Sem 3ª (sus), vale a 4ª ou a 2ª que fica no lugar dela. */
+export function startTone(chord: Chord, start: StartTone): string | null {
+  const roles = start === "3" ? ["3", "4", "2"] : ["5"];
+  return roles.map((r) => chord.tones.find((t) => t.role === r)).find(Boolean)?.note ?? null;
+}
+
+/** Distância até a nota do acorde mais próxima de `midi`. */
+const nearestTone = (midi: number, chord: Chord) =>
+  Math.min(...chord.tones.map((t) => Math.min(mod12(pitchClassOf(t.note) - midi), mod12(midi - pitchClassOf(t.note)))));
+
+/** Maior distância aceita entre marcos: um tom ou, se nenhuma nota do acorde alcança, a mais próxima. */
+export const landmarkReach = (from: number, chord: Chord) => Math.max(2, nearestTone(from, chord));
+
+/** Silêncio a partir do qual se ouve uma pausa, em semínimas. */
+const REST_BEATS = 0.5;
+
+/** Pausas entre as notas e depois da última. O silêncio antes da primeira também conta. */
+export function countRests(notes: readonly LineNote[], total: number): number {
+  const starts = [...notes.map((n) => n.beat), total];
+  const ends = [0, ...notes.map((n) => n.beat + n.beats)];
+  return starts.filter((s, i) => s - ends[i] >= REST_BEATS).length;
+}
+
+/** Ataques de cada compasso, como texto comparável. Compasso sem nota fica "". */
+export function barRhythms(notes: readonly LineNote[], barLen: number, bars: number): string[] {
+  return Array.from({ length: bars }, (_, b) =>
+    notes
+      .filter((n) => Math.floor(n.beat / barLen) === b)
+      .map((n) => n.beat - b * barLen)
+      .join(" ")
+  );
+}
+
+/** Em quantos compassos está o ritmo que mais volta; 0 = nenhum volta. Uma nota só não é ritmo. */
+export function repeatedRhythm(rhythms: readonly string[]): number {
+  const phrases = rhythms.filter((r) => r.includes(" "));
+  const most = Math.max(0, ...phrases.map((r) => phrases.filter((o) => o === r).length));
+  return most > 1 ? most : 0;
+}
 
 /** Trecho menor que isto não tem espaço para a tríade e a aproximação. */
 const TRIAD_BEATS = 3;
@@ -285,25 +389,62 @@ export interface LevelCheck {
   prepared: { done: number; total: number } | null;
 }
 
-export function checkLevel(reading: LineReading, level: LineLevel): LevelCheck {
+export interface LevelOptions {
+  /** Nível 9: a nota de começo. */
+  start?: StartTone;
+  /** Nível 11: tamanho do compasso, em semínimas. */
+  barLen?: number;
+}
+
+export function checkLevel(reading: LineReading, level: LineLevel, options: LevelOptions = {}): LevelCheck {
+  const { start = "3", barLen = 4 } = options;
   const missing: LevelCheck["missing"] = [];
   const { notes, spans, transitions } = reading;
 
+  if (level === 11) {
+    const total = lastOf(spans)?.end ?? 0;
+    if (repeatedRhythm(barRhythms(notes, barLen, Math.ceil(total / barLen))) === 0) {
+      missing.push({ beat: 0, text: "nenhum ritmo de duas ou mais notas volta em outro compasso" });
+    }
+    if (countRests(notes, total) === 0) missing.push({ beat: 0, text: "falta uma pausa" });
+    return { met: notes.length > 0 && missing.length === 0, missing, prepared: null };
+  }
+
+  let landmark: ReadNote | null = null;
   for (const span of spans) {
     if (!span.chord) continue;
     const first = notes.find((n) => n.beat === span.start);
-    if (first?.degree !== "T") missing.push({ beat: span.start, text: `${span.symbol} não começa na tônica` });
+    if (level <= 8) {
+      if (first?.degree !== "T") missing.push({ beat: span.start, text: `${span.symbol} não começa na tônica` });
+    } else if (!first) {
+      missing.push({ beat: span.start, text: `${span.symbol} entra sem nota` });
+    } else if (level === 9) {
+      const wanted = startTone(span.chord, start);
+      if (wanted && pitchClassOf(wanted) !== mod12(first.midi)) {
+        missing.push({ beat: span.start, text: `${span.symbol} começa em ${first.name}, e não em ${wanted}` });
+      }
+    } else if (!first.degree) {
+      missing.push({ beat: span.start, text: `${span.symbol} começa em ${first.name}, que não é do acorde` });
+    } else {
+      const gap: number = landmark ? Math.abs(first.midi - landmark.midi) : 0;
+      if (landmark && gap > landmarkReach(landmark.midi, span.chord)) {
+        missing.push({ beat: span.start, text: `${span.symbol} começa em ${first.name}, a ${gap} semitons de ${landmark.name}` });
+      }
+    }
+    landmark = first ?? landmark;
   }
 
   const allowed = level <= 2 ? ["T"] : ["T", "5", "♭5", "♯5"];
   for (const note of notes) {
     const span = spans.find((s) => note.beat >= s.start && note.beat < s.end);
     if (!span?.chord || (note.degree && allowed.includes(note.degree))) continue;
-    if (level === 7) {
+    if (level >= 9 && note.degree) continue;
+    if (level >= 7) {
       const chord = span.chord;
       if (chord.tones.some((t) => /^[T2345]$/.test(t.role) && pitchClassOf(t.note) === mod12(note.midi))) continue;
     }
     if (level >= 4 && note.approach.length > 0) continue;
+    if (level >= 8 && note.enclosure) continue;
     if (note.beat === span.start) continue; // já apontada acima
     missing.push({
       beat: note.beat,
@@ -342,20 +483,20 @@ export function checkLevel(reading: LineReading, level: LineLevel): LevelCheck {
 
   const kind = APPROACH_OF[level];
   let prepared: LevelCheck["prepared"] = null;
-  if (kind || level === 7) {
+  if (kind || level === 7 || level === 8) {
     // Baixo escrito com barra: preparar pela 5ª é opcional.
     const asked = transitions.filter(
       (t) =>
         t.asked &&
         !(kind === "dominant" && t.to.chord?.bass) &&
-        (level < 7 || t.from.end - t.from.start >= TRIAD_BEATS)
+        (level !== 7 || t.from.end - t.from.start >= TRIAD_BEATS)
     );
     const done = asked.filter((t) =>
-      kind ? t.note?.approach.includes(kind) : t.note && t.note.approach.length > 0 && t.note.degree !== "T"
+      level === 8 ? t.enclosed : kind ? t.note?.approach.includes(kind) : t.note && t.note.approach.length > 0 && t.note.degree !== "T"
     );
     prepared = { done: done.length, total: asked.length };
     for (const t of asked) {
-      if (!done.includes(t)) missing.push({ beat: t.to.start, text: `${t.from.symbol} → ${t.to.symbol} sem ${kind ? "essa " : ""}aproximação` });
+      if (!done.includes(t)) missing.push({ beat: t.to.start, text: `${t.from.symbol} → ${t.to.symbol} sem ${level === 8 ? "cerco" : kind ? "essa aproximação" : "aproximação"}` });
     }
   }
   missing.sort((a, b) => a.beat - b.beat);
@@ -369,13 +510,15 @@ export function describeLine(reading: LineReading, rests: number): string {
   const known = reading.spans.filter((s) => s.chord);
   const onRoot = known.filter((s) => reading.notes.find((n) => n.beat === s.start)?.degree === "T").length;
   // A própria tônica pode ser a 5ª do próximo acorde; isso não é uma nota de preparação.
-  const prepared = reading.notes.filter((n) => n.approach.length > 0 && n.degree !== "T").length;
+  const prepared = reading.notes.filter((n) => n.approach.length > 0 && !n.enclosure && n.degree !== "T").length;
+  const enclosures = reading.notes.filter((n, i) => n.enclosure && reading.notes[i + 1]?.enclosure).length;
   const outside = reading.notes.filter(
-    (n) => !n.degree && n.approach.length === 0 && known.some((s) => n.beat >= s.start && n.beat < s.end)
+    (n) => !n.degree && !prepares(n) && known.some((s) => n.beat >= s.start && n.beat < s.end)
   ).length;
   const text = [
     `tônica na entrada de ${onRoot} de ${known.length} ${known.length === 1 ? "acorde" : "acordes"}`,
     count(prepared, "aproximação", "aproximações"),
+    ...(enclosures > 0 ? [`${enclosures} ${enclosures > 1 ? "cercos" : "cerco"}`] : []),
     count(rests, "pausa", "pausas"),
     ...(outside > 0 ? [`${count(outside, "nota", "notas")} fora do acorde`] : []),
   ].join("; ");

@@ -12,12 +12,16 @@ export type BandPart = "chord" | "bass" | "drums";
 
 const PEAK = { chord: 0.2, bass: 0.26, kick: 0.3, snare: 0.14, hat: 0.035, click: 0.2 };
 const FLOOR = 0.0001;
+/** Nota segurada: some sozinha depois deste tempo, como a corda. */
+const HOLD_SEC = 6;
 
 const midiToHz = (midi: number) => 440 * 2 ** ((midi - 69) / 12);
 
 export interface Band {
   /** Agenda um evento; devolve as fontes, para cancelar. */
   play: (event: BackingEvent, at: number, secPerBeat: number) => AudioScheduledSourceNode[];
+  /** Nota do baixo que soa até ser solta; devolve a fonte e como soltar. */
+  hold: (midi: number) => { source: AudioScheduledSourceNode; release: () => void };
   click: (at: number, accent: boolean) => AudioScheduledSourceNode[];
   setMuted: (part: BandPart, muted: boolean) => void;
   dispose: () => void;
@@ -101,6 +105,21 @@ export function createBand(ctx: BaseAudioContext): Band {
       return event.hit === "snare"
         ? [burst("bandpass", 1900, at, 0.16, PEAK.snare)]
         : [burst("highpass", 7000, at, 0.045, PEAK.hat)];
+    },
+    hold(midi) {
+      const at = ctx.currentTime;
+      const longest = at + HOLD_SEC;
+      const gain = envelope(buses.bass, at, 0.006, PEAK.bass, longest - 0.12, longest);
+      const source = oscillator("sawtooth", midiToHz(midi), at, longest, filter("lowpass", 420, gain));
+      return {
+        source,
+        release() {
+          const now = Math.max(ctx.currentTime, at + 0.08); // toque muito curto ainda se ouve
+          gain.gain.cancelScheduledValues(now);
+          gain.gain.setTargetAtTime(FLOOR, now, 0.03);
+          source.stop(now + 0.2);
+        },
+      };
     },
     click(at, accent) {
       const out = envelope(buses.click, at, 0.004, PEAK.click, 0, at + 0.06);

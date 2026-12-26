@@ -15,6 +15,9 @@ quando ele responder. Marque o item ao conferir.
 - [ ] **Ouvido:** a tônica grave se ouve bem na sua caixa de som, e a nota por cima fica clara?
 - [ ] **Ouvido:** a comparação depois do erro (certa, escolhida, certa) ajuda, ou é rápida demais?
 - [ ] **Posições:** a digitação sugerida (dedo e casa) é confortável no seu baixo?
+- [ ] **Improviso:** a nota sai na hora em que você aperta, ou parece atrasada?
+- [ ] **Improviso:** dá para tocar bem pelo teclado do computador, ou o mouse no braço é melhor?
+- [ ] **Cerco:** as duas colcheias antes da troca soam bem nas suas músicas?
 
 ## Gosto
 - [ ] **Sessão guiada:** 4 blocos de 5 minutos servem? A ordem (braço, ritmo, ouvido, música) está boa?
@@ -22,6 +25,8 @@ quando ele responder. Marque o item ao conferir.
 - [ ] **Exercícios no braço:** o número de perguntas (5 a 10) está bom?
 - [ ] **Ouvido:** 20 perguntas é um bom tamanho? A tônica deve mudar mais ou menos vezes?
 - [ ] **Linha:** escrever clicando no braço é rápido o bastante?
+- [ ] **Improviso:** a descrição do que você tocou ajuda? Falta ou sobra alguma coisa?
+- [ ] **Desafios:** os 6 limites são úteis?
 - [ ] **Músicas:** o traço que liga sílabas separadas por um acorde ("n—a rua") está bom de ler?
 
 ## Decisões
@@ -37,7 +42,11 @@ quando ele responder. Marque o item ao conferir.
 | Quando um tópico vira "Dominado"? | 90% em todos os exercícios dele e 3 tentativas em cada um |
 | O app deve sugerir quanto subir o BPM? | Sim: 4 BPM para cima ou para baixo, conforme a última nota |
 | A sessão guiada deve trocar de bloco sozinha? | Não: só avisa que o tempo acabou |
+| Todo improviso gravado deve ser guardado? | Sim, sozinho; dá para apagar |
+| O improviso pode ter notas mais rápidas que a colcheia? | Tocam como foram, mas a pauta e a descrição vão até a colcheia |
 
 ## Limites conhecidos
+- Sair do Improviso no meio de uma gravação perde o que foi tocado nela.
+- O improviso guarda as notas, não o áudio: tocar com o baixo de verdade fica para o Módulo 6.
 - Fechar o app no meio da sessão guiada encerra a sessão sem registrar.
 - Com cifra gigante (2.880 acordes), digitar no título fica lento. Uma cifra comum não chega perto.

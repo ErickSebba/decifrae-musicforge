@@ -22,6 +22,8 @@ export interface LineStep {
   midi: number | null;
   /** Corda escolhida (0 = mais grave): a mesma nota existe em mais de um lugar. */
   string: number | null;
+  /** Continua a nota anterior (ligadura). Só na pauta do improviso; a linha escrita não usa. */
+  tie?: true;
 }
 
 export type LineBar = LineStep[];
@@ -107,6 +109,25 @@ export function writeStep(
   bar[at.step] = step;
   const next = withBar(bars, at.bar, bar);
   return { bars: next, cursor: advance(next, at, count, ts) };
+}
+
+/**
+ * Escreve duas colcheias no cursor (as notas do cerco). Uma semínima que esteja ali dá lugar a
+ * elas; o que vem depois não muda. null = não cabe.
+ */
+export function writePair(
+  bars: readonly LineBar[],
+  at: LineCursor,
+  notes: readonly [{ midi: number; string: number }, { midi: number; string: number }],
+  ts: TimeSignature,
+  count: number
+): { bars: LineBar[]; cursor: LineCursor } | null {
+  const bar = bars[at.bar] ?? [];
+  const own = bar[at.step];
+  if (own ? stepBeats(own) !== 1 : roomAt(bars, at, ts) < 1) return null;
+  const pair = notes.map((n): LineStep => ({ figure: "colcheia", ...n }));
+  const next = withBar(bars, at.bar, [...bar.slice(0, at.step), ...pair, ...bar.slice(at.step + 1)]);
+  return { bars: next, cursor: advance(next, { bar: at.bar, step: at.step + 1 }, count, ts) };
 }
 
 /** Muda a duração do passo do cursor, sem mudar a nota. null = não cabe ou não há o que mudar. */
@@ -283,9 +304,13 @@ export function matchSections(before: ChordSheet, after: ChordSheet): (number | 
 }
 
 /** Cópia da versão que toca, já escolhida, para mudar sem perder a original. */
-export function addVersion(lines: readonly BassLine[], source: BassLine, id: string): BassLine[] {
+export function addVersion(
+  lines: readonly BassLine[],
+  source: Pick<BassLine, "section" | "transpose" | "bars">,
+  id: string
+): BassLine[] {
   const own = lines.filter((l) => l.section === source.section);
-  const number = Math.max(...own.map((l) => Number(/(\d+)$/.exec(l.name)?.[1] ?? 0))) + 1;
+  const number = Math.max(0, ...own.map((l) => Number(/(\d+)$/.exec(l.name)?.[1] ?? 0))) + 1;
   return [
     ...lines.map((l) => (l.section === source.section ? { ...l, active: false } : l)),
     { ...source, id, name: `Versão ${number}`, active: true },
@@ -377,7 +402,7 @@ export function lineToTex(
     const tokens = bar.map((step) => {
       const at = step.midi === null ? null : linePosition(step.midi, step.string, tuning);
       const beats = stepBeats(step);
-      const pitch = at ? `${at.fret}.${tuning.length - at.stringIndex}` : "r";
+      const pitch = at ? `${step.tie ? "-" : at.fret}.${tuning.length - at.stringIndex}` : "r";
       return { beats, content: pitch, end: (end += beats) };
     });
     for (const beats of fillingRests(barLen - barBeats(bar))) {

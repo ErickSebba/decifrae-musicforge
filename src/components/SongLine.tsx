@@ -21,18 +21,22 @@ import {
   roomAt,
   rootLine,
   stepBeats,
+  writePair,
   writeStep,
   type BassLine,
   type LineBar,
   type LineCursor,
 } from "../engine/bass-line";
 import { chordMarks } from "../engine/chord-fretboard";
-import { applyGroove, approachMidi, groovesFor } from "../engine/grooves";
+import type { ChallengeId } from "../engine/challenges";
+import { applyGroove, approachMidi, enclosureMidis, groovesFor, landmarkMidis, startMidis } from "../engine/grooves";
 import {
   APPROACH_LABELS,
   lineChords,
   noteRole,
+  prepares,
   readLine,
+  spellMidi,
   suggestApproaches,
   type ApproachKind,
 } from "../engine/line-analysis";
@@ -85,6 +89,7 @@ export function SongLine({ draft, onLines }: { draft: SongDraft; onLines: (lines
   const [past, setPast] = useState<{ lines: BassLine[]; section: number; cursor: LineCursor }[]>([]);
   const [bpm, setBpm] = useState(() => studyBpm(draft));
   const [loop, setLoop] = useState(true);
+  const [challenge, setChallenge] = useState<ChallengeId>("none");
 
   const total = sectionBeatsOf(section);
   const count = barCount(total, ts);
@@ -98,6 +103,10 @@ export function SongLine({ draft, onLines }: { draft: SongDraft; onLines: (lines
   const chords = useMemo(() => lineChords(section), [section]);
   const after = chart.slice(chosen + 1).find((s) => s.chords.length > 0)?.chords[0].placed.chord ?? null;
   const notes = useMemo(() => lineNotes(bars, ts, total), [bars, ts, total]);
+  const placed = useMemo(
+    () => notes.map((n) => ({ ...n, ...linePosition(n.midi, bars[n.bar][n.step].string, BASS_4_STRING) })),
+    [notes, bars]
+  );
   const reading = useMemo(() => readLine(notes, { chords, key, after }), [notes, chords, key, after]);
   const tempo = 60 / secondsPerBeat(bpm, ts);
   const tex = useMemo(
@@ -227,6 +236,23 @@ export function SongLine({ draft, onLines }: { draft: SongDraft; onLines: (lines
     return midi === null ? [] : [{ ...s, midi }];
   });
 
+  // O cerco são duas colcheias que levam até a troca: só cabe no último tempo do acorde.
+  const around =
+    suggestions.length > 0 && lock === "none" && span!.end - atBeat === 1 && (!current || stepBeats(current) === 1)
+      ? enclosureMidis(target!, arrival?.midi ?? null, BASS_4_STRING)
+      : null;
+  const encloses = around ? [[around.above, around.below], [around.below, around.above]] : [];
+  const writeEnclosure = (midis: number[]) => {
+    const [a, b] = midis.map((midi) => ({ midi, string: linePosition(midi, null, BASS_4_STRING).stringIndex }));
+    const result = writePair(bars, at, [a, b], ts, count);
+    if (!result || player.playing) return;
+    store(result.bars);
+    setCursor(result.cursor);
+  };
+
+  const fill = (supports: (number | null)[]) =>
+    store(rootLine(chords.map((c, i) => ({ ...c, support: supports[i] })), count, ts, BASS_4_STRING));
+
   const copies = chart.flatMap((other, i) => {
     const source = activeLine(lines, i);
     const same =
@@ -287,20 +313,10 @@ export function SongLine({ draft, onLines }: { draft: SongDraft; onLines: (lines
         <section className="panel flex flex-col gap-3 px-5 py-4" aria-label="Começar a linha">
           <p>Esta seção ainda não tem linha. Clique no braço para escrever, aplique uma levada ou comece por aqui:</p>
           <div className="flex flex-wrap gap-2">
-            <Button
-              onClick={() =>
-                store(
-                  rootLine(
-                    chords.map((c) => ({ ...c, support: c.chord && bassMidi(c.chord) })),
-                    count,
-                    ts,
-                    BASS_4_STRING
-                  )
-                )
-              }
-            >
-              Preencher com a tônica
-            </Button>
+            <Button onClick={() => fill(chords.map((c) => c.chord && bassMidi(c.chord)))}>Preencher com a tônica</Button>
+            <Button onClick={() => fill(startMidis(chords, "3"))}>Com a 3ª</Button>
+            <Button onClick={() => fill(startMidis(chords, "5"))}>Com a 5ª</Button>
+            <Button onClick={() => fill(landmarkMidis(chords, BASS_4_STRING))}>Com marcos próximos</Button>
             {copies.map((c) => (
               <Button key={c.index} onClick={() => store(fitBars(barsAt(c.source, transpose, BASS_4_STRING), ts))}>
                 Copiar de {c.name}
@@ -410,7 +426,7 @@ export function SongLine({ draft, onLines }: { draft: SongDraft; onLines: (lines
                     const role = note
                       ? noteRole(note, !!chords.find((c) => note.beat >= c.start && note.beat < c.end)?.chord)
                       : "";
-                    const prepares = note && note.approach.length > 0 && note.degree !== "T" ? note.approachTo : null;
+                    const leadsTo = note && prepares(note) && note.degree !== "T" ? note.approachTo : null;
                     const name = note?.name ?? (step.midi === null ? "pausa" : "além do fim");
                     return (
                       <button
@@ -424,7 +440,7 @@ export function SongLine({ draft, onLines }: { draft: SongDraft; onLines: (lines
                           name,
                           step.midi !== null && FIGURE_LABELS[step.figure],
                           role && (role === "T" ? "tônica" : role),
-                          prepares && `prepara ${prepares}`,
+                          leadsTo && `prepara ${leadsTo}`,
                         ]
                           .filter(Boolean)
                           .join(", ")}
@@ -433,7 +449,7 @@ export function SongLine({ draft, onLines }: { draft: SongDraft; onLines: (lines
                         <span className={note ? "text-lg" : "text-xs"}>{name}</span>
                         <span className="text-xs">
                           {role}
-                          {prepares && note?.degree && " →"}
+                          {leadsTo && note?.degree && " →"}
                         </span>
                       </button>
                     );
@@ -475,7 +491,15 @@ export function SongLine({ draft, onLines }: { draft: SongDraft; onLines: (lines
             <StaveDisplayToggle value={staveDisplay} onChange={setStaveDisplay} />
           </div>
           <RhythmStaff ref={staff} tex={tex} displayMode={staveDisplay} live={player.playing} />
-          <LineSummary reading={reading} bars={bars.slice(0, count)} barLen={barLen} />
+          <LineSummary
+            reading={reading}
+            rests={bars.slice(0, count).flat().filter((s) => isRest(s.figure)).length}
+            notes={placed}
+            barLen={barLen}
+            total={total}
+            challenge={challenge}
+            onChallenge={setChallenge}
+          />
         </>
       )}
 
@@ -579,6 +603,19 @@ export function SongLine({ draft, onLines }: { draft: SongDraft; onLines: (lines
                 </span>
               );
             })}
+            {encloses.length > 0 && (
+              <span className="flex items-center gap-1">
+                <span className="text-fg-soft">cerco</span>
+                {encloses.map((midis) => {
+                  const names = midis.map((m) => spellMidi(m, null, key)).join(" ");
+                  return (
+                    <Button key={names} size="small" aria-label={`${names}, cerco`} onClick={() => writeEnclosure(midis)}>
+                      {names}
+                    </Button>
+                  );
+                })}
+              </span>
+            )}
           </div>
         )}
         <div className="w-full max-w-3xl">

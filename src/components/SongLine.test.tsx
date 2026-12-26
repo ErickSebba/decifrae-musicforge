@@ -150,6 +150,42 @@ describe("editor da linha", () => {
     expect(labels(1)[1]).toBe("C#, semínima, aprox., prepara D");
   });
 
+  it("no último tempo, o cerco entra como duas colcheias, sem mexer no resto", async () => {
+    await open();
+    fireEvent.change(screen.getByLabelText("Levada"), { target: { value: "pulso" } });
+    expect(screen.queryByRole("button", { name: /, cerco$/ })).toBeNull();
+    fireEvent.click(bar(1).getAllByRole("button")[3]);
+    click(/^E[b♭] C#, cerco|^D# C#, cerco/);
+    expect(labels(1)).toHaveLength(5);
+    expect(labels(1)[4]).toBe("C#, colcheia, cerco, prepara D");
+    expect(labels(2)[0]).toBe("D, semínima, tônica");
+    fireEvent.change(screen.getByLabelText("Nível"), { target: { value: "8" } });
+    expect(screen.getByRole("status", { name: "Situação no nível" })).toHaveTextContent("1 de 1 trocas de acorde com cerco.");
+  });
+
+  it("começa com a 3ª, com a 5ª ou com marcos, e o nível 9 confere a escolhida", async () => {
+    await open();
+    click("Com a 5ª");
+    expect(labels(1)[0]).toBe("D, semibreve, 5");
+    const status = () => screen.getByRole("status", { name: "Situação no nível" });
+    fireEvent.change(screen.getByLabelText("Nível"), { target: { value: "9" } });
+    expect(status()).toHaveTextContent("G começa em D, e não em B");
+    click("5ª");
+    expect(status()).toHaveTextContent("A linha segue este nível.");
+    click("Desfazer");
+    click("Com marcos próximos");
+    expect([labels(1)[0], labels(2)[0]]).toEqual(["G, semibreve, tônica", "F#, semibreve, 3, prepara G"]);
+  });
+
+  it("desafio confere o limite na linha escrita", async () => {
+    await open();
+    fret("E1", 3);
+    fireEvent.change(screen.getByLabelText("Desafio"), { target: { value: "high-frets" } });
+    expect(screen.getByRole("status", { name: "Situação no desafio" })).toHaveTextContent("Compasso 1: nota na casa 3.");
+    fireEvent.change(screen.getByLabelText("Desafio"), { target: { value: "low-frets" } });
+    expect(screen.getByRole("status", { name: "Situação no desafio" })).toHaveTextContent("Dentro do limite");
+  });
+
   it("nível diz o que falta, sem dar nota", async () => {
     await open();
     click("Preencher com a tônica");

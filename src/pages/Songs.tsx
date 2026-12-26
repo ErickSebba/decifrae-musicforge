@@ -3,6 +3,7 @@ import { SongEditor } from "../components/SongEditor";
 import { Button } from "../components/ui";
 import { ignoreDbError } from "../db/failure";
 import { deleteRecording } from "../db/recordings";
+import { deleteSongTakes } from "../db/takes";
 import { deleteSong, getSongs, readSong, type Song } from "../db/songs";
 import { songChords } from "../engine/chord-sheet";
 import { draftFromSong, draftFromText } from "../engine/song-draft";
@@ -103,6 +104,7 @@ function SongList({ onPaste }: { onPaste: () => void }) {
     setConfirmId(null);
     try {
       await deleteSong(id);
+      deleteSongTakes(id).catch(ignoreDbError);
       deleteRecording(id).catch((e) => console.warn("[recordings] gravação não apagada", e));
       setSongs(await getSongs());
     } catch (e) {

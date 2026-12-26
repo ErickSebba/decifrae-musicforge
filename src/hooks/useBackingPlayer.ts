@@ -178,7 +178,26 @@ export function useBackingPlayer(onFrame?: (beat: number | null) => void) {
     band.current?.setMuted(part, value);
   };
 
+  /** Toca uma nota do baixo agora, com o som da base, até ser solta. Vale também parado. */
+  const press = (midi: number): (() => void) => {
+    band.current ??= createBand(audioContext());
+    const { source, release } = band.current.hold(midi);
+    keep([source]);
+    return release;
+  };
+
+  /**
+   * Tempo que o usuário está OUVINDO agora, em semínimas; negativo na contagem, null parado. O som
+   * sai da caixa um pouco depois do relógio do áudio, e quem toca segue o que ouve.
+   */
+  const heardBeat = (): number | null => {
+    const r = run.current;
+    if (!r) return null;
+    const ctx = audioContext();
+    return (ctx.currentTime - (ctx.outputLatency || 0) - r.origin) / r.secPerBeat;
+  };
+
   useEffect(() => silence, []);
 
-  return { playing, position, start, stop, setLoop, setMuted };
+  return { playing, position, start, stop, setLoop, setMuted, press, heardBeat };
 }

@@ -65,6 +65,7 @@ export function installFakeAudio(): FakeAudio {
     setValueAtTime() {},
     setTargetAtTime() {},
     exponentialRampToValueAtTime() {},
+    cancelScheduledValues() {},
   });
   class FakeNoise {
     buffer = null;

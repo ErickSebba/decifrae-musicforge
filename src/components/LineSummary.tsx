@@ -1,24 +1,85 @@
 import { useState } from "react";
-import { isRest, type LineBar } from "../engine/bass-line";
-import { checkLevel, describeLine, LINE_LEVELS, type LineLevel, type LineReading } from "../engine/line-analysis";
+import { CHALLENGES, checkChallenge, type ChallengeId, type PlacedNote } from "../engine/challenges";
+import {
+  checkLevel,
+  describeLine,
+  LINE_LEVELS,
+  type LineLevel,
+  type LineReading,
+  type StartTone,
+} from "../engine/line-analysis";
+import { Segmented } from "./ui";
 
 const LEVELS = Object.keys(LINE_LEVELS).map(Number) as LineLevel[];
 const SHOWN = 5;
 
-/** O que a linha faz, em palavras, e o que falta para o nível escolhido. Descreve, sem nota. */
+export function ChallengeSelect({
+  value,
+  onChange,
+  disabled = false,
+}: {
+  value: ChallengeId;
+  onChange: (id: ChallengeId) => void;
+  disabled?: boolean;
+}) {
+  return (
+    <select
+      className="field text-sm"
+      aria-label="Desafio"
+      disabled={disabled}
+      value={value}
+      onChange={(e) => onChange(e.target.value as ChallengeId)}
+    >
+      {(Object.keys(CHALLENGES) as ChallengeId[]).map((id) => (
+        <option key={id} value={id}>
+          {CHALLENGES[id].name}
+        </option>
+      ))}
+    </select>
+  );
+}
+
+function Missing({ missing, barLen }: { missing: { beat: number; text: string }[]; barLen: number }) {
+  return (
+    <ul className="flex flex-col gap-1">
+      {missing.slice(0, SHOWN).map((m, i) => (
+        <li key={i}>
+          Compasso {Math.floor(m.beat / barLen) + 1}: {m.text}.
+        </li>
+      ))}
+      {missing.length > SHOWN && <li>E mais {missing.length - SHOWN}.</li>}
+    </ul>
+  );
+}
+
+/**
+ * O que a linha (ou o improviso) faz, em palavras, e o que falta para o nível e o desafio
+ * escolhidos. Descreve, sem nota.
+ */
 export function LineSummary({
   reading,
-  bars,
+  rests,
+  notes,
   barLen,
+  total,
+  challenge,
+  onChallenge,
 }: {
   reading: LineReading;
-  bars: readonly LineBar[];
+  rests: number;
+  notes: readonly PlacedNote[];
   barLen: number;
+  /** Duração do trecho, em semínimas. */
+  total: number;
+  challenge: ChallengeId;
+  /** Ausente = o desafio já foi escolhido antes de tocar. */
+  onChallenge?: (id: ChallengeId) => void;
 }) {
   const [level, setLevel] = useState<LineLevel>(1);
-  const rests = bars.flat().filter((s) => isRest(s.figure)).length;
-  const check = checkLevel(reading, level);
+  const [start, setStart] = useState<StartTone>("3");
+  const check = checkLevel(reading, level, { start, barLen });
   const { rule, rhythm } = LINE_LEVELS[level];
+  const limit = checkChallenge(challenge, notes, barLen, total);
 
   return (
     <section className="panel flex flex-col gap-3 px-5 py-4" aria-label="O que a linha faz">
@@ -36,29 +97,53 @@ export function LineSummary({
             </option>
           ))}
         </select>
-        <span className="min-w-0 flex-1 text-sm text-fg-soft">
+        {level === 9 && (
+          <Segmented
+            label="Nota de começo"
+            options={[
+              { id: "3", label: "3ª" },
+              { id: "5", label: "5ª" },
+            ]}
+            value={start}
+            onChange={setStart}
+          />
+        )}
+        <span className="min-w-60 flex-1 text-sm text-fg-soft">
           {rule} Ritmo sugerido: {rhythm}.
         </span>
       </div>
       <div className="text-sm" role="status" aria-label="Situação no nível">
         {check.prepared && check.prepared.total > 0 && (
           <p>
-            {check.prepared.done} de {check.prepared.total} trocas de acorde com {level === 7 ? "" : "essa "}aproximação.
+            {check.prepared.done} de {check.prepared.total} trocas de acorde com{" "}
+            {level === 8 ? "cerco" : level === 7 ? "aproximação" : "essa aproximação"}.
           </p>
         )}
         {check.met ? (
           <p className="font-semibold text-good">A linha segue este nível.</p>
         ) : (
-          <ul className="flex flex-col gap-1">
-            {check.missing.slice(0, SHOWN).map((m, i) => (
-              <li key={i}>
-                Compasso {Math.floor(m.beat / barLen) + 1}: {m.text}.
-              </li>
-            ))}
-            {check.missing.length > SHOWN && <li>E mais {check.missing.length - SHOWN}.</li>}
-          </ul>
+          <Missing missing={check.missing} barLen={barLen} />
         )}
       </div>
+      {(onChallenge || challenge !== "none") && (
+        <div className="flex flex-wrap items-center gap-3">
+          {onChallenge && <ChallengeSelect value={challenge} onChange={onChallenge} />}
+          <span className="min-w-60 flex-1 text-sm text-fg-soft">
+            {challenge === "none"
+              ? "Um desafio põe um limite na linha, para você sair do costume."
+              : `${onChallenge ? "" : `Desafio "${CHALLENGES[challenge].name}": `}${CHALLENGES[challenge].rule}`}
+          </span>
+        </div>
+      )}
+      {challenge !== "none" && (
+        <div className="text-sm" role="status" aria-label="Situação no desafio">
+          {limit.met ? (
+            <p className="font-semibold text-good">Dentro do limite do desafio.</p>
+          ) : (
+            <Missing missing={limit.missing} barLen={barLen} />
+          )}
+        </div>
+      )}
     </section>
   );
 }

@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { LineNote } from "./bass-line";
 import { parseChord } from "./chord";
-import { checkLevel, describeLine, lineSpans, noteRole, readLine, suggestApproaches, type LineChord } from "./line-analysis";
+import { checkLevel, countRests, describeLine, lineSpans, noteRole, readLine, suggestApproaches, type LineChord } from "./line-analysis";
 import { noteToMidi } from "./note-utils";
 
 /** "G D/F#:2 C": acordes de 4 tempos, salvo os que trazem a duração. */
@@ -105,6 +105,54 @@ describe("níveis", () => {
   });
   it("linha vazia não cumpre nível nenhum", () => {
     expect(checkLevel(readLine([], { chords: chords("X?"), key: null }), 1).met).toBe(false);
+  });
+});
+
+describe("níveis 8 a 11", () => {
+  const check = (notes: string, song: string, level: 8 | 9 | 10 | 11, options = {}) => checkLevel(read(notes, song), level, options);
+
+  it("8: meio tom acima e meio tom abaixo da chegada, em qualquer ordem", () => {
+    expect(check("G1:3 D#2:0.5 C#2:0.5 D2:4", "G D", 8).met).toBe(true);
+    expect(check("G1 B1 D2 C#2:0.5 D#2:0.5 D2:4", "G D", 8).met).toBe(true);
+    expect(check("G1:3 E2:0.5 C#2:0.5 D2:4", "G D", 8).missing.map((m) => m.text)).toContain("G → D sem cerco");
+    expect(check("G1:3 D#1:0.5 C#1:0.5 D2:4", "G D", 8).met).toBe(false); // cerca o D de outra oitava
+  });
+  it("8: as duas notas do cerco dizem o que preparam, e o resumo conta um cerco", () => {
+    const r = read("G1:3 D#2:0.5 C#2:0.5 D2:4", "G D");
+    expect(r.notes.map((n) => noteRole(n, true))).toEqual(["T", "cerco", "cerco", "T"]);
+    expect(r.notes[1].approachTo).toBe("D");
+    expect(describeLine(r, 0)).toBe("Tônica na entrada de 2 de 2 acordes; nenhuma aproximação; 1 cerco; nenhuma pausa.");
+  });
+  it("cerco da 5ª, no meio do acorde", () => {
+    expect(read("G1 D#2:0.5 C#2:0.5 D2:2", "G").notes[1]).toMatchObject({ enclosure: true, approachTo: "5ª de G" });
+  });
+  it("9: cada acorde começa na 3ª ou na 5ª escolhida; no sus, na nota que substitui a 3ª", () => {
+    expect(check("B1:4 F#1:4", "G D", 9, { start: "3" }).met).toBe(true);
+    expect(check("B1:4 F#1:4", "G D", 9, { start: "5" }).missing[0].text).toBe("G começa em B, e não em D");
+    expect(check("G1:4", "Dsus4", 9, { start: "3" }).met).toBe(true);
+    expect(check("E1:4", "C/E", 9, { start: "3" }).met).toBe(true);
+  });
+  it("9: quem chega na 3ª prepara a 3ª", () => {
+    expect(read("B1:3 F1:1 F#1:4", "G D").notes[1]).toMatchObject({ approach: ["chromatic"], approachTo: "D" });
+  });
+  it("10: primeira nota de cada acorde a até um tom da anterior", () => {
+    expect(check("G1:4 F#1:4 G1:4 G1:4", "G D Em C", 10).met).toBe(true);
+    expect(check("G1:4 D2:4", "G D", 10).missing[0].text).toBe("D começa em D, a 7 semitons de G");
+    expect(check("G1:4 G1:4", "G D", 10).missing[0].text).toBe("D começa em G, que não é do acorde");
+    expect(check("G1:4 -:1 F#1:3", "G D", 10).missing[0].text).toBe("D entra sem nota");
+  });
+  it("10: se nenhuma nota do acorde alcança, vale a mais próxima", () => {
+    // De D, o Bdim (B D F) tem D; de G#, as mais próximas são B e F, a 3 semitons.
+    expect(check("G#1:4 B1:4", "E Bdim", 10).met).toBe(true);
+  });
+  it("11: um ritmo que volta e uma pausa; as notas são livres", () => {
+    expect(check("G1:1.5 B1:0.5 -:2 D2:1.5 F2:0.5 -:2", "G D", 11).met).toBe(true);
+    expect(check("G1:1.5 B1:2.5 D2:1.5 F#1:2.5", "G D", 11).missing.map((m) => m.text)).toEqual(["falta uma pausa"]);
+    expect(check("G1:4 D2:3 -:1", "G D", 11).missing[0].text).toMatch(/^nenhum ritmo/);
+  });
+  it("pausas: silêncio antes, entre e depois das notas", () => {
+    expect(countRests(line("-:1 G1 -:0.5 G1:1.5"), 4)).toBe(2);
+    expect(countRests(line("G1 G1:2"), 4)).toBe(1);
   });
 });
 
