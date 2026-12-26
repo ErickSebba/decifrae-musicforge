@@ -6,14 +6,14 @@ import { Home } from "./pages/Home";
 import { ReadingAndRhythm } from "./pages/ReadingAndRhythm";
 import { TheoryAndScales } from "./pages/TheoryAndScales";
 import { Progress } from "./pages/Progress";
-import { Scores } from "./pages/Scores";
+import { Songs } from "./pages/Songs";
 import { PracticeDiary } from "./pages/PracticeDiary";
 
 const MODULES: { id: ModuleId; label: string; icon: IconName }[] = [
   { id: "home", label: "Início", icon: "home" },
   { id: "reading", label: "Leitura e Ritmo", icon: "note" },
   { id: "theory", label: "Teoria e Escalas", icon: "fretboard" },
-  { id: "library", label: "Partituras", icon: "sheet" },
+  { id: "library", label: "Músicas", icon: "sheet" },
   { id: "practice", label: "Diário de Prática", icon: "journal" },
   { id: "progress", label: "Progresso", icon: "chart" },
 ];
@@ -23,7 +23,7 @@ const PAGES: Record<ModuleId, ComponentType> = {
   reading: ReadingAndRhythm,
   theory: TheoryAndScales,
   progress: Progress,
-  library: Scores,
+  library: Songs,
   practice: PracticeDiary,
 };
 
@@ -58,8 +58,9 @@ export default function App() {
       <div className="flex min-w-0 flex-1 flex-col">
         <DbFailureNotice onReload={() => setReloads((n) => n + 1)} />
 
-        {/* key: cada módulo abre do topo, sem herdar a rolagem do anterior. */}
-        <main key={activeModule} className="flex min-h-0 flex-1 flex-col overflow-auto">
+        {/* key: cada módulo abre do topo. relative: prende os textos sr-only, que são absolutos;
+            soltos, criavam uma segunda barra de rolagem na janela. */}
+        <main key={activeModule} className="relative flex min-h-0 flex-1 flex-col overflow-auto">
           <Page key={reloads} />
         </main>
       </div>

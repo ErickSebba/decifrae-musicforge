@@ -34,7 +34,7 @@ const NAV = [
   { sidebar: "Leitura e Ritmo", content: "Identificação de Notas" },
   { sidebar: "Teoria e Escalas", content: "Teoria e Escalas" },
   { sidebar: "Progresso", content: "Progresso" },
-  { sidebar: "Partituras", content: "Partituras" },
+  { sidebar: "Músicas", content: "Músicas" },
   { sidebar: "Diário de Prática", content: "Diário de Prática" },
 ];
 

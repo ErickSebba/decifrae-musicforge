@@ -269,7 +269,7 @@ export function TimedNoteMode() {
               <>
                 <span>{difficultyLabel}</span>
                 <strong className="text-xl font-semibold text-fg">
-                  Nota {Math.min(round.answered + 1, FIXED_ROUND_SIZE)} de {FIXED_ROUND_SIZE}
+                  Nota {round.answered + (status === "waiting" ? 1 : 0)} de {FIXED_ROUND_SIZE}
                 </strong>
               </>
             )}

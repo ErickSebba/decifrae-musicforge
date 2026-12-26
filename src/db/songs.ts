@@ -47,6 +47,8 @@ export interface Song {
 }
 
 export interface SongInput {
+  /** Só na criação: repetir o mesmo id regrava a música em vez de duplicar. */
+  id?: string;
   text: string;
   /** Título, artista e tom omitidos são lidos da cifra. */
   title?: string;
@@ -195,7 +197,7 @@ export async function createSong(input: SongInput): Promise<Song> {
   const sheet = parseChordSheet(text);
   const now = new Date().toISOString();
   const song = validated({
-    id: crypto.randomUUID(),
+    id: input.id ?? crypto.randomUUID(),
     title: input.title ?? sheet.title ?? "",
     artist: input.artist ?? sheet.artist ?? "",
     key: input.key !== undefined ? input.key : sheet.key,

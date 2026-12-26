@@ -24,7 +24,7 @@ Capturas em [`imagens/redesign-roxo/`](imagens/redesign-roxo/), em 1366×768 e 8
 | 2. Teoria e escalas | `pages/TheoryAndScales.tsx` | Título e notas da escala, anterior e próxima, função e posição da nota clicada |
 | 3. Exercícios | `pages/ReadingAndRhythm.tsx` | Uma pergunta por vez, respostas embaixo |
 | 4. Trilha | `components/StudyTrackPanel.tsx` | Linha vertical, estado por livro e total concluído |
-| 5. Biblioteca | `pages/Scores.tsx` | Só o visual; a tela real é a etapa 1b-2 |
+| 5. Biblioteca | `pages/Songs.tsx`, `components/SongEditor.tsx` | Virou "Músicas": lista, colagem e conferência da cifra |
 | 6. Desempenho | `components/ExerciseProgressPanel.tsx` | Taxa de acerto e tempo do Diário junto dos números |
 
 ## O que ficou de fora, e por quê

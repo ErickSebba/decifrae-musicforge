@@ -1,5 +1,6 @@
 import { create } from "zustand";
 import type { Clef } from "../engine/rhythm-engine";
+import type { SongDraft } from "../engine/song-draft";
 import type { StaveDisplayMode } from "../components/RhythmStaff";
 
 export type ModuleId = "home" | "reading" | "theory" | "progress" | "library" | "practice";
@@ -23,6 +24,13 @@ interface AppState {
   staveDisplay: StaveDisplayMode;
   setStaveDisplay: (mode: StaveDisplayMode) => void;
 
+  /** Música aberta em Músicas; null = lista. Na store para sobreviver à troca de módulo. */
+  songDraft: SongDraft | null;
+  setSongDraft: (draft: SongDraft | null) => void;
+  /** Cifra colada e ainda não lida; null = tela de colagem fechada. */
+  pastedSheet: string | null;
+  setPastedSheet: (text: string | null) => void;
+
   /**
    * Deep-links da sugestão adaptativa (5b), TODOS em memória de sessão (store Zustand
    * puro, sem persist — some ao fechar o app). São intenções ONE-SHOT: o consumidor lê
@@ -44,6 +52,11 @@ export const useAppStore = create<AppState>((set) => ({
   setClef: (clef) => set({ clef }),
   staveDisplay: "score",
   setStaveDisplay: (staveDisplay) => set({ staveDisplay }),
+
+  songDraft: null,
+  setSongDraft: (songDraft) => set({ songDraft }),
+  pastedSheet: null,
+  setPastedSheet: (pastedSheet) => set({ pastedSheet }),
 
   readingTarget: null,
   setReadingTarget: (readingTarget) => set({ readingTarget }),

@@ -29,6 +29,7 @@ export default defineConfig({
   },
 
   test: {
+    dir: "src", // .claude/worktrees guarda cópias do projeto
     globals: true,
     environment: "jsdom",
     setupFiles: ["./src/test/setup.ts"],

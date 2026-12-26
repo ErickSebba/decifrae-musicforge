@@ -1,0 +1,27 @@
+Rua de Teste
+Banda Inventada
+
+Tom: G
+
+[Intro] G  D9  C9  D9
+
+[Tab - Intro]
+   G        D9
+E|--3--3--|--0--0--|
+B|--3--0--|--3--3--|
+G|--0--0--|--2--2--|
+D|--0-----|--0-----|
+
+[Primeira Parte]
+G          D9 ( D4  D )
+O sol che__gou na rua do ensaio
+Em7        C7x
+Abro o caderno e afino outra vez
+
+[Refrão]
+C9        G/B       A
+Toca de novo, conta até quatro
+D7(9)     E         G
+Quem erra a volta começa do um
+
+[Final] ( G  D  G ) 2x

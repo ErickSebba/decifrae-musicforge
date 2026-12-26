@@ -80,21 +80,35 @@ const isStrum = (line: string) =>
   /^[\sDUXdux↓↑.-]+$/.test(line) && /[↓↑]|[DU]-|-[DU]/.test(line);
 
 /** Separadores e repetições que podem dividir a linha com os acordes. */
-const MARK = /^(?:[|:%{}[\]/.,–-]+|\(?\d+\s*[xX]\)?|\(?[xX]\s*\d+\)?)$/;
+const MARK = /^(?:[^\p{L}\p{N}\s()]+|N\.?C\.?|\(?\d+\s*[xX]\)?|\(?[xX]\s*\d+\)?)$/u;
 const REPEAT = /\d+\s*[xX]|[xX]\s*\d+/;
 
 /** Tem cara de cifra: começa por nota e traz algo que palavra não traz. */
-const looksLikeChord = (token: string) => /^[A-G]\S*[\d#()°ºø+]\S*$/.test(token);
+const looksLikeChord = (token: string) => /^[A-H]\S*[\d#()°ºø+]\S*$/.test(token);
+
+/** Anotações comuns no meio dos acordes: "bis", "(riff)", "Solo:". */
+const NOTE_WORD = /^(?:bis|riff|solo|intro|final|fim|refr[ãa]o|ponte|repete|pausa)[:.]?$/i;
+
+/**
+ * Palavra no meio de acordes: só se aceita se os acordes forem maioria (ao menos dois) e a
+ * linha tiver cara de cifra, ou seja, espaços largos ou só anotações conhecidas. Assim
+ * "E A VIDA" continua letra.
+ */
+const isChordRowWithWords = (line: string, chordCount: number, words: string[]) =>
+  chordCount >= 2 &&
+  chordCount > words.length &&
+  (/\S {2,}\S/.test(line) || words.every((w) => NOTE_WORD.test(w)));
 
 interface ChordRow {
   chords: PlacedChord[];
   marks: string[];
 }
 
-/** Interpreta a linha como linha de acordes; null se qualquer pedaço não couber nela. */
+/** Interpreta a linha como linha de acordes; null se ela for letra. */
 function parseChordRow(line: string, options: ChordOptions, lineIndex = 0): ChordRow | null {
   const chords: PlacedChord[] = [];
   const marks: string[] = [];
+  const words: string[] = [];
   let depth = 0;
 
   for (const match of line.matchAll(/\S+/g)) {
@@ -120,13 +134,18 @@ function parseChordRow(line: string, options: ChordOptions, lineIndex = 0): Chor
       marks.push(token);
     } else if (token) {
       const chord = parseChord(token, options);
-      if (!chord && !looksLikeChord(token)) return null;
-      chords.push({ symbol: token, chord, line: lineIndex, column, passing: depth > 0 });
+      const shaped = chord !== null || looksLikeChord(token);
+      if (!shaped) words.push(token);
+      // Palavra curta que começa como nota pode ser acorde mal escrito: fica para corrigir.
+      if (!shaped && !/^[A-H]\S{0,5}$/.test(token)) marks.push(token);
+      else chords.push({ symbol: token, chord, line: lineIndex, column, passing: depth > 0 });
     }
     depth = Math.max(0, depth - closing);
   }
 
   if (chords.length === 0) return null;
+  const known = chords.filter((c) => !words.includes(c.symbol)).length;
+  if (words.length > 0 && !isChordRowWithWords(line, known, words)) return null;
   // "(D9 C9) 2x" ou uma linha toda entre parênteses: agrupa um trecho, não marca passagem.
   if (marks.some((m) => REPEAT.test(m)) || chords.every((c) => c.passing)) {
     chords.forEach((c) => (c.passing = false));

@@ -1,0 +1,130 @@
+# Testes no app
+
+Roteiro para verificar o app Tauri aberto, do jeito que o usuário usa. Quem executa é um agente
+separado, que não conhece a conversa de quem programou. Os testes unitários (`npm test`) cobrem a lógica; aqui se confere o
+que só aparece com tudo junto: janela, SQLite, áudio agendado, mouse, teclado e aparência.
+
+## Regra ao fechar cada etapa
+
+1. Criar os testes unitários do que foi feito e deixar a suíte inteira passando.
+2. Acrescentar aqui os testes da etapa e apontar os antigos que ela pode ter afetado.
+3. Chamar o agente verificador com a etapa e os testes a rodar. Ele testa e relata; não corrige.
+4. Corrigir as falhas, com teste unitário para cada defeito que puder ter um, e verificar de novo
+   o que falhou.
+5. Aprovada a etapa, fazer o commit e registrar em [LOG-DAS-ETAPAS.md](LOG-DAS-ETAPAS.md).
+6. O que o agente não pode julgar vai para [CONFERIR-DEPOIS.md](CONFERIR-DEPOIS.md), para o usuário.
+
+## Preparar
+
+Só no Windows, na raiz do projeto, com `npm install` já feito.
+
+| Comando | O que faz |
+|---|---|
+| `npm run app:teste` | Abre com uma **cópia** do banco real |
+| `npm run app:teste -- --vazio` | Abre com banco novo, como na primeira vez |
+| `npm run app:teste -- --manter` | Reabre com o banco do teste anterior |
+| `npm run app:teste -- --limpar` | Apaga as pastas de teste |
+| `node scripts/teste-app/travar-banco.mjs 15` | Prende o banco de teste por 15 s |
+
+- Os três primeiros ficam em execução até a janela fechar: rode em segundo plano.
+- O app de teste usa a pasta `com.decifrae.musicforge.teste`. O banco real só é lido, para a
+  cópia. Ao fechar, o comando diz "Banco real intacto."
+- O app aberto é uma versão congelada do código: mudanças feitas depois não aparecem nele.
+  `--manter` reabre a mesma versão; os outros modos compilam de novo.
+- A porta 1420 precisa estar livre. Se já houver um processo nela que você não abriu, pergunte
+  ao usuário antes de encerrar.
+- Para controlar o app, escreva um roteiro Node **fora do repositório** com
+  [controle.mjs](../scripts/teste-app/controle.mjs). Os comandos estão explicados no arquivo.
+- A cifra dos testes é [cifra.txt](../scripts/teste-app/cifra.txt), inventada para isso.
+- Chame `app.quit()` no fim. No fim de tudo, rode `--limpar`.
+
+## Como julgar
+
+- **Passou:** o resultado esperado apareceu na tela ou no banco. Olhe também a captura.
+- **Falhou:** apareceu outra coisa. Repita uma vez para separar defeito do app de erro no roteiro.
+- **Não testado:** não deu para executar. Diga o motivo; nunca conte como passou.
+- Em toda tela: `app.errors` sem erro, `app.overflows()` falso, nada cortado ou sobreposto. O
+  aviso do AlphaTab "container was invisible while autosizing" é conhecido, e
+  "database is locked" é esperado só nos testes que prendem o banco (A4 e F17).
+- Som bonito, sensação de tempo e gosto visual são do usuário: não julgue, só anote.
+
+## Testes
+
+### A. Geral
+| ID | Fazer | Esperado |
+|---|---|---|
+| A1 | Abrir com `--vazio` e passar pelos seis módulos | Todos abrem; nenhum número inventado; listas vazias explicam o que fazer |
+| A2 | Abrir com a cópia do banco e passar pelos seis módulos | Os registros do usuário aparecem |
+| A3 | Repetir A2 com a janela em 1366×768 | Nada estoura; a navegação mostra ícone e nome lado a lado |
+| A4 | Em Diário de Prática, prender o banco e cadastrar um exercício | Aviso "Não foi possível salvar"; o texto digitado continua no formulário |
+| A5 | Esperar soltar o banco e cadastrar de novo | Grava uma vez só |
+
+### B. Início
+| ID | Fazer | Esperado |
+|---|---|---|
+| B1 | Com a cópia do banco, comparar "Sua semana" com as datas do Diário e de Progresso | Dias, minutos e tentativas só dos últimos 7 dias |
+| B2 | Terminar um nível do Tap e voltar ao Início | Tentativas da semana sobem 1; hoje aparece como praticado |
+| B3 | Clicar no botão principal e em cada atalho | Cada um abre a tela que promete |
+
+### C. Leitura e Ritmo
+| ID | Fazer | Esperado |
+|---|---|---|
+| C1 | Tap, nível 1: tocar todas as notas com ESPAÇO no tempo certo | Cerca de 100%, "Passou!", e o resultado aparece no nível |
+| C2 | Tap: iniciar e não tocar nada | 0%, todas "não tocadas", não passa |
+| C3 | Tap: iniciar e clicar em Parar no meio | Para na hora; nada é gravado |
+| C4 | Cronometrado: responder uma certa e uma errada | Retorno correto nas duas; a certa é mostrada no erro |
+| C5 | Ditado: ouvir e repetir com ESPAÇO | A pauta não aparece antes da resposta; o resultado aparece no fim |
+| C6 | Trocar entre clave de Fá e de Sol | A pauta muda; a nota pedida continua coerente |
+
+### D. Teoria e Escalas
+| ID | Fazer | Esperado |
+|---|---|---|
+| D1 | Tocar a escala em "Ambas" | Cursor, nome da nota e braço mudam juntos até o fim |
+| D2 | Clicar em uma nota do braço | Nome, função, corda e casa certos |
+| D3 | Trocar tônica e tipo de escala durante a reprodução | Para e mostra a escala nova |
+
+### E. Diário e Progresso
+| ID | Fazer | Esperado |
+|---|---|---|
+| E1 | Cadastrar exercício, registrar sessão com BPM, minutos e nota | Aparece na tabela e nos números do exercício |
+| E2 | Excluir a sessão: primeiro "Não", depois "Sim" | Só some no "Sim" |
+| E3 | Na Trilha, criar um livro e pedir para remover | Pede confirmação antes |
+| E4 | Fechar e reabrir com `--manter` | Tudo o que foi criado continua lá |
+
+### F. Músicas (etapa 1b-2)
+Antes: menu Músicas, "Colar cifra", colar `cifra.txt`, "Ler cifra".
+
+| ID | Fazer | Esperado |
+|---|---|---|
+| F1 | Olhar o resultado da colagem | "Rua de Teste", "Banda Inventada", tom G; 19 acordes; seções Intro, Tab - Intro, Primeira Parte, Refrão e Final; nenhum "_" na letra |
+| F2 | Conferir `D9 ( D4 D )` na Primeira Parte | D9 com 2 tempos; D4 e D entre parênteses, com 1 cada |
+| F3 | Abrir "Tablatura de violão" | Começa fechada; aberta, G e D9 ficam sobre as colunas certas |
+| F4 | Clicar em "1 acorde não entendido", trocar `C7x` por `C7` | A tela vai até ele; depois da troca o botão some |
+| F5 | Escolher Em7 e trocar por `xyz` | "Acorde não reconhecido"; a cifra não muda |
+| F6 | Mudar Em7 para 2 tempos, depois "Usar sugestão" | 3,5 compassos e aviso de seção que não fecha; depois volta a 4 e o aviso some |
+| F7 | Em Intro, "Cada acorde": 2 compassos | Intro passa a 8 compassos; as outras não mudam |
+| F8 | Trocar para 3/4 e para 6/8 | O que não foi ajustado passa a 3 tempos ou 6 colcheias; volta em 4/4 |
+| F9 | Escolher D9 e alternar "Só a nona" e "Nona e sétima" | Notas D F# A E; depois D F# A C E |
+| F10 | "Editar texto", pôr um acorde novo na Intro, "Aplicar texto" | O novo entra; as durações ajustadas dos outros continuam |
+| F11 | Pôr BPM 72, salvar, voltar, fechar o app, reabrir com `--manter` | A música reabre com correção, durações e BPM |
+| F12 | Mudar o título e "Voltar à lista" | Pergunta antes de descartar; "Continuar aqui" mantém tudo |
+| F13 | Colar uma cifra, ir a outro módulo sem salvar e voltar | O rascunho continua aberto |
+| F14 | Salvar sem título; depois com BPM 5 | Cada erro diz o motivo e nada é gravado |
+| F15 | Colar um texto sem acordes | Diz que não encontrou acordes; o texto continua no campo |
+| F16 | Excluir: primeiro "Não", depois "Sim, excluir" | Só some no "Sim" |
+| F17 | Prender o banco e salvar | Aviso de falha; a música continua na tela como "Não salva"; salvar depois funciona, sem duplicar |
+| F18 | Colar cada arquivo de `docs/Cifras/`, se a pasta existir | Nenhum acorde perdido nem trocado. Não copie letra ou cifra para o relatório |
+| F19 | Mudar o texto em "Editar texto" sem aplicar; ir a outro módulo e voltar; depois "Voltar à lista" | O texto continua; a tela diz "Texto não aplicado"; sair pergunta antes |
+| F20 | Colar uma cifra, não ler, ir a outro módulo e voltar | O texto colado continua no campo |
+| F21 | Colar `G  N.C.  D  H7  (riff)  C` sobre uma linha de letra | G, D e C são acordes; H7 fica para corrigir; N.C. e riff aparecem no fim da linha |
+| F22 | Prender o banco por 3 s, salvar música nova, ir ao Início, voltar e salvar de novo | Uma música só |
+| F23 | Título de 300 letras sem espaço | Quebra em linhas; nada rola para o lado nem cobre botões, também na lista |
+| A6 | Rolar até o fim em Diário, Progresso e Músicas | Uma barra de rolagem só; o menu não se move |
+
+## Registro das verificações
+
+O verificador acrescenta uma linha por rodada.
+
+| Data | Commit (ou "sem commit") | Etapa | Testes rodados | Resultado |
+|---|---|---|---|---|
+| 2026-12-26 | sem commit (sobre 59dad74) | 1b-2 | A1–A5, B1–B3, C1–C6, D1–D3, E1–E4, F1–F18 e uso livre | 38 de 39 passaram. A3 falhou: segunda barra de rolagem em Diário e Progresso. Uso livre em Músicas: texto em edição se perde sem aviso; linha com "N.C." perde os acordes; salvamento lento pode duplicar. Não aprovada ainda |

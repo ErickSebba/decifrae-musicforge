@@ -9,7 +9,7 @@ import reactRefresh from "eslint-plugin-react-refresh";
 
 export default tseslint.config(
   // .eslintignore não existe mais — ignores globais vivem aqui.
-  { ignores: ["dist", "src-tauri", "node_modules"] },
+  { ignores: ["dist", "src-tauri", "node_modules", ".claude"] },
 
   // Código da aplicação (browser/WebView).
   {

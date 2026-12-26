@@ -1,0 +1,22 @@
+# Conferir depois
+
+O que só o usuário pode avaliar ou decidir. O trabalho segue com a escolha indicada, e ela muda
+quando ele responder. Marque o item ao conferir.
+
+## Com os ouvidos ou com o baixo
+- [ ] **Sons:** as notas, o metrônomo e o ditado soam bem?
+- [ ] **Tap:** o acerto parece justo quando você toca no tempo?
+- [ ] **Escalas:** o cursor acompanha o som?
+
+## Gosto
+- [ ] **Músicas:** o traço que liga sílabas separadas por um acorde ("n—a rua") está bom de ler?
+
+## Decisões
+| Pergunta | O que está valendo |
+|---|---|
+| `( G  D  G ) 2x` deve contar a repetição na duração da seção? | Não: conta uma vez e mostra "2x" |
+| `N.C.` (sem acorde) deve ter duração própria? | Não: só aparece como marca na linha |
+| As músicas usam muito 6/8? | A base toca 6/8; a leitura fica na etapa 8 |
+
+## Limites conhecidos
+- Com cifra gigante (2.880 acordes), digitar no título fica lento. Uma cifra comum não chega perto.

@@ -10,7 +10,8 @@
 1. O que serve ao próximo ensaio vem primeiro.
 2. O que outras etapas usam vem antes delas.
 3. Cada etapa termina com algo que dá para usar.
-4. Uma sub-etapa por vez: plano, aprovação, código com testes, validação manual, commit.
+4. Fluxo contínuo, uma sub-etapa por vez: plano no log, código, testes unitários, verificação no app por um agente, correções, commit. As regras estão em [TESTES-NO-APP.md](TESTES-NO-APP.md).
+5. Registro em [LOG-DAS-ETAPAS.md](LOG-DAS-ETAPAS.md); o que só o usuário pode avaliar fica em [CONFERIR-DEPOIS.md](CONFERIR-DEPOIS.md).
 
 ## Visão geral
 
@@ -43,7 +44,7 @@
 - [x] **1a.** Tipo geral de acorde (sétimas, sus, nona, baixo separado) e leitor de cifra: `src/engine/chord.ts` e `chord-sheet.ts`, ainda sem tela.
 - [ ] **1b.** Colar, conferir, informar compasso e duração dos acordes, salvar.
   - [x] **1b-1.** Sem tela: duração sugerida e ajustada, correção de acorde e gravação no banco (`song-chart.ts`, `src/db/songs.ts`).
-  - [ ] **1b-2.** Telas de lista, colagem e conferência. A página "Partituras" passa a se chamar "Músicas". Usa o visual novo.
+  - [x] **1b-2.** Telas de lista, colagem e conferência (`pages/Songs.tsx`, `components/SongEditor.tsx`). "Partituras" virou "Músicas".
 - [ ] **1c.** Notas do acorde no braço, por função, e troca de tom.
 
 **Pronta quando:** "Glória a Deus nas Alturas" é colada, nenhum acorde se perde, a tablatura fica separada e a música reabre depois de fechar o app.
