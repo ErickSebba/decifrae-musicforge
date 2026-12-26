@@ -121,6 +121,7 @@ As etapas seguem o [ROTEIRO.md](ROTEIRO.md); as escolhas de cada uma estão no
 | 3 | Linha de baixo por seção, análise em níveis e gravação junto | `167311b` |
 | 4 | Figuras novas, levadas, versões e tríade com aproximação | `fb80fd0` |
 | 5 | Treino de ouvido: graus, intervalos e progressões | `b1d8ae2` |
+| 6 | Mapa de teoria, exercícios no braço, posições e sessão guiada | `04e2aba` |
 
 **A espinha do marco Módulos 3+5 está fechada.** Só a Trilha (3.2) exigiu mudança de schema
 desde a fundação (3+5.0) — a decisão de desenhar o banco inteiro primeiro se pagou nas

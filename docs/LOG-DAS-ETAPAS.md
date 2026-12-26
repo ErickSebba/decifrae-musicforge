@@ -3,7 +3,7 @@
 O que foi feito em cada etapa, da mais nova para a mais antiga. Começa em 2026-12-26, com o fluxo
 contínuo; antes disso, veja os commits.
 
-## 6. Estudo guiado (em andamento)
+## 6. Estudo guiado (2026-12-26)
 **Plano**
 - **6a:** Cronometrado (rodada de 10 notas) e Ditado entram no Progresso; BPM no Ditado.
 - **6b:** mapa de teoria: 31 tópicos com pré-requisitos, texto curto e exercícios. O resultado de um
@@ -37,6 +37,7 @@ contínuo; antes disso, veja os commits.
   para mudar de oitava; dois botões "Encerrar" ao mesmo tempo; jônio e eólio sem campo harmônico.
 - **2ª verificação (agente):** 12 de 13. Não aprovada.
 - **Corrigido:** "Mostrar" não marcava nada quando o lugar certo já estava aceso por outra nota.
+- **3ª verificação (agente):** 4 de 4. Aprovada.
 
 ## 5. Ouvido em contexto (2026-12-26)
 - **5a:** módulo "Ouvido". Graus sobre a tônica sustentada, respondidos no braço, em 5 conjuntos.
