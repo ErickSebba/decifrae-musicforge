@@ -15,6 +15,9 @@
  * Pesos como constantes nomeadas (calibráveis quando a tela do M5 existir).
  */
 
+/** Exercício do Diário que guarda as sessões guiadas: é registro, não algo a sugerir. */
+export const GUIDED_NAME = "Sessão guiada";
+
 export interface AppExerciseInput {
   kind: string; // 'tap' | 'timed' | 'dictation'
   exerciseId: string;
@@ -238,7 +241,7 @@ export function suggestPractice(
   const suggestions = [
     ...input.appProgress.map((r) => scoreAppExercise(r, today)),
     ...input.exercises
-      .filter((e) => !e.archived) // arquivado nunca é sugerido
+      .filter((e) => !e.archived && e.name !== GUIDED_NAME) // arquivado nunca é sugerido
       .map((e) => scoreDiaryExercise(e, input.sessions, today)),
   ];
 

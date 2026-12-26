@@ -243,6 +243,35 @@ Antes: `cifra.txt` salva. Módulo "Ouvido". O agente não ouve: a resposta certa
 | L15 | Prender o banco e responder | Aviso de falha; a sessão continua |
 | L16 | Tudo em 800×600 | Nada cortado; os botões ficam à mão |
 
+### M. Estudo guiado (etapa 6)
+O exercício no braço diz a nota pedida; "Mostrar" revela os lugares certos.
+
+| ID | Fazer | Esperado |
+|---|---|---|
+| M1 | Leitura, Cronometrado: rodada de 10 notas até o fim; abrir Progresso, Exercícios | O resultado aparece com nome legível; formato contínuo não entra |
+| M2 | Leitura, Ditado: mudar o BPM, ouvir e responder; ouvir o mesmo ritmo de novo | O ritmo toca no BPM escolhido; só a primeira reprodução de cada ritmo conta |
+| M3 | Banco vazio, Progresso, "Mapa de teoria" | 31 tópicos em 4 voltas; "Notas no braço" é o próximo; o texto explica praticado e dominado |
+| M4 | Abrir "Tríades" e clicar em "Intervalos", no que vem antes | O painel abre logo abaixo da volta e vai para o outro tópico; nada fica trancado |
+| M5 | Praticar "Tríades" até o fim, com tudo certo; "Ver no mapa" | 100%; o mapa abre em Tríades, agora "Praticado", com melhor % e tentativas |
+| M6 | Em uma rodada: errar uma pergunta e usar "Mostrar" em outra | Cada uma diz que não conta; as duas aparecem em "Para rever", com a resposta certa |
+| M7 | "Encerrar" no meio da rodada | Volta à escolha; nada entra no Progresso |
+| M8 | "Achar a nota" e "Tônica e oitava" | O braço não mostra nomes; em outra oitava, repetir a mesma altura não vale |
+| M9 | "Escala em posição": tocar a nota certa em outro lugar | Avisa que o lugar pedido é outro |
+| M10 | Abrir cada um dos 25 exercícios e responder uma pergunta | O enunciado faz sentido, a resposta aceita está certa e nada quebra |
+| M11 | Marcar "Ligadura e síncope" como Dominado, reabrir com `--manter` e voltar a "Não iniciado" | O estado fica guardado; a contagem acompanha |
+| M12 | Tópico "Pausa de colcheia e pontuada" com o Tap no começo | Avisa que o nível está trancado e abre o nível atual |
+| M13 | Abrir com a cópia do banco real (sem opção) | O mapa já mostra o que foi praticado antes; nada se perde nos outros módulos |
+| M14 | Teoria, "Posição": trocar a posição, "Notas", "Graus" e "Dedos", e tocar cada sequência | Uma oitava marcada; o anel, a pauta e o som andam juntos até o fim; a tablatura mostra a mesma posição |
+| M15 | "Acorde do tom", com tríades e com sétima, em maior e em menor | Notas do acorde cheias, as outras da escala só no contorno; escala sem campo harmônico desliga a opção |
+| M16 | Mudar o BPM em Teoria e tocar | Pauta e som no BPM novo |
+| M17 | Diário: exercício com alvo 100; sessão a 98 com 5 estrelas; escolher o exercício de novo | Sugere 100 (não passa do alvo); com 2 estrelas a 80, sugere 76; o botão preenche o BPM |
+| M18 | Início, "Começar sessão"; "Próximo" até o fim | Braço, Ritmo, Ouvido e Música abrem no exercício dito; a barra fica em todas as telas |
+| M19 | Deixar um bloco passar de 5 minutos | "Tempo cumprido"; não troca sozinho nem interrompe o exercício |
+| M20 | "Encerrar" e "Registrar no Diário", duas vezes | Uma sessão nova em cada vez, no mesmo exercício "Sessão guiada", com os minutos |
+| M21 | Central de Conteúdo | 38 textos; os 26 do mapa como não revisados; os 12 antigos com o estado de antes |
+| M22 | Prender o banco ao terminar um exercício e ao mudar um estado no mapa | Aviso de falha; a tela continua |
+| M23 | Tudo em 800×600 | Nada cortado; os botões ficam à mão; tocando, pauta e braço aparecem juntos |
+
 ## Registro das verificações
 
 O verificador acrescenta uma linha por rodada.

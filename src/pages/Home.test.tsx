@@ -74,4 +74,15 @@ describe("Início", () => {
       readingTarget: { mode: "free" },
     });
   });
+
+  it("sessão guiada: começa pelo primeiro bloco e o convite some", async () => {
+    const view = render(<Home />);
+    fireEvent.click(await screen.findByRole("button", { name: "Começar sessão" }));
+    await vi.waitFor(() => expect(useAppStore.getState().guided?.blocks).toHaveLength(4));
+    expect(useAppStore.getState()).toMatchObject({ activeModule: "theory", theoryTarget: { drill: "notas-braco" } });
+    view.unmount();
+    render(<Home />);
+    await screen.findByText(/Vamos tocar/);
+    expect(screen.queryByRole("button", { name: "Começar sessão" })).toBeNull();
+  });
 });

@@ -1,8 +1,10 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { Fretboard } from "../components/Fretboard";
+import { BpmStepper } from "../components/BpmStepper";
+import { Fretboard, type FretSpot } from "../components/Fretboard";
 import { PhraseEditor } from "../components/PhraseEditor";
 import { RhythmStaff, type RhythmStaffHandle } from "../components/RhythmStaff";
 import { StaveDisplayToggle } from "../components/StaveDisplayToggle";
+import { TheoryDrill } from "../components/TheoryDrill";
 import { Button, Deck, Icon, Segmented } from "../components/ui";
 import { useAppStore } from "../store/useAppStore";
 import { useScalePlayback } from "../hooks/useScalePlayback";
@@ -16,6 +18,7 @@ import {
   majorPentatonic,
   minorPentatonic,
   bluesScale,
+  diatonicSevenths,
   diatonicTriads,
   intervalBetween,
   INTERVAL_LABELS,
@@ -29,6 +32,16 @@ import {
   scaleToTex,
   type FretPosition,
 } from "../engine/theory-tex";
+import { parseChord } from "../engine/chord";
+import { chordScaleMarks, degreeLabel, type FretMark } from "../engine/chord-fretboard";
+import {
+  scalePositions,
+  SEQUENCES,
+  sequenceOrder,
+  sequenceSchedule,
+  sequenceToTex,
+  type SequenceId,
+} from "../engine/scale-fingering";
 import {
   THEORY_CONTENT,
   THEORY_SECTION_LABELS,
@@ -42,8 +55,7 @@ import { pitchClassName, pitchClassOf } from "../engine/note-utils";
 /** Tônicas oferecidas: as 12 com armadura padrão (mesmo conjunto validado nos testes do motor). */
 const TONICS = ["C", "G", "D", "A", "E", "B", "F#", "F", "Bb", "Eb", "Ab", "Db"];
 
-/** BPM fixo do playback (controle ajustável está fora do escopo da 2.3). */
-const PLAYBACK_BPM = 90;
+const DEFAULT_BPM = 90;
 
 /**
  * Oitava ESCRITA da 1ª nota (clave de Fá). 3 desde a 2.6 (decisão do usuário):
@@ -83,26 +95,41 @@ function describeNote(note: string, tonic: string, scale: string[]): string {
   return INTERVAL_LABELS[`${quality}${number}`];
 }
 
-const TABS = [
+/** O que o braço mostra: a escala inteira, uma posição ou um acorde do tom dentro dela. */
+type BoardView = "all" | "position" | "chord";
+type BoardText = "note" | "degree" | "finger";
+
+type TheoryTab = "scales" | "drills" | "phrase";
+const TABS: { id: TheoryTab; label: string }[] = [
   { id: "scales", label: "Explorar escalas" },
+  { id: "drills", label: "Exercícios" },
   { id: "phrase", label: "Editor de frases" },
-] as const;
+];
 
 /**
- * Módulo 2 — Teoria e Escalas (sub-etapa 2.2): explorador estático de escala/modo.
- * Pauta (clave GLOBAL do store, como no Módulo 1) + braço com highlight + campo
- * harmônico em lista. Sem playback/cursor (2.3), sem editor (2.5), sem persistência (2.4).
+ * Módulo 2 — Teoria e Escalas: explorar escalas (pauta, braço, posições e campo harmônico),
+ * exercícios no braço e editor de frases.
  */
 export function TheoryAndScales() {
   const clef = useAppStore((s) => s.clef);
   const staveDisplay = useAppStore((s) => s.staveDisplay);
   const setStaveDisplay = useAppStore((s) => s.setStaveDisplay);
-  // Abas locais (2.5): "Explorar escalas" (Teoria + Prática) e "Editor de frases".
+  // Alvo vindo do mapa ou de uma sugestão: lido na montagem e limpo em seguida.
+  const [target] = useState(() => useAppStore.getState().theoryTarget);
+  const setTheoryTarget = useAppStore((s) => s.setTheoryTarget);
+  useEffect(() => setTheoryTarget(null), [setTheoryTarget]);
   // Aba desmonta a outra — evita 2 instâncias AlphaTab + 2 braços SVG simultâneos, e o
   // cleanup dos hooks já cancela qualquer playback ao trocar.
-  const [tab, setTab] = useState<"scales" | "phrase">("scales");
+  const [tab, setTab] = useState<TheoryTab>(target && "drill" in target ? "drills" : "scales");
   const [tonic, setTonic] = useState("C");
-  const [kind, setKind] = useState<ScaleKind>("major");
+  const [kind, setKind] = useState<ScaleKind>(target && "scale" in target ? target.scale : "major");
+  const [bpm, setBpm] = useState(DEFAULT_BPM);
+  const [boardView, setBoardView] = useState<BoardView>("all");
+  const [boardText, setBoardText] = useState<BoardText>("note");
+  const [positionIndex, setPositionIndex] = useState(0);
+  const [sequence, setSequence] = useState<SequenceId>("up");
+  const [sevenths, setSevenths] = useState(false);
+  const [chordDegree, setChordDegree] = useState(1);
   const [lastNote, setLastNote] = useState<{ note: string; at: FretPosition } | null>(null);
 
   // Cursor da pauta dirigido pelo clock do playback (updatePosition; nunca api.play()).
@@ -112,6 +139,13 @@ export function TheoryAndScales() {
     onStop: () => staffRef.current?.updatePosition(0), // cursor volta ao início, nunca fica preso
   });
 
+  // Só os tons maior e menor natural têm campo harmônico aqui.
+  const field = useMemo(() => {
+    if (kind !== "major" && kind !== "naturalMinor") return null;
+    return sevenths ? diatonicSevenths(tonic, kind) : diatonicTriads(tonic, kind);
+  }, [tonic, kind, sevenths]);
+  const shown: BoardView = boardView === "chord" && !field ? "all" : boardView;
+
   // Escala + tex + highlight + agenda num memo só: modeScale/scaleToTex LANÇAM quando a
   // grafia correta exigiria acidente duplo (ex.: Db frígio → mãe Bbb maior) — nunca
   // regrafamos pra "caber"; a tela avisa e pede outra tônica. O tex leva \tempo igual ao
@@ -119,20 +153,40 @@ export function TheoryAndScales() {
   const view = useMemo(() => {
     try {
       const notes = scaleNotes(tonic, kind);
+      const positions = scalePositions(notes, BASS_4_STRING);
+      const position = shown === "position" ? positions[Math.min(positionIndex, positions.length - 1)] : null;
+      if (position) {
+        return {
+          notes,
+          positions,
+          position,
+          tex: sequenceToTex(position, sequence, {
+            clef,
+            tempo: bpm,
+            tuning: BASS_4_STRING,
+            fretted: staveDisplay !== "score",
+          }),
+          highlight: scaleToHighlight(notes),
+          schedule: sequenceSchedule(position, sequence, bpm),
+          unwritable: false,
+        };
+      }
       return {
         notes,
+        positions,
+        position: null,
         // "score" = tex pitched original; tab/ambas = tex fretted (2.6) com digitação
         // automática — a partitura fica visualmente igual via \displaytranspose.
         tex:
           staveDisplay === "score"
-            ? scaleToTex(notes, clef, { tempo: PLAYBACK_BPM, startOctave: SCALE_START_OCTAVE })
+            ? scaleToTex(notes, clef, { tempo: bpm, startOctave: SCALE_START_OCTAVE })
             : scaleToFrettedTex(notes, clef, {
-                tempo: PLAYBACK_BPM,
+                tempo: bpm,
                 tuning: BASS_4_STRING,
                 startOctave: SCALE_START_OCTAVE,
               }),
         highlight: scaleToHighlight(notes),
-        schedule: scalePlaybackSchedule(notes, PLAYBACK_BPM, {
+        schedule: scalePlaybackSchedule(notes, bpm, {
           startOctave: SCALE_START_OCTAVE,
         }),
         unwritable: false,
@@ -140,20 +194,22 @@ export function TheoryAndScales() {
     } catch {
       return {
         notes: [] as string[],
+        positions: [],
+        position: null,
         tex: null,
         highlight: [] as string[],
         schedule: null,
         unwritable: true,
       };
     }
-  }, [tonic, kind, clef, staveDisplay]);
+  }, [tonic, kind, clef, staveDisplay, bpm, shown, positionIndex, sequence]);
 
-  // Trocar tônica/tipo/clave NUNCA sobrepõe playbacks: para o atual antes da nova escala.
+  // Trocar o que se toca NUNCA sobrepõe playbacks: para o atual antes da nova escala.
   const stopRef = useRef(playback.stop);
   stopRef.current = playback.stop;
   useEffect(() => {
     stopRef.current();
-  }, [tonic, kind, clef, staveDisplay]);
+  }, [view]);
 
   // Seção Teoria: entrada da Central de Conteúdo do topic selecionado (mesmo seletor da
   // Prática — trocar o tipo troca o texto). Guard de corrida: resposta de topic antigo
@@ -177,13 +233,32 @@ export function TheoryAndScales() {
       : null;
   const fretboardHighlight = playback.playing ? (activeNote ? [activeNote] : []) : view.highlight;
 
-  const triads = useMemo(
-    () => (kind === "major" || kind === "naturalMinor" ? diatonicTriads(tonic, kind) : null),
-    [tonic, kind]
+  const chord = field?.find((c) => c.degree === chordDegree) ?? null;
+  const text: BoardText = boardText === "finger" && shown !== "position" ? "note" : boardText;
+  const spots = view.position?.notes.map(
+    (n): FretSpot => ({
+      stringIndex: n.stringIndex,
+      fret: n.fret,
+      label: text === "finger" ? String(n.finger) : text === "degree" ? n.degree : n.note,
+      kind: n.degree === "T" ? "main" : "tone",
+    })
   );
+  const soundingPlace =
+    view.position && playback.activeIndex !== null
+      ? view.position.notes[sequenceOrder(sequence, view.position.notes.length)[playback.activeIndex]]
+      : null;
+  /** Escala inteira por graus, ou o acorde dentro da escala. */
+  const marks = useMemo((): FretMark[] | undefined => {
+    if (shown === "chord" && chord) return chordScaleMarks(parseChord(chord.symbol)!, view.notes);
+    if (shown !== "all" || text !== "degree") return undefined;
+    return view.notes.map((note, i) => ({
+      note,
+      label: degreeLabel(view.notes[0], note),
+      kind: i === 0 ? "main" : "tone",
+    }));
+  }, [shown, chord, text, view.notes]);
 
   const kindIndex = KIND_OPTIONS.findIndex((k) => k.id === kind);
-  const kindLabel = KIND_OPTIONS[kindIndex].label;
   const stepKind = (step: number) =>
     setKind(KIND_OPTIONS[(kindIndex + step + KIND_OPTIONS.length) % KIND_OPTIONS.length].id);
 
@@ -195,8 +270,24 @@ export function TheoryAndScales() {
         className={`flex flex-wrap items-end gap-x-4 gap-y-2 ${playback.playing ? "away-while-playing" : ""}`}
       >
         <Segmented label="Ferramenta" options={TABS} value={tab} onChange={setTab} />
-        {tab === "scales" && (
-          <>
+        {tab === "scales" && view.notes.length > 0 && (
+          <p className="ml-auto self-center text-xl font-semibold whitespace-pre text-lilac">
+            {view.notes.join("  ")}
+          </p>
+        )}
+      </div>
+
+      {tab === "phrase" ? (
+        <PhraseEditor />
+      ) : tab === "drills" ? (
+        <TheoryDrill initialDrill={target && "drill" in target ? target.drill : undefined} />
+      ) : (
+        <>
+          <section className="flex flex-col gap-4">
+            <h3 className="sr-only">Prática</h3>
+            <div
+              className={`flex flex-wrap items-end gap-2 ${playback.playing ? "away-while-playing" : ""}`}
+            >
             <label className="field-label">
               Tônica
               <select
@@ -215,7 +306,7 @@ export function TheoryAndScales() {
             <label className="field-label">
               Tipo
               <select
-                className="field text-lg font-semibold"
+                className="field w-44 px-3 text-sm font-semibold"
                 value={kind}
                 onChange={(e) => setKind(e.target.value as ScaleKind)}
               >
@@ -228,34 +319,16 @@ export function TheoryAndScales() {
             </label>
 
             <div className="flex gap-1">
-              <Button aria-label="Escala anterior" title="Escala anterior" onClick={() => stepKind(-1)}>
+              <Button size="icon" className="min-h-control min-w-control" aria-label="Escala anterior" title="Escala anterior" onClick={() => stepKind(-1)}>
                 <Icon name="left" />
               </Button>
-              <Button aria-label="Próxima escala" title="Próxima escala" onClick={() => stepKind(1)}>
+              <Button size="icon" className="min-h-control min-w-control" aria-label="Próxima escala" title="Próxima escala" onClick={() => stepKind(1)}>
                 <Icon name="right" />
               </Button>
             </div>
-          </>
-        )}
-      </div>
-
-      {tab === "phrase" ? (
-        <PhraseEditor />
-      ) : (
-        <>
-          <section className="flex flex-col gap-4">
-            <h3 className="sr-only">Prática</h3>
-            <div
-              className={`flex flex-wrap items-baseline justify-between gap-x-6 gap-y-1 ${playback.playing ? "away-while-playing" : ""}`}
-            >
-              <p className="text-xl font-semibold">
-                {tonic} {kindLabel.toLowerCase()}
-              </p>
-              {view.notes.length > 0 && (
-                <p className="text-xl font-semibold whitespace-pre text-lilac">
-                  {view.notes.join("  ")}
-                </p>
-              )}
+              <div className="ml-auto">
+                <StaveDisplayToggle value={staveDisplay} onChange={setStaveDisplay} />
+              </div>
             </div>
 
             {view.unwritable ? (
@@ -267,10 +340,91 @@ export function TheoryAndScales() {
               <RhythmStaff ref={staffRef} tex={view.tex!} displayMode={staveDisplay} live={playback.playing} />
             )}
 
+            {!view.unwritable && (
+              <div
+                className={`flex flex-wrap items-end gap-x-4 gap-y-3 ${playback.playing ? "away-while-playing" : ""}`}
+              >
+                <Segmented
+                  label="No braço"
+                  options={[
+                    { id: "all", label: "Escala inteira" },
+                    { id: "position", label: "Posição" },
+                    { id: "chord", label: "Acorde do tom", disabled: !field },
+                  ]}
+                  value={shown}
+                  onChange={setBoardView}
+                />
+                <Segmented
+                  label="Texto no braço"
+                  options={[
+                    { id: "note", label: "Notas" },
+                    { id: "degree", label: "Graus" },
+                    ...(shown === "position" ? [{ id: "finger" as const, label: "Dedos" }] : []),
+                  ]}
+                  value={text}
+                  onChange={setBoardText}
+                />
+                {view.position && (
+                  <>
+                    <label className="field-label">
+                      Posição
+                      <select
+                        className="field"
+                        value={view.positions.indexOf(view.position)}
+                        onChange={(e) => setPositionIndex(Number(e.target.value))}
+                      >
+                        {view.positions.map((p, i) => (
+                          <option key={p.label} value={i}>
+                            {p.label}
+                            {p.stretches > 0 && ", com abertura"}
+                          </option>
+                        ))}
+                      </select>
+                    </label>
+                    <label className="field-label">
+                      Sequência
+                      <select
+                        className="field"
+                        value={sequence}
+                        onChange={(e) => setSequence(e.target.value as SequenceId)}
+                      >
+                        {SEQUENCES.map((s) => (
+                          <option key={s.id} value={s.id}>
+                            {s.label}
+                          </option>
+                        ))}
+                      </select>
+                    </label>
+                  </>
+                )}
+                {shown === "chord" && field && (
+                  <label className="field-label">
+                    Acorde
+                    <select
+                      className="field"
+                      value={chordDegree}
+                      onChange={(e) => setChordDegree(Number(e.target.value))}
+                    >
+                      {field.map((c) => (
+                        <option key={c.degree} value={c.degree}>
+                          {c.roman}: {c.symbol}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+                )}
+              </div>
+            )}
+
             <Fretboard
               tuning={BASS_4_STRING}
-              highlightedNotes={fretboardHighlight}
+              highlightedNotes={shown === "position" ? [] : fretboardHighlight}
               focusNote={playback.playing ? activeNote : tonic}
+              names={shown === "position" ? "marked" : "all"}
+              spots={spots}
+              current={soundingPlace}
+              marks={shown === "all" && playback.playing ? undefined : marks}
+              markText={text === "note" ? "note" : "role"}
               onNotePlayed={(note, at) => setLastNote({ note, at })}
             />
           </section>
@@ -297,11 +451,22 @@ export function TheoryAndScales() {
               )}
             </section>
 
-            {triads && (
+            {field && (
               <section className="flex flex-col gap-3">
                 <h3 className="text-xl font-semibold">Campo harmônico</h3>
+                <div>
+                  <Segmented
+                    label="Acordes com"
+                    options={[
+                      { id: "triads", label: "Tríades" },
+                      { id: "sevenths", label: "Com sétima" },
+                    ]}
+                    value={sevenths ? "sevenths" : "triads"}
+                    onChange={(id) => setSevenths(id === "sevenths")}
+                  />
+                </div>
                 <ul className="flex flex-col">
-                  {triads.map((t) => (
+                  {field.map((t) => (
                     <li
                       key={t.degree}
                       className="grid grid-cols-[2.75rem_4rem_1fr] items-baseline border-t border-rule py-2"
@@ -309,7 +474,8 @@ export function TheoryAndScales() {
                       <span className="text-fg-soft">{t.roman}</span>
                       <span className="text-xl font-semibold">{t.symbol}</span>
                       <span className="text-sm">
-                        {t.notes.join(" – ")} ({TRIAD_QUALITY_LABELS[t.quality]})
+                        {t.notes.join(" – ")}
+                        {"quality" in t && ` (${TRIAD_QUALITY_LABELS[t.quality]})`}
                       </span>
                     </li>
                   ))}
@@ -334,8 +500,8 @@ export function TheoryAndScales() {
               <Icon name={playback.playing ? "stop" : "play"} size={28} />
               {playback.playing ? "Parar" : "Tocar"}
             </Button>
-            <StaveDisplayToggle value={staveDisplay} onChange={setStaveDisplay} />
-            <p className="ml-auto text-right leading-tight">
+            <BpmStepper bpm={bpm} onChange={setBpm} disabled={playback.playing} />
+            <p className="ml-auto max-w-52 text-right leading-tight">
               {playback.playing ? (
                 <>
                   <span className="block text-sm text-fg-soft">Soando</span>

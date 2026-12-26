@@ -54,7 +54,7 @@ Persistence         → src/db/  (database.ts + módulos de acesso, SQLite via p
 **Comandos:** `npm run tauri dev` (app desktop) · `npm run dev` (web, sem Tauri/SQLite —
 há fallback em memória) · `npm test -- --run` · `npx tsc --noEmit` · `npm run lint`.
 
-**Estado atual da suíte:** **857 testes verdes em 67 arquivos**, `tsc` limpo, lint
+**Estado atual da suíte:** **980 testes verdes em 76 arquivos**, `tsc` limpo, lint
 0 errors (12 warnings deliberados — regras do React Compiler sobre padrões conscientes).
 
 ---
@@ -134,13 +134,15 @@ quatro telas seguintes.
   persistência, Cronometrado, Ditado), gerador procedural de ritmo, clave Fá/Sol.
 - **Módulo 2 (Teoria e Escalas)** — explorador de escalas/modos/pentatônicas/blues com
   pauta + braço + playback sincronizado; campo harmônico; editor de frases; seletor de
-  visualização (partitura/tab/ambas). Central de Conteúdo com 12 textos teóricos originais.
+  visualização (partitura/tab/ambas); posições com digitação e sequências; 25 exercícios
+  respondidos no braço. Central de Conteúdo com 12 textos teóricos originais.
 - **Módulo 3 (Progresso)** — página com 4 abas:
   - **Exercícios (3.1)** ✓ — progresso agregado por exercício, gráfico e heatmap de frequência.
   - **Central de Conteúdo (3.4)** ✓ — revisão dos textos (status + observação).
   - **Trilha de estudo (3.2)** ✓ — livros, capítulos e exercícios cadastrados no app, com
     importação de sumário e confirmação antes de remover.
-  - **Mapa de teoria (3.3)** — aba desabilitada "(em breve)".
+  - **Mapa de teoria (3.3)** ✓ — 31 tópicos com pré-requisitos, texto e exercícios; o resultado
+    dos exercícios atualiza o estado, e o usuário também marca à mão.
 - **Músicas** — cifra colada e conferida, troca de tom, base que toca, linha de baixo com levadas
   e versões, gravação tocada junto. Importação de arquivos ainda não existe (etapa 9).
 - **Ouvido** — graus, intervalos e progressões, com as confusões guardadas entre sessões.
@@ -148,6 +150,7 @@ quatro telas seguintes.
   arquivar), registro de sessões (BPM, duração, autoavaliação em estrelas, data com
   backdating, observação), listagem com filtro e exclusão, e **sugestão adaptativa** no
   topo (aparece também no topo da aba Exercícios do Progresso).
+- **Sessão guiada** — 20 minutos em 4 blocos, a partir do Início, registrada no Diário.
 - **Persistência** — SQLite local com fallback em memória pro modo web; migração
   versionada; regras de negócio em JS (testáveis com banco mockado).
 

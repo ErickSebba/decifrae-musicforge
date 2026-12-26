@@ -19,6 +19,19 @@ contínuo; antes disso, veja os commits.
 - Corrigido antes de aparecer: dispensar a sugestão de um nível do Tap dispensaria também a do
   Ditado, porque os dois usam o mesmo id.
 
+**6b a 6e, feito**
+- **Mapa:** 31 tópicos em 4 voltas. Passou em todos os exercícios do tópico: praticado. 90% em todos
+  e 3 tentativas em cada um: dominado. A ordem é sugestão; nada fica trancado. "Ligadura e síncope",
+  "Marcos e condução" e "Motivo, resposta e pausa" ainda não têm exercício: marcam-se à mão.
+- **Exercícios no braço:** 25. Erro ou "Mostrar" faz a pergunta não contar, mas ela continua até o
+  fim. Só a rodada completa entra no Progresso.
+- **Teoria:** posições de uma oitava com dedo, grau ou nota; 5 sequências; BPM ajustável; acorde do
+  tom sobre a escala; campo harmônico com sétimas.
+- **Sessão guiada:** 4 blocos de 5 minutos. O bloco não troca sozinho, para não cortar o exercício.
+- **Diário:** nota 4 ou 5 sobe 4 BPM, 1 ou 2 desce 4, até o alvo.
+- **Banco:** a migração 5 preenche o mapa uma vez com o que já foi praticado. Os 26 textos novos
+  entram na Central como não revisados, sem mexer nos 12 antigos.
+
 ## 5. Ouvido em contexto (2026-12-26)
 - **5a:** módulo "Ouvido". Graus sobre a tônica sustentada, respondidos no braço, em 5 conjuntos.
 - **5b:** intervalos subindo, descendo ou os dois. No erro toca a certa, a escolhida e a certa.

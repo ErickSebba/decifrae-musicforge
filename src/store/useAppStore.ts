@@ -1,6 +1,7 @@
 import { create } from "zustand";
 import type { Clef } from "../engine/rhythm-engine";
 import type { SongDraft } from "../engine/song-draft";
+import type { GuidedSession } from "../engine/guided-session";
 import type { TheoryTopicId } from "../data/theory-content-seed";
 import type { StaveDisplayMode } from "../components/RhythmStaff";
 
@@ -50,6 +51,9 @@ interface AppState {
   /** Tópico do mapa a mostrar aberto em Progresso. */
   mapTarget: string | null;
   setMapTarget: (topicId: string | null) => void;
+  /** Sessão guiada em andamento ou recém-terminada; não sobrevive ao fechar o app. */
+  guided: GuidedSession | null;
+  setGuided: (session: GuidedSession | null) => void;
   diaryPrefillExerciseId: string | null;
   setDiaryPrefillExerciseId: (id: string | null) => void;
   /** Sugestões dispensadas nesta sessão (chave `source:id`); não persiste — reaparece na próxima abertura. */
@@ -78,6 +82,8 @@ export const useAppStore = create<AppState>((set) => ({
   setTheoryTarget: (theoryTarget) => set({ theoryTarget }),
   mapTarget: null,
   setMapTarget: (mapTarget) => set({ mapTarget }),
+  guided: null,
+  setGuided: (guided) => set({ guided }),
   diaryPrefillExerciseId: null,
   setDiaryPrefillExerciseId: (diaryPrefillExerciseId) => set({ diaryPrefillExerciseId }),
   dismissedSuggestions: new Set<string>(),

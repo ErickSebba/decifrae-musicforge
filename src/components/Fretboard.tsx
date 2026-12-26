@@ -4,13 +4,22 @@ import { noteAtFret, parseNote, pitchClassName, pitchClassOf } from "../engine/n
 import { describeMark, type FretMark } from "../engine/chord-fretboard";
 import type { FretPosition } from "../engine/theory-tex";
 
+/** Um lugar marcado no braço; os outros lugares da mesma nota ficam como estão. */
+export interface FretSpot extends FretPosition {
+  label: string;
+  kind: FretMark["kind"] | "wrong";
+}
+
 export interface FretboardProps {
   /** Afinação grave→agudo (ex.: ['E1','A1','D2','G2']). O nº de cordas vem do tamanho do array. */
   tuning: string[];
   /** Quantos trastes exibir (além da corda solta). */
   fretCount?: number;
-  /** Mostrar o nome da nota em cada posição. */
-  showNoteNames?: boolean;
+  /**
+   * Nomes das notas: em todo lugar; só nas marcas ("marked"); ou "hidden", que também tira o nome
+   * do texto lido por leitor de tela, porque ali ele é a resposta do exercício.
+   */
+  names?: "all" | "marked" | "hidden";
   /** Nomes de nota a destacar (octave-agnostic), ex.: ['E','G']. Usado depois para escalas. */
   highlightedNotes?: string[];
   /**
@@ -25,6 +34,8 @@ export interface FretboardProps {
   marks?: readonly FretMark[];
   /** O que escrever nas posições de `marks`: a função ("T", "3") ou o nome da nota. */
   markText?: "role" | "note";
+  /** Lugares exatos marcados, cada um com o seu texto. */
+  spots?: readonly FretSpot[];
   /** Posição exata em uso: a nota escolhida ou a que soa. Ganha um anel. */
   current?: FretPosition | null;
   /**
@@ -52,11 +63,12 @@ const INLAY_FRETS = [3, 5, 7, 9, 12, 15, 17, 19, 21, 24];
 export function Fretboard({
   tuning,
   fretCount = 12,
-  showNoteNames = true,
+  names = "all",
   highlightedNotes = [],
   focusNote = null,
   marks,
   markText = "role",
+  spots = [],
   current = null,
   onNotePlayed,
   sound = true,
@@ -203,9 +215,14 @@ export function Fretboard({
           const name = pitchClassName(note);
           const pitchClass = pitchClassOf(name);
           const mark = markByClass?.get(pitchClass);
-          const highlighted = markByClass ? !!mark : highlightSet.has(pitchClass);
-          const focused = markByClass ? mark?.kind === "main" : highlighted && pitchClass === focusClass;
-          const text = !markByClass ? name : markText === "role" ? mark?.label : mark?.note;
+          const spot = spots.find((s) => s.stringIndex === i && s.fret === fret);
+          const kind = spot?.kind ?? mark?.kind;
+          const highlighted = markByClass || spot ? !!kind : highlightSet.has(pitchClass);
+          const focused = kind ? kind === "main" : highlighted && pitchClass === focusClass;
+          const text =
+            spot?.label ??
+            (markByClass ? (markText === "role" ? mark?.label : mark?.note) : names === "all" ? name : undefined);
+          const role = spot ? `, ${spot.label}` : mark ? `, ${describeMark(mark)}` : "";
           const cx = noteX(fret);
           const cy = stringY(i);
           const cellLeft = fret === 0 ? 0 : fretWireX(fret - 1);
@@ -220,10 +237,10 @@ export function Fretboard({
             <g
               key={`${i}-${fret}`}
               role="button"
-              aria-label={`${openNote} traste ${fret} — ${note}${mark ? `, ${describeMark(mark)}` : ""}`}
+              aria-label={`${openNote} traste ${fret}${names === "hidden" ? "" : ` — ${note}`}${role}`}
               tabIndex={tabStop.stringIndex === i && tabStop.fret === fret ? 0 : -1}
               data-pos={`${i}-${fret}`}
-              className={`fret-pos ${fret === 0 ? "fret-pos-open" : ""} ${focused ? "fret-pos-on fret-pos-root" : highlighted ? "fret-pos-on" : ""} ${mark?.kind === "optional" ? "fret-pos-optional" : ""} ${current?.stringIndex === i && current.fret === fret ? "fret-pos-current" : ""}`}
+              className={`fret-pos ${fret === 0 ? "fret-pos-open" : ""} ${focused ? "fret-pos-on fret-pos-root" : highlighted ? "fret-pos-on" : ""} ${kind === "optional" || kind === "wrong" ? `fret-pos-${kind}` : ""} ${current?.stringIndex === i && current.fret === fret ? "fret-pos-current" : ""}`}
               onClick={() => {
                 setCursor({ stringIndex: i, fret });
                 handlePlay();
@@ -245,7 +262,7 @@ export function Fretboard({
                 height={STRING_SPACING}
               />
               <circle className="fret-mark" cx={cx} cy={cy} r={NOTE_RADIUS} />
-              {showNoteNames && (
+              {text !== undefined && (
                 <text x={cx} y={cy + 1} textAnchor="middle" dominantBaseline="central">
                   {text}
                 </text>

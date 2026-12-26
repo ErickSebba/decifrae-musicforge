@@ -16,7 +16,7 @@ import {
 } from "../db/practice-diary";
 import { ignoreDbError } from "../db/failure";
 import { localDayString } from "../db/exercise-progress";
-import { groupSessionsByExercise, summarizeSessions } from "../engine/diary-stats";
+import { groupSessionsByExercise, suggestBpm, summarizeSessions } from "../engine/diary-stats";
 import { SuggestionsPanel } from "./SuggestionsPanel";
 import { Button, Icon } from "./ui";
 import { useAppStore } from "../store/useAppStore";
@@ -143,6 +143,11 @@ export function PracticeDiaryPanel() {
   const exerciseName = useMemo(
     () => new Map(exercises.map((e) => [e.id, e.name])),
     [exercises]
+  );
+
+  const bpmHint = suggestBpm(
+    sessionsByExercise.get(sessionDraft.exerciseId) ?? [],
+    exercises.find((e) => e.id === sessionDraft.exerciseId)?.targetBpm ?? null
   );
 
   const visibleSessions = filterExerciseId
@@ -461,6 +466,22 @@ export function PracticeDiaryPanel() {
                 />
               </div>
             </div>
+            {bpmHint && (
+              <p className="flex flex-wrap items-center gap-x-3 gap-y-1">
+                <span>
+                  Para hoje: <strong>{bpmHint.bpm} BPM</strong>. Na última vez foram {bpmHint.lastBpm} BPM
+                  {bpmHint.lastRating === null
+                    ? ", sem avaliação."
+                    : `, com ${bpmHint.lastRating} de ${RATING_MAX} estrelas.`}
+                </span>
+                <Button
+                  size="small"
+                  onClick={() => setSessionDraft({ ...sessionDraft, bpm: String(bpmHint.bpm) })}
+                >
+                  Usar {bpmHint.bpm} BPM
+                </Button>
+              </p>
+            )}
             <label className="field-label">
               Observação
               <textarea

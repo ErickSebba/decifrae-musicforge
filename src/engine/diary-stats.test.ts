@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { groupSessionsByExercise, summarizeSessions } from "./diary-stats";
+import { groupSessionsByExercise, suggestBpm, summarizeSessions } from "./diary-stats";
 import { RECENT_SESSIONS } from "./practice-suggestion";
 
 function session(overrides: Partial<{
@@ -69,5 +69,26 @@ describe("groupSessionsByExercise", () => {
     expect(grouped.get("a")).toHaveLength(2);
     expect(grouped.get("b")).toHaveLength(1);
     expect(grouped.has("c")).toBe(false);
+  });
+});
+
+describe("suggestBpm", () => {
+  const last = (bpm: number | null, rating: number | null) => [{ bpm, rating }, { bpm: 60, rating: 5 }];
+
+  it("nota boa sobe 4, ruim desce 4, no meio ou sem nota mantém", () => {
+    expect(suggestBpm(last(80, 4), null)?.bpm).toBe(84);
+    expect(suggestBpm(last(80, 2), null)?.bpm).toBe(76);
+    expect(suggestBpm(last(80, 3), null)?.bpm).toBe(80);
+    expect(suggestBpm(last(80, null), null)?.bpm).toBe(80);
+  });
+
+  it("não passa do alvo, nem puxa para baixo quem já passou", () => {
+    expect(suggestBpm(last(98, 5), 100)?.bpm).toBe(100);
+    expect(suggestBpm(last(110, 5), 100)?.bpm).toBe(110);
+  });
+
+  it("usa a última sessão com BPM; sem nenhuma, não sugere", () => {
+    expect(suggestBpm(last(null, 1), null)).toMatchObject({ bpm: 64, lastBpm: 60 });
+    expect(suggestBpm([], 100)).toBeNull();
   });
 });

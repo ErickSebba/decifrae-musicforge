@@ -9,6 +9,11 @@ import {
 import { ignoreDbError } from "../db/failure";
 import { getLevelProgress } from "../db/level-progress";
 import { getSessions, type PracticeSession } from "../db/practice-diary";
+import { getConfusions } from "../db/ear-confusions";
+import { getTheoryMapProgress } from "../db/theory-map-progress";
+import { earExerciseId, suggestedSet } from "../engine/ear-training";
+import { BLOCK_MINUTES, planBlocks, startGuided } from "../engine/guided-session";
+import { useOpenExercise } from "../hooks/useOpenExercise";
 import { formatMinutes, nextLevelIndex, summarizeWeek } from "../engine/home-summary";
 import { CURATED_LEVELS, type ProgressRecord } from "../engine/levels";
 import { useAppStore, type ModuleId } from "../store/useAppStore";
@@ -75,6 +80,27 @@ export function Home() {
     setActiveModule("reading");
   };
 
+  const guided = useAppStore((s) => s.guided);
+  const setGuided = useAppStore((s) => s.setGuided);
+  const openExercise = useOpenExercise();
+  const [planning, setPlanning] = useState(false);
+  const beginGuided = async (levels: ProgressRecord[]) => {
+    setPlanning(true);
+    try {
+      const [nodes, confusions] = await Promise.all([getTheoryMapProgress(), getConfusions()]);
+      const blocks = planBlocks(
+        new Map(nodes.map((n) => [n.nodeId, n.status])),
+        levels,
+        earExerciseId("degrees", suggestedSet("degrees", confusions))
+      );
+      setGuided(startGuided(blocks, Date.now()));
+      openExercise(blocks[0].exercise!.kind, blocks[0].exercise!.id);
+    } catch (error) {
+      ignoreDbError(error);
+      setPlanning(false);
+    }
+  };
+
   const nextIndex = data ? nextLevelIndex(LEVEL_ORDER, data.levels) : null;
   const next = nextIndex === null ? null : CURATED_LEVELS[nextIndex];
   const record = next && data?.levels.find((p) => p.levelId === next.id);
@@ -121,6 +147,20 @@ export function Home() {
               {record ? "Continuar" : "Começar"}
             </Button>
           </section>
+
+          {!guided && (
+            <section className="panel flex flex-wrap items-center gap-x-8 gap-y-3 px-6 py-4" aria-label="Sessão guiada">
+              <div className="min-w-64 flex-1">
+                <h3 className="text-lg font-semibold">Sessão guiada de {4 * BLOCK_MINUTES} minutos</h3>
+                <p className="text-fg-soft">
+                  Braço, ritmo, ouvido e uma música sua, {BLOCK_MINUTES} minutos cada.
+                </p>
+              </div>
+              <Button look="solid" disabled={planning} onClick={() => void beginGuided(data.levels)}>
+                Começar sessão
+              </Button>
+            </section>
+          )}
 
           <div className="grid items-start gap-x-10 gap-y-6 lg:grid-cols-[1fr_20rem]">
             <SuggestionsPanel limit={2} hideKey={next ? `app:tap:${next.id}` : undefined} />

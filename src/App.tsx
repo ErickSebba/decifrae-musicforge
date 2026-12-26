@@ -1,5 +1,6 @@
 import { useState, type ComponentType } from "react";
 import { DbFailureNotice } from "./components/DbFailureNotice";
+import { GuidedBar } from "./components/GuidedBar";
 import { Icon, type IconName } from "./components/ui";
 import { useAppStore, type ModuleId } from "./store/useAppStore";
 import { Home } from "./pages/Home";
@@ -34,6 +35,7 @@ export default function App() {
   const { activeModule, setActiveModule } = useAppStore();
   const Page = PAGES[activeModule];
   const [reloads, setReloads] = useState(0); // muda a key → remonta a página e relê o banco
+  const reload = () => setReloads((n) => n + 1);
 
   return (
     <div className="flex h-full">
@@ -59,7 +61,9 @@ export default function App() {
       </nav>
 
       <div className="flex min-w-0 flex-1 flex-col">
-        <DbFailureNotice onReload={() => setReloads((n) => n + 1)} />
+        <DbFailureNotice onReload={reload} />
+        {/* Remontar faz a página ler o alvo mesmo quando o bloco abre no módulo já aberto. */}
+        <GuidedBar onOpen={reload} />
 
         {/* key: cada módulo abre do topo. relative: prende os textos sr-only, que são absolutos;
             soltos, criavam uma segunda barra de rolagem na janela. */}

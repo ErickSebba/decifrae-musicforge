@@ -108,7 +108,7 @@ const chordQuestion = (rng: Rng, endings: readonly string[], prefix = "Toque as 
 const DRILLS: Drill[] = [
   {
     id: "notas-braco",
-    label: "Notas no braço",
+    label: "Achar a nota",
     hint: "Ache a nota na corda pedida, sem os nomes na tela.",
     count: 10,
     hideNames: true,

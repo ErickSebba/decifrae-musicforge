@@ -14,8 +14,12 @@ quando ele responder. Marque o item ao conferir.
 - [ ] **Levadas:** as 12 soam bem? Alguma que você usa na igreja faz falta?
 - [ ] **Ouvido:** a tônica grave se ouve bem na sua caixa de som, e a nota por cima fica clara?
 - [ ] **Ouvido:** a comparação depois do erro (certa, escolhida, certa) ajuda, ou é rápida demais?
+- [ ] **Posições:** a digitação sugerida (dedo e casa) é confortável no seu baixo?
 
 ## Gosto
+- [ ] **Sessão guiada:** 4 blocos de 5 minutos servem? A ordem (braço, ritmo, ouvido, música) está boa?
+- [ ] **Mapa:** os textos curtos estão claros? Os 26 novos esperam sua revisão na Central de Conteúdo.
+- [ ] **Exercícios no braço:** o número de perguntas (5 a 10) está bom?
 - [ ] **Ouvido:** 20 perguntas é um bom tamanho? A tônica deve mudar mais ou menos vezes?
 - [ ] **Linha:** escrever clicando no braço é rápido o bastante?
 - [ ] **Músicas:** o traço que liga sílabas separadas por um acorde ("n—a rua") está bom de ler?
@@ -30,6 +34,10 @@ quando ele responder. Marque o item ao conferir.
 | Sair do Ouvido no meio da sessão deve perguntar antes? | Não pergunta: a sessão se perde, mas as confusões ficam |
 | Voltar a uma música aberta deve abrir no modo em que você estava? | Não: abre em Conferir |
 | As músicas usam muito 6/8? | A base toca 6/8; a leitura fica na etapa 8 |
+| Quando um tópico vira "Dominado"? | 90% em todos os exercícios dele e 3 tentativas em cada um |
+| O app deve sugerir quanto subir o BPM? | Sim: 4 BPM para cima ou para baixo, conforme a última nota |
+| A sessão guiada deve trocar de bloco sozinha? | Não: só avisa que o tempo acabou |
 
 ## Limites conhecidos
+- Fechar o app no meio da sessão guiada encerra a sessão sem registrar.
 - Com cifra gigante (2.880 acordes), digitar no título fica lento. Uma cifra comum não chega perto.

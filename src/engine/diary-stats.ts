@@ -53,6 +53,34 @@ export function summarizeSessions(sessions: SessionLike[]): SessionSummary {
   return { count: sessions.length, maxBpm, avgRatingRecent, lastPracticedOn };
 }
 
+const BPM_STEP = 4;
+const GOOD_RATING = 4;
+const LOW_RATING = 2;
+
+export interface BpmHint {
+  bpm: number;
+  /** De onde veio: BPM e nota da última sessão. */
+  lastBpm: number;
+  lastRating: number | null;
+}
+
+/**
+ * BPM para a próxima sessão: a última foi boa, sobe um pouco (até o alvo); foi ruim, desce; sem
+ * nota ou no meio, mantém. `sessions` é de um exercício só, da mais recente para a mais antiga.
+ */
+export function suggestBpm(
+  sessions: Pick<SessionLike, "bpm" | "rating">[],
+  targetBpm: number | null
+): BpmHint | null {
+  const last = sessions.find((s) => s.bpm !== null);
+  if (!last || last.bpm === null) return null;
+  const { bpm: lastBpm, rating: lastRating } = last;
+  const step = lastRating === null ? 0 : lastRating >= GOOD_RATING ? BPM_STEP : lastRating <= LOW_RATING ? -BPM_STEP : 0;
+  // Quem já passou do alvo mantém o que toca: o alvo limita a subida, não puxa para baixo.
+  const ceiling = targetBpm === null ? Infinity : Math.max(targetBpm, lastBpm);
+  return { bpm: Math.max(1, Math.min(lastBpm + step, ceiling)), lastBpm, lastRating };
+}
+
 /** Agrupa sessões por exercício (pro resumo por card). */
 export function groupSessionsByExercise<T extends { exerciseId: string }>(
   sessions: T[]

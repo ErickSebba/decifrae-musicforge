@@ -240,3 +240,63 @@ describe("nota escolhida no braço", () => {
     await screen.findByText(/Modo Lócrio/, { selector: "h4" });
   });
 });
+
+describe("posições, graus e acordes no braço", () => {
+  const press = (name: string | RegExp) => fireEvent.click(screen.getByRole("button", { name }));
+  const notation = () => screen.getByTestId("notation").textContent ?? "";
+  const place = (name: RegExp) => screen.getByRole("button", { name });
+
+  it("posição: pauta com a oitava completa, dedos no braço e sequência tocada inteira", () => {
+    render(<TheoryAndScales />);
+    press("Posição");
+    fireEvent.change(screen.getByLabelText("Posição"), { target: { value: "0" } });
+    press("Dedos");
+    expect(notation()).toContain("\\ts 4 4");
+    const marked = screen.getAllByRole("button", { name: /^[EADG]\d traste \d+ — .+, [0-4]$/ });
+    expect(marked).toHaveLength(8);
+
+    fireEvent.change(screen.getByLabelText("Sequência"), { target: { value: "upDown" } });
+    press("Tocar");
+    expect(playTone).toHaveBeenCalledTimes(15);
+  });
+
+  it("graus na escala inteira; dedos só existem em posição", () => {
+    render(<TheoryAndScales />);
+    press("Graus");
+    expect(place(/^A1 traste 7 /)).toHaveTextContent("3");
+    expect(screen.queryByRole("button", { name: "Dedos" })).not.toBeInTheDocument();
+  });
+
+  it("acorde do tom: notas do acorde e da escala, com sétima quando pedida", () => {
+    render(<TheoryAndScales />);
+    press("Acorde do tom");
+    press("Com sétima");
+    fireEvent.change(screen.getByLabelText("Acorde"), { target: { value: "5" } });
+    expect(screen.getByRole("option", { name: "V7: G7" })).toBeInTheDocument();
+    press("Graus");
+    expect(place(/^A1 traste 8 /)).toHaveTextContent("♭7"); // F sobre G7
+    expect(place(/^A1 traste 4 /)).toHaveTextContent(""); // C#: fora do tom
+    // Escala sem campo harmônico: volta à escala inteira.
+    fireEvent.change(screen.getByLabelText(/Tipo/), { target: { value: "blues" } });
+    expect(place(/^Acorde do tom$/)).toBeDisabled();
+    expect(place(/^Escala inteira$/)).toHaveAttribute("aria-pressed", "true");
+  });
+
+  it("andamento muda a pauta e o som", () => {
+    render(<TheoryAndScales />);
+    press("Diminuir 5 BPM");
+    expect(notation()).toContain("\\tempo 85");
+  });
+
+  it("alvo do mapa abre a escala ou o exercício, e é consumido", () => {
+    useAppStore.setState({ theoryTarget: { scale: "dorian" } });
+    const first = render(<TheoryAndScales />);
+    expect(screen.getByLabelText(/Tipo/)).toHaveValue("dorian");
+    expect(useAppStore.getState().theoryTarget).toBeNull();
+    first.unmount();
+
+    useAppStore.setState({ theoryTarget: { drill: "cerco" } });
+    render(<TheoryAndScales />);
+    expect(screen.getByLabelText("Exercício")).toHaveValue("cerco");
+  });
+});
