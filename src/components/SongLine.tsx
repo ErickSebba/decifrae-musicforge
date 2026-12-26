@@ -81,7 +81,7 @@ export function SongLine({ draft, onLines }: { draft: SongDraft; onLines: (lines
   const section = chart[chosen];
   const [cursor, setCursor] = useState<LineCursor>(START);
   const [figure, setFigure] = useState<FigureId>("seminima");
-  const [lock, setLock] = useState<Lock>("none");
+  const [lockChoice, setLock] = useState<Lock>("none");
   const [past, setPast] = useState<{ lines: BassLine[]; section: number; cursor: LineCursor }[]>([]);
   const [bpm, setBpm] = useState(() => studyBpm(draft));
   const [loop, setLoop] = useState(true);
@@ -92,6 +92,8 @@ export function SongLine({ draft, onLines }: { draft: SongDraft; onLines: (lines
   const line = activeLine(lines, chosen);
   const written = useMemo(() => (line ? barsAt(line, transpose, BASS_4_STRING) : []), [line, transpose]);
   const bars = useMemo(() => fitBars(written, ts), [written, ts]);
+  // Sem notas não há o que travar.
+  const lock: Lock = isEmptyLine(bars) ? "none" : lockChoice;
 
   const chords = useMemo(() => lineChords(section), [section]);
   const after = chart.slice(chosen + 1).find((s) => s.chords.length > 0)?.chords[0].placed.chord ?? null;
@@ -137,7 +139,8 @@ export function SongLine({ draft, onLines }: { draft: SongDraft; onLines: (lines
     const last = past[past.length - 1];
     onLines(last.lines);
     setPast(past.slice(0, -1));
-    if (last.section !== chosen) setLock("none");
+    const back = activeLine(last.lines, last.section);
+    if (last.section !== chosen || !back || isEmptyLine(back.bars)) setLock("none");
     setChosen(last.section);
     setCursor(last.cursor);
   };
@@ -181,6 +184,7 @@ export function SongLine({ draft, onLines }: { draft: SongDraft; onLines: (lines
   const write = (chosenFigure: FigureId, note: { midi: number; string: number } | null) => {
     const result = writeStep(bars, at, chosenFigure, note, ts, count);
     if (!result) return;
+    setLock("none"); // a trava de antes de esvaziar a seção não volta sozinha
     store(result.bars);
     setCursor(result.cursor);
   };
@@ -370,7 +374,7 @@ export function SongLine({ draft, onLines }: { draft: SongDraft; onLines: (lines
               </Button>
             </>
           )}
-          {stray.map((l) => (
+          {stray.map((l, i) => (
             <Button
               key={l.id}
               size="small"
@@ -386,7 +390,7 @@ export function SongLine({ draft, onLines }: { draft: SongDraft; onLines: (lines
                 )
               }
             >
-              Trazer linha de seção apagada
+              Trazer linha de seção apagada{stray.length > 1 && ` (${i + 1}, ${l.name})`}
             </Button>
           ))}
         </div>

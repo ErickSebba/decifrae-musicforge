@@ -159,3 +159,14 @@ describe("generateBar — regras e blindagens", () => {
     }
   });
 });
+
+describe("figura que o nível ensina", () => {
+  it.each(CURATED_LEVELS.filter((l) => l.focus))("$name: aparece até em um compasso só", (level) => {
+    const { beats, rest } = FIGURES[level.focus!];
+    for (let seed = 1; seed <= 200; seed++) {
+      const pass = generateLevelPass({ ...level, structure: { type: "through", bars: 1 } }, mulberry32(seed));
+      expect(pass.some((ev) => ev.beats === beats && !!ev.rest === !!rest)).toBe(true);
+      expect(pass.reduce((sum, ev) => sum + ev.beats, 0)).toBe(4);
+    }
+  });
+});

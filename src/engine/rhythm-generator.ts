@@ -144,6 +144,15 @@ export function generateBar(
  * de ler, como no comportamento dos níveis curados.
  */
 export function generateLevelPass(level: TapLevel, rng: Rng = Math.random): RhythmEvent[] {
+  let pass = drawPass(level, rng);
+  if (!level.focus) return pass;
+  const { beats, rest } = FIGURES[level.focus];
+  const taught = (ev: RhythmEvent) => ev.beats === beats && !!ev.rest === !!rest;
+  for (let i = 0; i < MAX_BAR_ATTEMPTS && !pass.some(taught); i++) pass = drawPass(level, rng);
+  return pass;
+}
+
+function drawPass(level: TapLevel, rng: Rng): RhythmEvent[] {
   const events: RhythmEvent[] = [];
   let previous: RhythmEvent[] | undefined;
   for (let i = 0; i < level.structure.bars; i++) {

@@ -84,6 +84,17 @@ describe("editor da linha", () => {
     expect(labels(1)).toEqual(["Escrever no compasso 1"]);
   });
 
+  it("desfazer até esvaziar a seção solta a trava", async () => {
+    await open();
+    fret("E1", 3);
+    click("Travar ritmo");
+    click("Desfazer");
+    expect(button("Livre")).toHaveAttribute("aria-pressed", "true");
+    fret("E1", 3);
+    fret("A1", 5);
+    expect(labels(1).slice(0, 2)).toEqual(["G, semínima, tônica", "D, semínima, 5"]);
+  });
+
   it("mudar para 3/4 encurta os compassos na tela; voltar a 4/4 traz a linha inteira", async () => {
     await open();
     click("mínima");

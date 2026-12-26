@@ -57,7 +57,7 @@ describe("sessão", () => {
     let session = startSession("degrees", ITEMS, [], 20, () => 0); // sorteia sempre o primeiro permitido
     expect(session.asked).toEqual(["1"]);
     session = answer(session, "5");
-    const rng = () => 0.99;
+    const rng = () => 0; // sozinho, o sorteio repetiria o item 1
     for (let i = 0; i < 4; i++) {
       session = ask(session, [], rng);
       session = answer(session, session.asked[session.asked.length - 1]);

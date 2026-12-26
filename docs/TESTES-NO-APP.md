@@ -217,7 +217,9 @@ Antes: `cifra.txt` salva, em G, 4/4. Modo "Linha", seção Intro.
 | K10 | Seção com acorde de passagem ("D9 ( D4  D )") e levada "Respiro" | A nota entra junto com cada acorde |
 | K11 | Compasso 3/4 e 6/8: aplicar as levadas | Lista própria de cada compasso; compassos cheios |
 | K12 | Apagar no texto (Conferir) uma seção que tem linha; voltar a Linha | Botão "Trazer linha de seção apagada" devolve a linha |
-| K13 | Colar `[Verso]` e `D#  G#m` e abrir Estudar e Linha | Nada quebra; a 3ª de D# aparece no braço |
+| K13 | Colar `[Verso]` e `D#  G#m`, abrir Estudar e Linha e aplicar uma levada | Nada quebra; a 3ª de D# aparece no braço; a partitura aparece |
+| K14 | Ditado, níveis 7 e 8: "Novo ritmo" várias vezes | Sempre aparece a pausa de colcheia (7) ou a semínima pontuada (8) |
+| K15 | Seção vazia: levada, "Travar ritmo", "Desfazer" | Volta para "Livre" e o braço escreve |
 
 ### L. Ouvido em contexto (etapa 5)
 Antes: `cifra.txt` salva. Módulo "Ouvido". O agente não ouve: a resposta certa aparece depois de responder.
@@ -250,3 +252,4 @@ O verificador acrescenta uma linha por rodada.
 | 2026-12-26 | sem commit (sobre 59dad74) | 1b-2 | A1–A5, B1–B3, C1–C6, D1–D3, E1–E4, F1–F18 e uso livre | 38 de 39 passaram. A3 falhou: segunda barra de rolagem em Diário e Progresso. Uso livre em Músicas: texto em edição se perde sem aviso; linha com "N.C." perde os acordes; salvamento lento pode duplicar. Não aprovada ainda |
 | 2026-12-26 | sem commit na abertura; 5cdbaf2 e posteriores ao fim | 1b-2 (rodada 2) | A1–A6, C4, F1–F23 e uso livre | 27 de 30 passaram. A1, A2 e C4 falharam: pauta em branco na versão compilada. Uso livre: acorde com anotação vira letra; "(Bis)" vira acorde; aviso de falha continua após sair da tela. `npm run app:teste` não abre (aspas). Não aprovada |
 | 2026-12-26 | 167311b (falhas 1 e 4 repetidas em 4bf8d77) | 1c, 2 e 3 | G1–G12, H1–H12, I1–I16, J1–J8, A1, A2, C4, F11, F12, F24, F25 e uso livre | 53 de 55 passaram. I14 falhou: linha estoura os compassos em 3/4 e 6/8. I9 falhou em 800×600: a pauta não fica visível tocando. Uso livre: reordenar seções troca as linhas de lugar; "Desfazer" age em outra seção; arquivo não-áudio substitui a gravação; linha de seção apagada não volta. Não aprovada |
+| 2026-12-26 | 3eabf6a | 4 e 5 | K1–K13, L1–L16, I9, I14, I17–I20, J9, A1, A2, C4, F24, F25, H e uso livre | 40 de 42 passaram. K13 falhou: partitura em branco em tom de D# ou G#. K1 falhou: nível 8 sai muitas vezes sem semínima pontuada. Uso livre: trava da linha fica presa em seção vazia. Etapa 4 não aprovada; etapa 5 aprovada |

@@ -116,7 +116,10 @@ export function ask(session: EarSession, confusions: readonly Confusion[], rng: 
     const at = session.opening.indexOf(first);
     return { ...session, asked: [...asked, first], opening: session.opening.filter((_, i) => i !== at) };
   }
-  const pool = items.filter(allowed);
+  // O que acabou de ser errado espera a vez de voltar, em vez de cair na pergunta seguinte.
+  const waiting = (item: string) => session.retries.some((r) => r.item === item);
+  const free = items.filter((item) => allowed(item) && !waiting(item));
+  const pool = free.length > 0 ? free : items.filter(allowed);
   const weights = pool.map((item) => {
     const confused = confusions
       .filter((c) => c.mode === mode && (c.expected === item || c.answered === item))

@@ -13,7 +13,8 @@ contínuo; antes disso, veja os commits.
   diminui o peso, mas não o do que foi errado na mesma sessão. Sessão encerrada antes do fim não
   entra no Progresso. A aprovação é com 80%.
 - **Banco:** tabela nova `ear_confusions`.
-- **Verificação:** pendente (testes L).
+- **Verificação (agente):** 16 de 16. Aprovada.
+- **Ajustado depois:** "um trítono"; item errado não cai mais na pergunta seguinte.
 
 ## 4. Levada e tríade (2026-12-26)
 - **4a:** semínima pontuada e pausa de colcheia no Tap (níveis 7 e 8), no Ditado, no editor de
@@ -24,7 +25,11 @@ contínuo; antes disso, veja os commits.
 - **Escolhas:** a levada vale para a seção inteira; troca de acorde no meio de uma figura corta a
   figura. Trocar uma nota mantém a duração dela.
 - **Defeito antigo corrigido:** um acorde de D# (3ª = F##) quebrava a tela de Estudar.
-- **Verificação:** pendente (testes K).
+- **Verificação (agente):** 11 de 13. Não aprovada.
+- **Corrigido:** partitura em branco nos tons de D# e G# maiores; níveis 7 e 8 que às vezes saíam sem
+  a figura que ensinam; trava que ficava presa em seção vazia.
+- **Reverificação:** a partitura foi vista no navegador em 7 tons raros; as outras duas têm teste
+  automático. Falta rever as três no app instalado.
 
 ## 3. Linha simples (2026-12-26)
 - **3a:** modo "Linha" na música: escreve pelo braço, compasso a compasso, em partitura, tablatura
@@ -41,7 +46,7 @@ contínuo; antes disso, veja os commits.
   6/8; "Desfazer" mexia em outra seção sem mostrar; arquivo que não é áudio apagava a gravação
   boa; tocando em 800×600, a tela voltava para a grade. A linha de seção apagada já volta desde a
   etapa 4.
-- **Reverificação:** pendente (I9, I14, I17 a I20, J9).
+- **Reverificação (agente):** as 7 passaram. Aprovada.
 
 ## 2. Base que toca (2026-12-26)
 - **Feito:** 2a, sons de acorde, baixo e bateria; 2b, contagem, andamento, trecho e repetição, em

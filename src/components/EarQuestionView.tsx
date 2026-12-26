@@ -111,7 +111,7 @@ export function EarQuestionView({
       </div>
       {question.mode === "intervals" && done && (
         <p className="text-fg-soft">
-          As duas notas {question.direction === "up" ? "subiram" : "desceram"} uma {describeItem(question, question.item)}.
+          As duas notas {question.direction === "up" ? "subiram" : "desceram"} {question.item === "6" ? "um" : "uma"} {describeItem(question, question.item)}.
         </p>
       )}
     </div>

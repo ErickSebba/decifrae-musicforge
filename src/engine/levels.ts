@@ -23,6 +23,8 @@ export interface TapLevel {
   name: string;
   /** Figuras permitidas — insumo do gerador (labels de UI em FIGURE_LABELS). */
   vocabulary: FigureId[];
+  /** Figura que o nível ensina: aparece em todo trecho sorteado. */
+  focus?: FigureId;
   /** Compassos simples por enquanto (4/4, 3/4); compostos ficam pra 3c-2. */
   timeSignature: TimeSignature;
   suggestedBpm: number;
@@ -184,6 +186,7 @@ export const CURATED_LEVELS: TapLevel[] = [
     id: "l7-pausa-colcheia",
     name: "Pausa de colcheia",
     vocabulary: ["seminima", "colcheia", "pausa-colcheia"],
+    focus: "pausa-colcheia",
     timeSignature: TS_4_4,
     suggestedBpm: 60,
     structure: { type: "loop", bars: 2, repeats: 2 },
@@ -193,6 +196,7 @@ export const CURATED_LEVELS: TapLevel[] = [
     id: "l8-pontuada",
     name: "Semínima pontuada",
     vocabulary: ["seminima", "minima", "colcheia", "seminima-pontuada"],
+    focus: "seminima-pontuada",
     timeSignature: TS_4_4,
     suggestedBpm: 60,
     structure: { type: "loop", bars: 2, repeats: 2 },

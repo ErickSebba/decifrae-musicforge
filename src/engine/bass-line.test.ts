@@ -84,6 +84,15 @@ describe("tom", () => {
   });
 });
 
+describe("armadura", () => {
+  const signature = (key: string) =>
+    /\\ks (\S+)/.exec(lineToTex([], { ts: { count: 4, unit: 4 }, count: 1, clef: "F", tempo: 80, key, tuning: BASS_4_STRING, chords: [] }))![1];
+  it("tom maior sem armadura usa o que soa igual", () => {
+    expect(["D#", "G#", "A#", "E#", "Fb"].map(signature)).toEqual(["Eb", "Ab", "Bb", "F", "E"]);
+    expect(["D", "C#", "Gb", "Em", "G#m", "D#m", "Dbm", "Gbm"].map(signature)).toEqual(["D", "C#", "Gb", "G", "B", "F#", "E", "A"]);
+  });
+});
+
 describe("linha escrita em outro compasso", () => {
   const step = (figure: LineBar[number]["figure"], midi: number) => ({ figure, midi, string: 0 });
   const bars: LineBar[] = [[step("minima", 31), step("seminima", 38), step("seminima", 37)], [step("semibreve", 38)], []];
