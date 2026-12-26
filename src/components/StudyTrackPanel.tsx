@@ -117,6 +117,47 @@ function IconBtn({
   );
 }
 
+const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
+
+/** Confirmação na própria linha (mesmo padrão do Diário) — remover apaga em cascata. */
+function ConfirmRemove({
+  message,
+  onConfirm,
+  onCancel,
+}: {
+  message: string;
+  onConfirm: () => void;
+  onCancel: () => void;
+}) {
+  return (
+    <span className="flex gap-2 items-center flex-wrap">
+      <span className="text-xs" style={{ color: "var(--color-text-muted)" }}>
+        {message}
+      </span>
+      <button
+        onClick={(e) => {
+          e.currentTarget.blur();
+          onConfirm();
+        }}
+        className="text-xs px-2 py-0.5 rounded"
+        style={{ color: "var(--color-accent-pink)", border: "1px solid var(--color-accent-pink)" }}
+      >
+        Sim
+      </button>
+      <button
+        onClick={(e) => {
+          e.currentTarget.blur();
+          onCancel();
+        }}
+        className="text-xs px-2 py-0.5 rounded"
+        style={{ color: "var(--color-text-muted)", border: "1px solid var(--color-border)" }}
+      >
+        Não
+      </button>
+    </span>
+  );
+}
+
 const inputStyle = {
   background: "var(--color-bg-primary)",
   color: "var(--color-text-primary)",
@@ -146,6 +187,7 @@ export function StudyTrackPanel() {
   const [importText, setImportText] = useState<Record<string, string>>({}); // bookId → textarea
   const [importOpen, setImportOpen] = useState<Set<string>>(new Set());
   const [error, setError] = useState("");
+  const [confirmRemove, setConfirmRemove] = useState<EditKey | null>(null);
 
   async function loadAll() {
     const bs = await getStudyBooks();
@@ -201,6 +243,15 @@ export function StudyTrackPanel() {
     );
   const bookStatus = (b: StudyBook): StudyStatus =>
     deriveBookStatus((chaptersByBook.get(b.id) ?? []).map(chapterStatus));
+
+  const removeBookMessage = (b: StudyBook): string => {
+    const chs = chaptersByBook.get(b.id) ?? [];
+    if (chs.length === 0) return `Remover "${b.title}"?`;
+    const exCount = chs.reduce((n, c) => n + (exercisesByChapter.get(c.id) ?? []).length, 0);
+    const chText = plural(chs.length, "capítulo", "capítulos");
+    const exText = plural(exCount, "exercício", "exercícios");
+    return `Remover "${b.title}", ${chText} e ${exText}?`;
+  };
 
   const toggle = (set: Set<string>, id: string): Set<string> => {
     const next = new Set(set);
@@ -330,12 +381,23 @@ export function StudyTrackPanel() {
                   )}
                   <StatusPill status={bookStatus(book)} />
                 </div>
-                <div className="flex items-center gap-1">
-                  <IconBtn label="✎" title="Renomear livro" onClick={() => startEdit(`b:${book.id}`, book.title)} />
-                  <IconBtn label="↑" title="Mover para cima" onClick={() => void run(() => moveBook(book.id, "up"))} />
-                  <IconBtn label="↓" title="Mover para baixo" onClick={() => void run(() => moveBook(book.id, "down"))} />
-                  <IconBtn label="🗑" title="Remover livro" onClick={() => void run(() => deleteBook(book.id))} />
-                </div>
+                {confirmRemove === `b:${book.id}` ? (
+                  <ConfirmRemove
+                    message={removeBookMessage(book)}
+                    onConfirm={() => {
+                      setConfirmRemove(null);
+                      void run(() => deleteBook(book.id));
+                    }}
+                    onCancel={() => setConfirmRemove(null)}
+                  />
+                ) : (
+                  <div className="flex items-center gap-1">
+                    <IconBtn label="✎" title="Renomear livro" onClick={() => startEdit(`b:${book.id}`, book.title)} />
+                    <IconBtn label="↑" title="Mover para cima" onClick={() => void run(() => moveBook(book.id, "up"))} />
+                    <IconBtn label="↓" title="Mover para baixo" onClick={() => void run(() => moveBook(book.id, "down"))} />
+                    <IconBtn label="🗑" title="Remover livro" onClick={() => setConfirmRemove(`b:${book.id}`)} />
+                  </div>
+                )}
               </div>
 
               {isOpen && (
@@ -464,12 +526,31 @@ export function StudyTrackPanel() {
                                 />
                               )}
                             </div>
-                            <div className="flex items-center gap-1">
-                              <IconBtn label="✎" title="Renomear capítulo" onClick={() => startEdit(`c:${ch.id}`, ch.title)} />
-                              <IconBtn label="↑" title="Mover para cima" onClick={() => void run(() => moveChapter(ch.id, "up"))} />
-                              <IconBtn label="↓" title="Mover para baixo" onClick={() => void run(() => moveChapter(ch.id, "down"))} />
-                              <IconBtn label="🗑" title="Remover capítulo" onClick={() => void run(() => removeChapter(ch.id))} />
-                            </div>
+                            {confirmRemove === `c:${ch.id}` ? (
+                              <ConfirmRemove
+                                message={`Remover "${ch.title}" e ${plural(exercises.length, "exercício", "exercícios")}?`}
+                                onConfirm={() => {
+                                  setConfirmRemove(null);
+                                  void run(() => removeChapter(ch.id));
+                                }}
+                                onCancel={() => setConfirmRemove(null)}
+                              />
+                            ) : (
+                              <div className="flex items-center gap-1">
+                                <IconBtn label="✎" title="Renomear capítulo" onClick={() => startEdit(`c:${ch.id}`, ch.title)} />
+                                <IconBtn label="↑" title="Mover para cima" onClick={() => void run(() => moveChapter(ch.id, "up"))} />
+                                <IconBtn label="↓" title="Mover para baixo" onClick={() => void run(() => moveChapter(ch.id, "down"))} />
+                                <IconBtn
+                                  label="🗑"
+                                  title="Remover capítulo"
+                                  onClick={() => {
+                                    // Capítulo vazio não perde nada além do título: remove direto.
+                                    if (exercises.length > 0) setConfirmRemove(`c:${ch.id}`);
+                                    else void run(() => removeChapter(ch.id));
+                                  }}
+                                />
+                              </div>
+                            )}
                           </div>
 
                           {chOpen && (
