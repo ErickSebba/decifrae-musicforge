@@ -5,6 +5,9 @@ import { Notation } from "../components/Notation";
 import { TapMode } from "../components/TapMode";
 import { TimedNoteMode } from "../components/TimedNoteMode";
 import { DictationMode } from "../components/DictationMode";
+import { AnswerKeys } from "../components/AnswerKeys";
+import { LevelPath } from "../components/LevelPath";
+import { Button, Deck, Segmented } from "../components/ui";
 import {
   CURATED_LEVELS,
   deriveUnlockedLevels,
@@ -22,19 +25,32 @@ import {
   soundingOctave,
 } from "../engine/reading-engine";
 
-const MODES: { id: string; label: string; enabled: boolean }[] = [
-  { id: "free", label: "Livre", enabled: true },
-  { id: "tap", label: "Tap", enabled: true },
-  { id: "timed", label: "Cronometrado", enabled: true },
-  { id: "dictation", label: "Ditado", enabled: true },
+const MODES = [
+  { id: "free", label: "Livre" },
+  { id: "tap", label: "Tap" },
+  { id: "timed", label: "Cronometrado" },
+  { id: "dictation", label: "Ditado" },
+] as const;
+
+const CLEFS: { id: Clef; label: string }[] = [
+  { id: "F", label: "Fá" },
+  { id: "G", label: "Sol" },
 ];
 
-const ANSWER_LETTERS = ["C", "D", "E", "F", "G", "A", "B"];
+/** A página recolhe cabeçalho e níveis em janela baixa enquanto um exercício roda. */
+interface SectionProps {
+  running: boolean;
+  onRunningChange: (running: boolean) => void;
+}
 
 const LEVEL_ORDER = CURATED_LEVELS.map((lv) => lv.id);
 
 /** Seleção de nível do Tap com desbloqueio linear persistido (3b). */
-function TapSection({ initialLevelId }: { initialLevelId?: string }) {
+function TapSection({
+  initialLevelId,
+  running,
+  onRunningChange,
+}: SectionProps & { initialLevelId?: string }) {
   // Deep-link da sugestão (5b): abre direto no nível pedido, se ele existir no catálogo
   // (órfão cai no cálculo de "nível atual" abaixo). Só na montagem — não segue mudanças.
   const initialIndex = initialLevelId
@@ -84,35 +100,21 @@ function TapSection({ initialLevelId }: { initialLevelId?: string }) {
   };
 
   return (
-    <div className="flex flex-col gap-4">
-      <div className="flex flex-wrap gap-2">
-        {CURATED_LEVELS.map((lv, i) => {
-          const isActive = i === levelIndex;
-          const isUnlocked = unlocked.has(lv.id);
-          const record = byLevel.get(lv.id);
-          const showBest = record?.passed ? ` ✓ ${Math.round(record.bestRatio * 100)}%` : "";
-          return (
-            <button
-              key={lv.id}
-              disabled={!isUnlocked}
-              onClick={(e) => {
-                e.currentTarget.blur();
-                setLevelIndex(i);
-              }}
-              className="px-3 py-1.5 text-sm font-medium"
-              style={{
-                background: isActive ? "var(--color-accent-purple)" : "var(--color-bg-card)",
-                color: isActive ? "#fff" : "var(--color-text-muted)",
-                borderRadius: "var(--radius-btn)",
-                opacity: isUnlocked ? 1 : 0.45,
-                cursor: isUnlocked ? "pointer" : "not-allowed",
-              }}
-              aria-label={isUnlocked ? lv.name : `${lv.name} (bloqueado)`}
-            >
-              {isUnlocked ? `${i + 1}. ${lv.name}${showBest}` : `🔒 ${i + 1}. ${lv.name}`}
-            </button>
-          );
-        })}
+    <>
+      <div className={running ? "away-while-playing" : ""}>
+        <LevelPath
+          steps={CURATED_LEVELS.map((lv) => {
+            const record = byLevel.get(lv.id);
+            return {
+              id: lv.id,
+              name: lv.name,
+              locked: !unlocked.has(lv.id),
+              bestPercent: record?.passed ? Math.round(record.bestRatio * 100) : null,
+            };
+          })}
+          activeIndex={levelIndex}
+          onSelect={setLevelIndex}
+        />
       </div>
 
       {/* key={level.id} remonta o TapMode ao trocar de nível (reseta BPM, fase, contagens). */}
@@ -121,8 +123,9 @@ function TapSection({ initialLevelId }: { initialLevelId?: string }) {
         level={level}
         onFinished={onFinished}
         onNextLevel={nextUnlocked ? () => setLevelIndex(levelIndex + 1) : undefined}
+        onRunningChange={onRunningChange}
       />
-    </div>
+    </>
   );
 }
 
@@ -130,38 +133,23 @@ function TapSection({ initialLevelId }: { initialLevelId?: string }) {
  * Seleção de nível do Ditado: mesmos perfis do Tap, SEM travas — é treino de ouvido livre;
  * as travas persistidas medem progresso do Tap, não deste modo (que não persiste nada).
  */
-function DictationSection() {
+function DictationSection({ running, onRunningChange }: SectionProps) {
   const [levelIndex, setLevelIndex] = useState(0);
   const level = CURATED_LEVELS[levelIndex];
 
   return (
-    <div className="flex flex-col gap-4">
-      <div className="flex flex-wrap gap-2">
-        {CURATED_LEVELS.map((lv, i) => {
-          const isActive = i === levelIndex;
-          return (
-            <button
-              key={lv.id}
-              onClick={(e) => {
-                e.currentTarget.blur();
-                setLevelIndex(i);
-              }}
-              className="px-3 py-1.5 text-sm font-medium"
-              style={{
-                background: isActive ? "var(--color-accent-purple)" : "var(--color-bg-card)",
-                color: isActive ? "#fff" : "var(--color-text-muted)",
-                borderRadius: "var(--radius-btn)",
-              }}
-            >
-              {i + 1}. {lv.name}
-            </button>
-          );
-        })}
+    <>
+      <div className={running ? "away-while-playing" : ""}>
+        <LevelPath
+          steps={CURATED_LEVELS.map((lv) => ({ id: lv.id, name: lv.name }))}
+          activeIndex={levelIndex}
+          onSelect={setLevelIndex}
+        />
       </div>
 
       {/* key remonta o DictationMode ao trocar de nível (novo padrão, fases zeradas). */}
-      <DictationMode key={level.id} level={level} />
-    </div>
+      <DictationMode key={level.id} level={level} onRunningChange={onRunningChange} />
+    </>
   );
 }
 
@@ -193,63 +181,32 @@ function FreeNoteMode() {
     setSelected(null);
   };
 
-  const buttonColor = (letter: string): string => {
-    if (status === "idle") return "var(--color-bg-card)";
-    if (letter === correctLetter) return "var(--color-accent-teal)"; // sempre mostra a certa
-    if (letter === selected) return "var(--color-accent-pink)"; // a errada escolhida
-    return "var(--color-bg-card)";
-  };
-
   return (
-    <div className="flex flex-col gap-5">
-      <h3 className="text-sm font-medium" style={{ color: "var(--color-text-muted)" }}>
-        Modo Livre · Identificação de Notas
-      </h3>
-
-      <Notation tex={noteToBassTex(note, clef)} />
-
-      <div className="flex flex-wrap gap-2">
-        {ANSWER_LETTERS.map((letter) => (
-          <button
-            key={letter}
-            onClick={() => answer(letter)}
-            disabled={status !== "idle"}
-            className="w-12 h-12 text-base font-semibold transition-colors"
-            style={{
-              background: buttonColor(letter),
-              color: "#fff",
-              borderRadius: "var(--radius-btn)",
-            }}
-          >
-            {letter}
-          </button>
-        ))}
+    <>
+      <div className="flex flex-col gap-4 pb-6">
+        <div className="flex min-h-10 flex-wrap items-baseline justify-between gap-x-6 gap-y-1">
+          <p className="text-2xl font-semibold" role="status">
+            {status === "idle" && "Que nota é esta?"}
+            {status === "correct" && <span className="text-good">Certo!</span>}
+            {status === "wrong" && <span className="text-bad">Era {correctLetter}.</span>}
+          </p>
+          <h3 className="text-sm text-fg-soft">Identificação de Notas, sem tempo marcado</h3>
+        </div>
+        <Notation tex={noteToBassTex(note, clef)} singleNote />
       </div>
 
-      <div className="flex items-center gap-4 min-h-8">
-        {status === "correct" && (
-          <span className="text-sm font-medium" style={{ color: "var(--color-accent-teal)" }}>
-            Certo!
-          </span>
-        )}
-        {status === "wrong" && (
-          <span className="text-sm font-medium" style={{ color: "var(--color-accent-pink)" }}>
-            Era {correctLetter}.
-          </span>
-        )}
-        <button
-          onClick={next}
-          className="px-4 py-2 text-sm font-medium transition-colors"
-          style={{
-            background: "var(--color-accent-purple)",
-            color: "#fff",
-            borderRadius: "var(--radius-btn)",
-          }}
-        >
+      <Deck label="Resposta">
+        <AnswerKeys
+          answered={status !== "idle"}
+          correct={correctLetter}
+          picked={selected}
+          onAnswer={answer}
+        />
+        <Button look={status === "idle" ? "line" : "primary"} size="play" onClick={next}>
           Próxima
-        </button>
-      </div>
-    </div>
+        </Button>
+      </Deck>
+    </>
   );
 }
 
@@ -262,78 +219,58 @@ export function ReadingAndRhythm() {
   const readingTarget = useAppStore((s) => s.readingTarget);
   const setReadingTarget = useAppStore((s) => s.setReadingTarget);
   const [initial] = useState(() => readingTarget);
-  const [activeMode, setActiveMode] = useState(() => readingTarget?.mode ?? "free");
+  const [activeMode, setActiveMode] = useState<string>(() => readingTarget?.mode ?? "free");
   useEffect(() => {
     if (readingTarget) setReadingTarget(null);
     // só na montagem: consome a intenção que existia ao abrir a página
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
+  // Só o Tap e o Ditado têm execução corrida; a barra de ESPAÇO é ouvida nesses dois.
+  const [running, setRunning] = useState(false);
+  const away = running ? "away-while-playing" : "";
+
   return (
-    <div className="flex flex-col gap-6 max-w-2xl">
-      <div className="flex flex-col gap-1">
-        <h2 className="text-2xl font-semibold" style={{ color: "var(--color-text-primary)" }}>
-          Leitura e Ritmo
-        </h2>
-        <p className="text-sm" style={{ color: "var(--color-text-muted)" }}>
-          Identifique a nota mostrada na pauta, no seu ritmo.
-        </p>
-      </div>
-
-      {/* Clave global do módulo: vale pros 4 modos ao mesmo tempo. Só muda a ESCRITA —
-          as alturas absolutas continuam as mesmas (em sol, o baixo cai abaixo da pauta). */}
-      <div className="flex items-center gap-2">
-        <span className="text-xs uppercase tracking-widest" style={{ color: "var(--color-text-dim)" }}>
+    <div className="page">
+      {/* Em janela baixa o título fica só para leitor de tela: a pauta precisa da altura. */}
+      <h2 className="page-title">Leitura e Ritmo</h2>
+      <div className={`flex flex-wrap items-center gap-3 ${away}`}>
+        <Segmented
+          label="Modo de treino"
+          className="seg-wide min-w-96 flex-1"
+          options={MODES}
+          value={activeMode}
+          onChange={setActiveMode}
+          releaseFocus
+          disabled={running}
+        />
+        {/* Clave global do módulo: vale pros 4 modos ao mesmo tempo. Só muda a ESCRITA —
+            as alturas absolutas continuam as mesmas (em sol, o baixo cai abaixo da pauta). */}
+        <div className="flex items-center gap-2 text-sm text-fg-soft">
           Clave
-        </span>
-        {(["F", "G"] as Clef[]).map((c) => (
-          <button
-            key={c}
-            onClick={(e) => {
-              e.currentTarget.blur();
-              setClef(c);
-            }}
-            className="px-3 py-1.5 text-sm font-medium"
-            style={{
-              background: clef === c ? "var(--color-accent-purple)" : "var(--color-bg-card)",
-              color: clef === c ? "#fff" : "var(--color-text-muted)",
-              borderRadius: "var(--radius-btn)",
-            }}
-          >
-            {c === "F" ? "Fá" : "Sol"}
-          </button>
-        ))}
-      </div>
-
-      <div className="flex flex-wrap gap-2">
-        {MODES.map((mode) => {
-          const isActive = mode.id === activeMode;
-          return (
-            <button
-              key={mode.id}
-              disabled={!mode.enabled}
-              onClick={() => mode.enabled && setActiveMode(mode.id)}
-              className="px-3 py-2 text-sm font-medium transition-colors"
-              style={{
-                background: isActive ? "var(--color-accent-purple)" : "var(--color-bg-card)",
-                color: mode.enabled ? "#fff" : "var(--color-text-dim)",
-                borderRadius: "var(--radius-btn)",
-                cursor: mode.enabled ? "pointer" : "not-allowed",
-              }}
-            >
-              {mode.label}
-              {!mode.enabled && " · em breve"}
-            </button>
-          );
-        })}
+          <Segmented
+            label="Clave"
+            options={CLEFS}
+            value={clef}
+            onChange={setClef}
+            releaseFocus
+            disabled={running}
+          />
+        </div>
       </div>
 
       {activeMode === "free" && <FreeNoteMode />}
       {activeMode === "tap" && (
-        <TapSection initialLevelId={initial?.mode === "tap" ? initial.levelId : undefined} />
+        <TapSection
+          initialLevelId={initial?.mode === "tap" ? initial.levelId : undefined}
+          running={running}
+          onRunningChange={setRunning}
+        />
       )}
       {activeMode === "timed" && <TimedNoteMode />}
-      {activeMode === "dictation" && <DictationSection />}
+      {activeMode === "dictation" && (
+        <DictationSection running={running} onRunningChange={setRunning} />
+      )}
     </div>
   );
 }

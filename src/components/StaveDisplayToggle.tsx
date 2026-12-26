@@ -1,4 +1,5 @@
 import type { StaveDisplayMode } from "./RhythmStaff";
+import { Segmented } from "./ui";
 
 const OPTIONS: { id: StaveDisplayMode; label: string }[] = [
   { id: "score", label: "Partitura" },
@@ -15,24 +16,6 @@ export function StaveDisplayToggle({
   onChange: (mode: StaveDisplayMode) => void;
 }) {
   return (
-    <div className="flex gap-2" role="group" aria-label="Modo de visualização">
-      {OPTIONS.map((option) => (
-        <button
-          key={option.id}
-          className="rounded-md px-3 py-1.5 text-sm"
-          style={{
-            background: value === option.id ? "var(--color-accent-purple)" : "var(--color-bg-card)",
-            color: value === option.id ? "#fff" : "var(--color-text-muted)",
-            border: "1px solid var(--color-border)",
-          }}
-          onClick={(e) => {
-            e.currentTarget.blur();
-            onChange(option.id);
-          }}
-        >
-          {option.label}
-        </button>
-      ))}
-    </div>
+    <Segmented label="Modo de visualização" options={OPTIONS} value={value} onChange={onChange} />
   );
 }

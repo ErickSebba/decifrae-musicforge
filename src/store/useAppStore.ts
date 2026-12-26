@@ -2,7 +2,7 @@ import { create } from "zustand";
 import type { Clef } from "../engine/rhythm-engine";
 import type { StaveDisplayMode } from "../components/RhythmStaff";
 
-export type ModuleId = "reading" | "theory" | "progress" | "library" | "practice";
+export type ModuleId = "home" | "reading" | "theory" | "progress" | "library" | "practice";
 
 /** Intenção one-shot de abrir o Módulo 1 num modo/nível (deep-link da sugestão, 5b). */
 export interface ReadingTarget {
@@ -38,7 +38,7 @@ interface AppState {
 }
 
 export const useAppStore = create<AppState>((set) => ({
-  activeModule: "reading",
+  activeModule: "home",
   setActiveModule: (module) => set({ activeModule: module }),
   clef: "F",
   setClef: (clef) => set({ clef }),

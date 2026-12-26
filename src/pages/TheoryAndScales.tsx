@@ -3,6 +3,7 @@ import { Fretboard } from "../components/Fretboard";
 import { PhraseEditor } from "../components/PhraseEditor";
 import { RhythmStaff, type RhythmStaffHandle } from "../components/RhythmStaff";
 import { StaveDisplayToggle } from "../components/StaveDisplayToggle";
+import { Button, Deck, Icon, Segmented } from "../components/ui";
 import { useAppStore } from "../store/useAppStore";
 import { useScalePlayback } from "../hooks/useScalePlayback";
 import { BASS_4_STRING } from "../config/instrument";
@@ -16,6 +17,8 @@ import {
   minorPentatonic,
   bluesScale,
   diatonicTriads,
+  intervalBetween,
+  INTERVAL_LABELS,
   TRIAD_QUALITY_LABELS,
   type ContentEntry,
 } from "../engine/theory-engine";
@@ -24,6 +27,7 @@ import {
   scaleToFrettedTex,
   scaleToHighlight,
   scaleToTex,
+  type FretPosition,
 } from "../engine/theory-tex";
 import {
   THEORY_CONTENT,
@@ -33,6 +37,7 @@ import {
 } from "../data/theory-content-seed";
 import { getContentEntryByTopic } from "../db/content-entries";
 import { ignoreDbError } from "../db/failure";
+import { pitchClassName, pitchClassOf } from "../engine/note-utils";
 
 /** Tônicas oferecidas: as 12 com armadura padrão (mesmo conjunto validado nos testes do motor). */
 const TONICS = ["C", "G", "D", "A", "E", "B", "F#", "F", "Bb", "Eb", "Ab", "Db"];
@@ -68,11 +73,20 @@ function scaleNotes(tonic: string, kind: ScaleKind): string[] {
   return modeScale(tonic, kind);
 }
 
-const selectStyle = {
-  background: "var(--color-bg-card)",
-  color: "var(--color-text-primary)",
-  border: "1px solid var(--color-border)",
-} as const;
+/** Relação da nota tocada com a escala: "3ª maior", "tônica" ou "fora da escala". */
+function describeNote(note: string, tonic: string, scale: string[]): string {
+  const pitch = pitchClassOf(pitchClassName(note)); // o braço entrega com oitava
+  if (pitch === pitchClassOf(tonic)) return "tônica";
+  const inScale = scale.find((n) => pitchClassOf(n) === pitch);
+  if (!inScale) return "fora da escala";
+  const { quality, number } = intervalBetween(tonic, inScale);
+  return INTERVAL_LABELS[`${quality}${number}`];
+}
+
+const TABS = [
+  { id: "scales", label: "Explorar escalas" },
+  { id: "phrase", label: "Editor de frases" },
+] as const;
 
 /**
  * Módulo 2 — Teoria e Escalas (sub-etapa 2.2): explorador estático de escala/modo.
@@ -89,7 +103,7 @@ export function TheoryAndScales() {
   const [tab, setTab] = useState<"scales" | "phrase">("scales");
   const [tonic, setTonic] = useState("C");
   const [kind, setKind] = useState<ScaleKind>("major");
-  const [lastNote, setLastNote] = useState<string | null>(null);
+  const [lastNote, setLastNote] = useState<{ note: string; at: FretPosition } | null>(null);
 
   // Cursor da pauta dirigido pelo clock do playback (updatePosition; nunca api.play()).
   const staffRef = useRef<RhythmStaffHandle>(null);
@@ -168,204 +182,179 @@ export function TheoryAndScales() {
     [tonic, kind]
   );
 
+  const kindIndex = KIND_OPTIONS.findIndex((k) => k.id === kind);
+  const kindLabel = KIND_OPTIONS[kindIndex].label;
+  const stepKind = (step: number) =>
+    setKind(KIND_OPTIONS[(kindIndex + step + KIND_OPTIONS.length) % KIND_OPTIONS.length].id);
+
   return (
-    <div className="flex flex-col gap-6">
-      <div className="flex flex-col gap-3">
-        <h2 className="text-2xl font-semibold" style={{ color: "var(--color-text-primary)" }}>
-          Teoria e Escalas
-        </h2>
-        <div className="flex gap-2">
-          {(
-            [
-              { id: "scales", label: "Explorar escalas" },
-              { id: "phrase", label: "Editor de frases" },
-            ] as const
-          ).map((t) => (
-            <button
-              key={t.id}
-              className="rounded-md px-3 py-1.5 text-sm font-medium"
-              style={{
-                background: tab === t.id ? "var(--color-accent-purple)" : "var(--color-bg-card)",
-                color: tab === t.id ? "#fff" : "var(--color-text-muted)",
-                border: "1px solid var(--color-border)",
-              }}
-              onClick={(e) => {
-                e.currentTarget.blur();
-                setTab(t.id);
-              }}
-            >
-              {t.label}
-            </button>
-          ))}
-        </div>
+    <div className="page">
+      {/* Em janela baixa o título fica só para leitor de tela: a pauta precisa da altura. */}
+      <h2 className="page-title">Teoria e Escalas</h2>
+      <div
+        className={`flex flex-wrap items-end gap-x-4 gap-y-2 ${playback.playing ? "away-while-playing" : ""}`}
+      >
+        <Segmented label="Ferramenta" options={TABS} value={tab} onChange={setTab} />
+        {tab === "scales" && (
+          <>
+            <label className="field-label">
+              Tônica
+              <select
+                className="field text-lg font-semibold"
+                value={tonic}
+                onChange={(e) => setTonic(e.target.value)}
+              >
+                {TONICS.map((t) => (
+                  <option key={t} value={t}>
+                    {t}
+                  </option>
+                ))}
+              </select>
+            </label>
+
+            <label className="field-label">
+              Tipo
+              <select
+                className="field text-lg font-semibold"
+                value={kind}
+                onChange={(e) => setKind(e.target.value as ScaleKind)}
+              >
+                {KIND_OPTIONS.map((k) => (
+                  <option key={k.id} value={k.id}>
+                    {k.label}
+                  </option>
+                ))}
+              </select>
+            </label>
+
+            <div className="flex gap-1">
+              <Button aria-label="Escala anterior" title="Escala anterior" onClick={() => stepKind(-1)}>
+                <Icon name="left" />
+              </Button>
+              <Button aria-label="Próxima escala" title="Próxima escala" onClick={() => stepKind(1)}>
+                <Icon name="right" />
+              </Button>
+            </div>
+          </>
+        )}
       </div>
 
       {tab === "phrase" ? (
         <PhraseEditor />
       ) : (
         <>
-      <p className="text-sm" style={{ color: "var(--color-text-muted)" }}>
-        Escolha tônica e tipo pra ver a escala na pauta (clave global:{" "}
-        {clef === "F" ? "Fá" : "Sol"}) e no braço. Clique numa posição do braço para ouvir.
-      </p>
-
-      <div className="flex flex-wrap items-end gap-4">
-        <label className="flex flex-col gap-1 text-sm" style={{ color: "var(--color-text-muted)" }}>
-          Tônica
-          <select
-            className="rounded-md px-3 py-2"
-            style={selectStyle}
-            value={tonic}
-            onChange={(e) => setTonic(e.target.value)}
-          >
-            {TONICS.map((t) => (
-              <option key={t} value={t}>
-                {t}
-              </option>
-            ))}
-          </select>
-        </label>
-
-        <label className="flex flex-col gap-1 text-sm" style={{ color: "var(--color-text-muted)" }}>
-          Tipo
-          <select
-            className="rounded-md px-3 py-2"
-            style={selectStyle}
-            value={kind}
-            onChange={(e) => setKind(e.target.value as ScaleKind)}
-          >
-            {KIND_OPTIONS.map((k) => (
-              <option key={k.id} value={k.id}>
-                {k.label}
-              </option>
-            ))}
-          </select>
-        </label>
-
-      </div>
-
-      <section className="flex flex-col gap-3">
-        <h3 className="text-lg font-semibold" style={{ color: "var(--color-text-primary)" }}>
-          Teoria
-        </h3>
-        {entry ? (
-          <div
-            className="rounded-lg p-4 flex flex-col gap-3"
-            style={{ background: "var(--color-bg-card)" }}
-          >
-            <h4 className="text-base font-semibold" style={{ color: "var(--color-text-primary)" }}>
-              {entry.title}
-            </h4>
-            {THEORY_SECTION_ORDER.map((key) => {
-              const text = THEORY_CONTENT[kind].sections[key];
-              if (!text) return null;
-              return (
-                <p
-                  key={key}
-                  className="text-sm whitespace-pre-line"
-                  style={{ color: "var(--color-text-muted)" }}
-                >
-                  <span className="font-semibold" style={{ color: "var(--color-text-primary)" }}>
-                    {THEORY_SECTION_LABELS[key]}:
-                  </span>{" "}
-                  {text}
+          <section className="flex flex-col gap-4">
+            <h3 className="sr-only">Prática</h3>
+            <div
+              className={`flex flex-wrap items-baseline justify-between gap-x-6 gap-y-1 ${playback.playing ? "away-while-playing" : ""}`}
+            >
+              <p className="text-xl font-semibold">
+                {tonic} {kindLabel.toLowerCase()}
+              </p>
+              {view.notes.length > 0 && (
+                <p className="text-xl font-semibold whitespace-pre text-lilac">
+                  {view.notes.join("  ")}
                 </p>
-              );
-            })}
-          </div>
-        ) : (
-          <p className="text-sm" style={{ color: "var(--color-text-dim)" }}>
-            Carregando conteúdo…
-          </p>
-        )}
-      </section>
+              )}
+            </div>
 
-      <section className="flex flex-col gap-6">
-        <h3 className="text-lg font-semibold" style={{ color: "var(--color-text-primary)" }}>
-          Prática
-        </h3>
+            {view.unwritable ? (
+              <p className="panel px-5 py-5 text-lg">
+                A grafia correta desta combinação exige acidentes duplos (como dois bemóis na
+                mesma nota), que a pauta ainda não suporta. Escolha outra tônica para este modo.
+              </p>
+            ) : (
+              <RhythmStaff ref={staffRef} tex={view.tex!} displayMode={staveDisplay} live={playback.playing} />
+            )}
 
-        <div className="flex flex-wrap items-center gap-4">
-          <StaveDisplayToggle value={staveDisplay} onChange={setStaveDisplay} />
-          <button
-            className="rounded-md px-4 py-2 text-sm font-medium"
-            style={{
-              background: playback.playing ? "var(--color-bg-card)" : "var(--color-accent-purple)",
-              color: playback.playing ? "var(--color-text-primary)" : "#fff",
-              border: "1px solid var(--color-border)",
-              opacity: view.unwritable ? 0.5 : 1,
-            }}
-            disabled={view.unwritable}
-            onClick={(e) => {
-              e.currentTarget.blur();
-              if (playback.playing) {
-                playback.stop();
-              } else if (view.schedule) {
-                playback.start(view.schedule);
-              }
-            }}
-          >
-            {playback.playing ? "Parar" : "Tocar"}
-          </button>
-
-          {view.notes.length > 0 && (
-            <p className="text-sm" style={{ color: "var(--color-text-primary)" }}>
-              Notas:{" "}
-              <span style={{ color: "var(--color-accent-teal)" }}>{view.notes.join("  ")}</span>
-            </p>
-          )}
-        </div>
-
-        {view.unwritable ? (
-          <p
-            className="rounded-lg p-4 text-sm"
-            style={{ background: "var(--color-bg-card)", color: "var(--color-text-muted)" }}
-          >
-            A grafia correta desta combinação exige acidentes duplos (ex.: B𝄫), que a pauta
-            ainda não suporta — escolha outra tônica pra este modo.
-          </p>
-        ) : (
-          <RhythmStaff ref={staffRef} tex={view.tex!} displayMode={staveDisplay} />
-        )}
-
-        <Fretboard
-          tuning={BASS_4_STRING}
-          highlightedNotes={fretboardHighlight}
-          onNotePlayed={setLastNote}
-        />
-
-        <p className="text-sm" style={{ color: "var(--color-text-muted)" }}>
-          Última nota tocada:{" "}
-          <span style={{ color: "var(--color-accent-teal)" }}>{lastNote ?? "—"}</span>
-        </p>
-
-        {triads && (
-          <section className="flex flex-col gap-2">
-            <h3 className="text-lg font-semibold" style={{ color: "var(--color-text-primary)" }}>
-              Campo harmônico
-            </h3>
-            <ul className="flex flex-col gap-1 text-sm">
-              {triads.map((t) => (
-                <li key={t.degree} style={{ color: "var(--color-text-muted)" }}>
-                  <span
-                    className="inline-block w-10"
-                    style={{ color: "var(--color-accent-purple)" }}
-                  >
-                    {t.roman}
-                  </span>
-                  <span
-                    className="inline-block w-14"
-                    style={{ color: "var(--color-text-primary)" }}
-                  >
-                    {t.symbol}
-                  </span>
-                  {t.notes.join(" – ")} ({TRIAD_QUALITY_LABELS[t.quality]})
-                </li>
-              ))}
-            </ul>
+            <Fretboard
+              tuning={BASS_4_STRING}
+              highlightedNotes={fretboardHighlight}
+              focusNote={playback.playing ? activeNote : tonic}
+              onNotePlayed={(note, at) => setLastNote({ note, at })}
+            />
           </section>
-        )}
-      </section>
+
+          <div className="grid items-start gap-6 pb-6 lg:grid-cols-[1fr_20rem]">
+            <section className="flex flex-col gap-3">
+              <h3 className="text-xl font-semibold">Teoria</h3>
+              {entry ? (
+                <div className="panel flex flex-col gap-4 px-6 py-5">
+                  <h4 className="text-xl font-semibold">{entry.title}</h4>
+                  {THEORY_SECTION_ORDER.map((key) => {
+                    const text = THEORY_CONTENT[kind].sections[key];
+                    if (!text) return null;
+                    return (
+                      <p key={key} className="max-w-prose whitespace-pre-line">
+                        <span className="block font-semibold">{THEORY_SECTION_LABELS[key]}:</span>
+                        {text}
+                      </p>
+                    );
+                  })}
+                </div>
+              ) : (
+                <p className="text-fg-soft">Carregando conteúdo…</p>
+              )}
+            </section>
+
+            {triads && (
+              <section className="flex flex-col gap-3">
+                <h3 className="text-xl font-semibold">Campo harmônico</h3>
+                <ul className="flex flex-col">
+                  {triads.map((t) => (
+                    <li
+                      key={t.degree}
+                      className="grid grid-cols-[2.75rem_4rem_1fr] items-baseline border-t border-rule py-2"
+                    >
+                      <span className="text-fg-soft">{t.roman}</span>
+                      <span className="text-xl font-semibold">{t.symbol}</span>
+                      <span className="text-sm">
+                        {t.notes.join(" – ")} ({TRIAD_QUALITY_LABELS[t.quality]})
+                      </span>
+                    </li>
+                  ))}
+                </ul>
+              </section>
+            )}
+          </div>
+
+          <Deck label="Controles da escala">
+            <Button
+              look={playback.playing ? "line" : "primary"}
+              size="play"
+              disabled={view.unwritable}
+              onClick={() => {
+                if (playback.playing) {
+                  playback.stop();
+                } else if (view.schedule) {
+                  playback.start(view.schedule);
+                }
+              }}
+            >
+              <Icon name={playback.playing ? "stop" : "play"} size={28} />
+              {playback.playing ? "Parar" : "Tocar"}
+            </Button>
+            <StaveDisplayToggle value={staveDisplay} onChange={setStaveDisplay} />
+            <p className="ml-auto text-right leading-tight">
+              {playback.playing ? (
+                <>
+                  <span className="block text-sm text-fg-soft">Soando</span>
+                  <span className="text-3xl font-bold">{activeNote ?? "—"}</span>
+                </>
+              ) : lastNote ? (
+                <>
+                  <span className="text-2xl font-bold">{lastNote.note}</span>{" "}
+                  <span className="text-lilac">{describeNote(lastNote.note, tonic, view.notes)}</span>
+                  <span className="block text-sm text-fg-soft">
+                    corda {BASS_4_STRING[lastNote.at.stringIndex].replace(/\d/, "")},{" "}
+                    {lastNote.at.fret === 0 ? "solta" : `casa ${lastNote.at.fret}`}
+                  </span>
+                </>
+              ) : (
+                <span className="text-sm text-fg-soft">Clique no braço para conhecer uma nota</span>
+              )}
+            </p>
+          </Deck>
         </>
       )}
     </div>

@@ -211,3 +211,32 @@ describe("TheoryAndScales — playback (2.3)", () => {
     expect(screen.getByRole("button", { name: "Tocar" })).toBeInTheDocument();
   });
 });
+
+describe("nota escolhida no braço", () => {
+  const press = (name: RegExp) => fireEvent.click(screen.getByRole("button", { name }));
+
+  it("mostra a função na escala e a posição", async () => {
+    render(<TheoryAndScales />);
+    await screen.findByText("Escala maior");
+    press(/^A1 traste 7 /); // E2
+    expect(screen.getByText("3ª maior")).toBeInTheDocument();
+    expect(screen.getByText("corda A, casa 7")).toBeInTheDocument();
+    press(/^A1 traste 3 /);
+    expect(screen.getByText("tônica")).toBeInTheDocument();
+    press(/^E1 traste 2 /);
+    expect(screen.getByText("fora da escala")).toBeInTheDocument();
+    press(/^G2 traste 0 /);
+    expect(screen.getByText("corda G, solta")).toBeInTheDocument();
+  });
+
+  it("anterior e próxima percorrem os tipos de escala, dando a volta", async () => {
+    render(<TheoryAndScales />);
+    await screen.findByText("Escala maior");
+    press(/Próxima escala/);
+    expect(screen.getByLabelText(/Tipo/)).toHaveValue("naturalMinor");
+    press(/Escala anterior/);
+    press(/Escala anterior/);
+    expect(screen.getByLabelText(/Tipo/)).toHaveValue("locrian");
+    await screen.findByText(/Modo Lócrio/, { selector: "h4" });
+  });
+});

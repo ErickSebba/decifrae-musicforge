@@ -30,6 +30,8 @@ import {
   type StudyStatus,
 } from "../engine/study-track";
 
+import { Button, Dot, Icon, type DotState, type IconName } from "./ui";
+
 /**
  * Trilha de estudo externa (3.2) — aba do Progresso. UI sobre o CRUD de study-track
  * (livros/capítulos/exercícios NO BANCO) e o parser de importação. Carrega TUDO no mount
@@ -45,10 +47,11 @@ const STATUS_LABELS: Record<StudyStatus, string> = {
   em_andamento: "Em andamento",
   concluido: "Concluído",
 };
-const STATUS_COLORS: Record<StudyStatus, string> = {
-  nao_iniciado: "var(--color-text-dim)",
-  em_andamento: "var(--color-accent-purple-light)",
-  concluido: "var(--color-accent-teal)",
+/** O ponto enche conforme o estudo anda: o estado se lê pela forma, não só pela cor. */
+const STATUS_DOTS: Record<StudyStatus, DotState> = {
+  nao_iniciado: "empty",
+  em_andamento: "half",
+  concluido: "full",
 };
 const STATUS_CYCLE: Record<StudyStatus, StudyStatus> = {
   nao_iniciado: "em_andamento",
@@ -56,65 +59,76 @@ const STATUS_CYCLE: Record<StudyStatus, StudyStatus> = {
   concluido: "nao_iniciado",
 };
 
-function StatusPill({
-  status,
-  onClick,
-}: {
-  status: StudyStatus;
-  onClick?: () => void;
-}) {
-  const label = STATUS_LABELS[status];
-  const color = STATUS_COLORS[status];
-  const style = { color, border: `1px solid ${color}` } as const;
+function StatusPill({ status, onClick }: { status: StudyStatus; onClick?: () => void }) {
+  const content = (
+    <>
+      <Dot state={STATUS_DOTS[status]} />
+      {STATUS_LABELS[status]}
+    </>
+  );
   if (!onClick) {
     return (
-      <span className="text-xs px-2 py-0.5 rounded-full" style={style} title="Status derivado dos exercícios">
-        {label}
+      <span
+        className="inline-flex shrink-0 items-center gap-2 px-2 text-xs text-fg-soft"
+        title="Status derivado dos exercícios"
+      >
+        {content}
       </span>
     );
   }
   return (
     <button
-      onClick={(e) => {
-        e.currentTarget.blur();
-        onClick();
-      }}
-      className="text-xs px-2 py-0.5 rounded-full"
-      style={{ ...style, cursor: "pointer" }}
+      type="button"
+      onClick={onClick}
+      className="inline-flex min-h-9 shrink-0 items-center gap-2 rounded-control px-2 text-xs font-bold hover:bg-well"
       title="Clique para alternar o status"
     >
-      {label}
+      {content}
     </button>
   );
 }
 
-const iconBtnStyle = {
-  background: "var(--color-bg-primary)",
-  color: "var(--color-text-muted)",
-  border: "1px solid var(--color-border)",
-} as const;
+function IconBtn({ icon, onClick, title }: { icon: IconName; onClick: () => void; title: string }) {
+  return (
+    <Button look="bare" size="icon" title={title} aria-label={title} onClick={onClick}>
+      <Icon name={icon} size={18} />
+    </Button>
+  );
+}
 
-function IconBtn({
-  label,
-  onClick,
-  title,
+function ExpandBtn({ open, label, onClick }: { open: boolean; label: string; onClick: () => void }) {
+  return (
+    <Button look="bare" size="icon" aria-expanded={open} aria-label={label} onClick={onClick}>
+      <Icon name="chevron" size={18} className={open ? "rotate-90" : ""} />
+    </Button>
+  );
+}
+
+/** Campo de renomear na própria linha: Enter ou sair do campo salva, Esc cancela. */
+function RenameField({
+  draft,
+  onDraft,
+  onCommit,
+  onCancel,
 }: {
-  label: string;
-  onClick: () => void;
-  title: string;
+  draft: string;
+  onDraft: (draft: string) => void;
+  onCommit: () => void;
+  onCancel: () => void;
 }) {
   return (
-    <button
-      onClick={(e) => {
-        e.currentTarget.blur();
-        onClick();
+    <input
+      autoFocus
+      aria-label="Novo nome"
+      value={draft}
+      onChange={(e) => onDraft(e.target.value)}
+      onKeyDown={(e) => {
+        if (e.key === "Enter") onCommit();
+        if (e.key === "Escape") onCancel();
       }}
-      title={title}
-      className="text-xs px-2 py-0.5 rounded-md"
-      style={iconBtnStyle}
-    >
-      {label}
-    </button>
+      onBlur={onCommit}
+      className="field min-w-0 flex-1"
+    />
   );
 }
 
@@ -131,39 +145,17 @@ function ConfirmRemove({
   onCancel: () => void;
 }) {
   return (
-    <span className="flex gap-2 items-center flex-wrap">
-      <span className="text-xs" style={{ color: "var(--color-text-muted)" }}>
-        {message}
-      </span>
-      <button
-        onClick={(e) => {
-          e.currentTarget.blur();
-          onConfirm();
-        }}
-        className="text-xs px-2 py-0.5 rounded"
-        style={{ color: "var(--color-accent-pink)", border: "1px solid var(--color-accent-pink)" }}
-      >
+    <span className="flex flex-wrap items-center gap-2" role="group" aria-label="Confirmar remoção">
+      <span className="text-sm font-bold text-bad">{message}</span>
+      <Button size="small" onClick={onConfirm}>
         Sim
-      </button>
-      <button
-        onClick={(e) => {
-          e.currentTarget.blur();
-          onCancel();
-        }}
-        className="text-xs px-2 py-0.5 rounded"
-        style={{ color: "var(--color-text-muted)", border: "1px solid var(--color-border)" }}
-      >
+      </Button>
+      <Button size="small" look="solid" onClick={onCancel}>
         Não
-      </button>
+      </Button>
     </span>
   );
 }
-
-const inputStyle = {
-  background: "var(--color-bg-primary)",
-  color: "var(--color-text-primary)",
-  border: "1px solid var(--color-border)",
-} as const;
 
 /** Chave de edição inline (renomear) — um estado só pra livro/capítulo/exercício. */
 type EditKey = string; // `b:${id}` | `c:${id}` | `e:${id}`
@@ -249,6 +241,15 @@ export function StudyTrackPanel() {
   const bookStatus = (b: StudyBook): StudyStatus =>
     deriveBookStatus((chaptersByBook.get(b.id) ?? []).map(chapterStatus));
 
+  /** Itens que o usuário marca: exercícios, ou o próprio capítulo quando não tem nenhum. */
+  const bookProgress = (b: StudyBook) => {
+    const items = (chaptersByBook.get(b.id) ?? []).flatMap((ch) => {
+      const exercises = exercisesByChapter.get(ch.id) ?? [];
+      return exercises.length > 0 ? exercises.map((e) => e.status) : [chapterStatus(ch)];
+    });
+    return { done: items.filter((s) => s === "concluido").length, total: items.length };
+  };
+
   const removeBookMessage = (b: StudyBook): string => {
     const chs = chaptersByBook.get(b.id) ?? [];
     if (chs.length === 0) return `Remover "${b.title}"?`;
@@ -283,17 +284,35 @@ export function StudyTrackPanel() {
     return { parsed, chapters: parsed.length, exercises: exCount };
   };
 
+  const overall = books.map(bookProgress).reduce(
+    (sum, b) => ({ done: sum.done + b.done, total: sum.total + b.total }),
+    { done: 0, total: 0 }
+  );
+
+  const setDraft = (draft: string) => setEditing((e) => (e ? { ...e, draft } : e));
+
   return (
     <div className="flex flex-col gap-5">
-      <p className="text-sm" style={{ color: "var(--color-text-muted)" }}>
-        Acompanhe onde você está nos seus livros físicos. Cadastre capítulos e exercícios
-        manualmente ou cole o sumário para importar — o resultado é sempre editável.
+      <p className="text-fg-soft">
+        Marque onde você está nos seus livros físicos. Cadastre os capítulos à mão ou cole o
+        sumário; tudo continua editável depois.
       </p>
 
       {error && (
-        <span className="text-sm" style={{ color: "var(--color-accent-pink)" }}>
+        <p className="font-bold text-bad" role="alert">
           {error}
-        </span>
+        </p>
+      )}
+
+      {overall.total > 0 && (
+        <div className="flex items-center gap-4">
+          <div className="bar flex-1" aria-hidden>
+            <span style={{ width: `${(overall.done / overall.total) * 100}%` }} />
+          </div>
+          <span className="text-sm text-fg-soft">
+            {overall.done} de {overall.total} itens concluídos
+          </span>
+        </div>
       )}
 
       {/* Novo livro */}
@@ -302,19 +321,19 @@ export function StudyTrackPanel() {
           value={newBookTitle}
           onChange={(e) => setNewBookTitle(e.target.value)}
           placeholder="Título do livro"
-          className="rounded-md px-3 py-2 text-sm"
-          style={inputStyle}
+          aria-label="Título do livro"
+          className="field min-w-48 flex-1"
         />
         <input
           value={newBookAuthor}
           onChange={(e) => setNewBookAuthor(e.target.value)}
           placeholder="Autor (opcional)"
-          className="rounded-md px-3 py-2 text-sm"
-          style={inputStyle}
+          aria-label="Autor (opcional)"
+          className="field min-w-48 flex-1"
         />
-        <button
-          onClick={(e) => {
-            e.currentTarget.blur();
+        <Button
+          look="solid"
+          onClick={() => {
             if (!newBookTitle.trim()) return;
             void run(() => createBook(newBookTitle, newBookAuthor)).then((ok) => {
               if (!ok) return; // mantém o que foi digitado
@@ -322,71 +341,62 @@ export function StudyTrackPanel() {
               setNewBookAuthor("");
             });
           }}
-          className="px-3 py-2 text-sm font-medium rounded-md"
-          style={{ background: "var(--color-accent-purple)", color: "#fff" }}
         >
           Novo livro
-        </button>
+        </Button>
       </div>
 
       {books.length === 0 && (
-        <p className="text-sm" style={{ color: "var(--color-text-dim)" }}>
-          Nenhum livro ainda — cadastre o primeiro acima.
-        </p>
+        <p className="text-fg-soft">Nenhum livro ainda. Cadastre o primeiro acima.</p>
       )}
 
       {/* Lista de livros */}
-      <div className="flex flex-col gap-3">
+      <div className="trail">
         {books.map((book) => {
+          const progress = bookProgress(book);
+          const status = bookStatus(book);
           const chapters = chaptersByBook.get(book.id) ?? [];
           const isOpen = expandedBooks.has(book.id);
           const editingBook = editing?.key === `b:${book.id}`;
           const preview = someImportPreview(book.id);
           return (
-            <div
-              key={book.id}
-              className="rounded-lg p-4 flex flex-col gap-3"
-              style={{ background: "var(--color-bg-card)" }}
-            >
+            <div key={book.id} className="panel flex flex-col gap-3 px-4 py-3">
+              <span aria-hidden className={`trail-mark trail-mark-${status}`}>
+                {status === "concluido" && <Icon name="check" size={14} />}
+                {status === "em_andamento" && <Dot state="half" />}
+              </span>
               {/* Cabeçalho do livro */}
-              <div className="flex items-center justify-between gap-3 flex-wrap">
-                <div className="flex items-center gap-2 min-w-0">
-                  <button
-                    onClick={(e) => {
-                      e.currentTarget.blur();
-                      setExpandedBooks(toggle(expandedBooks, book.id));
-                    }}
-                    className="text-sm"
-                    style={{ color: "var(--color-text-dim)" }}
-                    aria-label={isOpen ? "Recolher" : "Expandir"}
-                  >
-                    {isOpen ? "▾" : "▸"}
-                  </button>
+              <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+                <div className="flex min-w-60 flex-1 items-center gap-2">
+                  <ExpandBtn
+                    open={isOpen}
+                    label={isOpen ? "Recolher" : "Expandir"}
+                    onClick={() => setExpandedBooks(toggle(expandedBooks, book.id))}
+                  />
                   {editingBook ? (
-                    <input
-                      autoFocus
-                      value={editing.draft}
-                      onChange={(e) => setEditing({ key: editing.key, draft: e.target.value })}
-                      onKeyDown={(e) => {
-                        if (e.key === "Enter") void commitEdit((d) => updateBook(book.id, { title: d }));
-                        if (e.key === "Escape") setEditing(null);
-                      }}
-                      onBlur={() => void commitEdit((d) => updateBook(book.id, { title: d }))}
-                      className="rounded-md px-2 py-1 text-sm"
-                      style={inputStyle}
+                    <RenameField
+                      draft={editing.draft}
+                      onDraft={setDraft}
+                      onCommit={() => void commitEdit((d) => updateBook(book.id, { title: d }))}
+                      onCancel={() => setEditing(null)}
                     />
                   ) : (
-                    <span className="font-medium truncate" style={{ color: "var(--color-text-primary)" }}>
-                      {book.title}
+                    <div className="min-w-0">
+                      <span className="block text-lg leading-tight font-semibold">
+                        {book.title}
+                      </span>
                       {book.author && (
-                        <span className="text-xs ml-2" style={{ color: "var(--color-text-dim)" }}>
-                          {book.author}
+                        <span className="block text-sm text-fg-soft">{book.author}</span>
+                      )}
+                      {progress.total > 0 && (
+                        <span className="block text-sm text-fg-soft">
+                          {progress.done} de {progress.total}
                         </span>
                       )}
-                    </span>
+                    </div>
                   )}
-                  <StatusPill status={bookStatus(book)} />
                 </div>
+                <StatusPill status={status} />
                 {confirmRemove === `b:${book.id}` ? (
                   <ConfirmRemove
                     message={removeBookMessage(book)}
@@ -397,90 +407,20 @@ export function StudyTrackPanel() {
                     onCancel={() => setConfirmRemove(null)}
                   />
                 ) : (
-                  <div className="flex items-center gap-1">
-                    <IconBtn label="✎" title="Renomear livro" onClick={() => startEdit(`b:${book.id}`, book.title)} />
-                    <IconBtn label="↑" title="Mover para cima" onClick={() => void run(() => moveBook(book.id, "up"))} />
-                    <IconBtn label="↓" title="Mover para baixo" onClick={() => void run(() => moveBook(book.id, "down"))} />
-                    <IconBtn label="🗑" title="Remover livro" onClick={() => setConfirmRemove(`b:${book.id}`)} />
+                  <div className="flex items-center">
+                    <IconBtn icon="edit" title="Renomear livro" onClick={() => startEdit(`b:${book.id}`, book.title)} />
+                    <IconBtn icon="up" title="Mover para cima" onClick={() => void run(() => moveBook(book.id, "up"))} />
+                    <IconBtn icon="down" title="Mover para baixo" onClick={() => void run(() => moveBook(book.id, "down"))} />
+                    <IconBtn icon="trash" title="Remover livro" onClick={() => setConfirmRemove(`b:${book.id}`)} />
                   </div>
                 )}
               </div>
 
               {isOpen && (
-                <div className="flex flex-col gap-3 pl-4">
-                  {/* Ações do livro */}
-                  <div className="flex flex-wrap gap-2">
-                    <IconBtn
-                      label={importOpen.has(book.id) ? "Fechar importação" : "Importar sumário"}
-                      title="Colar sumário para importar"
-                      onClick={() => setImportOpen(toggle(importOpen, book.id))}
-                    />
-                    <input
-                      value={chapterDraft[book.id] ?? ""}
-                      onChange={(e) => setChapterDraft({ ...chapterDraft, [book.id]: e.target.value })}
-                      placeholder="Novo capítulo"
-                      className="rounded-md px-2 py-1 text-sm"
-                      style={inputStyle}
-                    />
-                    <IconBtn
-                      label="+ Capítulo"
-                      title="Adicionar capítulo"
-                      onClick={() => {
-                        const title = chapterDraft[book.id] ?? "";
-                        if (!title.trim()) return;
-                        void run(() => addChapter(book.id, title)).then((ok) => {
-                          if (ok) setChapterDraft({ ...chapterDraft, [book.id]: "" });
-                        });
-                      }}
-                    />
-                  </div>
-
-                  {/* Importação (textarea + preview) */}
-                  {importOpen.has(book.id) && (
-                    <div className="flex flex-col gap-2">
-                      <textarea
-                        value={importText[book.id] ?? ""}
-                        onChange={(e) => setImportText({ ...importText, [book.id]: e.target.value })}
-                        rows={6}
-                        placeholder={"Cole o sumário aqui.\nEx.:\nCapítulo 1 — Fundamentos\n    Postura\n    Afinação"}
-                        className="rounded-md px-3 py-2 text-sm resize-y font-mono"
-                        style={inputStyle}
-                      />
-                      {preview ? (
-                        <div className="flex items-center gap-3 flex-wrap">
-                          <span className="text-sm" style={{ color: "var(--color-text-muted)" }}>
-                            {preview.chapters} capítulo{preview.chapters === 1 ? "" : "s"},{" "}
-                            {preview.exercises} exercício{preview.exercises === 1 ? "" : "s"} detectados
-                          </span>
-                          <button
-                            onClick={(e) => {
-                              e.currentTarget.blur();
-                              void run(() => importSyllabus(book.id, preview.parsed)).then((ok) => {
-                                if (!ok) return;
-                                setImportText({ ...importText, [book.id]: "" });
-                                setImportOpen(toggle(importOpen, book.id));
-                                setExpandedBooks(new Set(expandedBooks).add(book.id));
-                              });
-                            }}
-                            className="px-3 py-1.5 text-sm font-medium rounded-md"
-                            style={{ background: "var(--color-accent-purple)", color: "#fff" }}
-                          >
-                            Importar
-                          </button>
-                        </div>
-                      ) : (
-                        <span className="text-xs" style={{ color: "var(--color-text-dim)" }}>
-                          Cole um sumário para ver o que será importado.
-                        </span>
-                      )}
-                    </div>
-                  )}
-
+                <div className="flex flex-col gap-3 border-t border-rule pt-3">
                   {/* Capítulos */}
                   {chapters.length === 0 ? (
-                    <span className="text-sm" style={{ color: "var(--color-text-dim)" }}>
-                      Sem capítulos ainda.
-                    </span>
+                    <span className="pl-11 text-fg-soft">Sem capítulos ainda.</span>
                   ) : (
                     chapters.map((ch) => {
                       const exercises = exercisesByChapter.get(ch.id) ?? [];
@@ -488,51 +428,38 @@ export function StudyTrackPanel() {
                       const derived = chapterStatus(ch);
                       const editingCh = editing?.key === `c:${ch.id}`;
                       return (
-                        <div key={ch.id} className="flex flex-col gap-2">
-                          <div className="flex items-center justify-between gap-2 flex-wrap">
-                            <div className="flex items-center gap-2 min-w-0">
-                              <button
-                                onClick={(e) => {
-                                  e.currentTarget.blur();
-                                  setExpandedChapters(toggle(expandedChapters, ch.id));
-                                }}
-                                className="text-xs"
-                                style={{ color: "var(--color-text-dim)" }}
-                              >
-                                {chOpen ? "▾" : "▸"}
-                              </button>
+                        <div key={ch.id} className="flex flex-col gap-1">
+                          <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+                            <div className="flex min-w-60 flex-1 items-center gap-2">
+                              <ExpandBtn
+                                open={chOpen}
+                                label={`${chOpen ? "Recolher" : "Expandir"} capítulo ${ch.title}`}
+                                onClick={() => setExpandedChapters(toggle(expandedChapters, ch.id))}
+                              />
                               {editingCh ? (
-                                <input
-                                  autoFocus
-                                  value={editing.draft}
-                                  onChange={(e) => setEditing({ key: editing.key, draft: e.target.value })}
-                                  onKeyDown={(e) => {
-                                    if (e.key === "Enter") void commitEdit((d) => renameChapter(ch.id, d));
-                                    if (e.key === "Escape") setEditing(null);
-                                  }}
-                                  onBlur={() => void commitEdit((d) => renameChapter(ch.id, d))}
-                                  className="rounded-md px-2 py-1 text-sm"
-                                  style={inputStyle}
+                                <RenameField
+                                  draft={editing.draft}
+                                  onDraft={setDraft}
+                                  onCommit={() => void commitEdit((d) => renameChapter(ch.id, d))}
+                                  onCancel={() => setEditing(null)}
                                 />
                               ) : (
-                                <span className="text-sm truncate" style={{ color: "var(--color-text-primary)" }}>
-                                  {ch.title}
-                                </span>
-                              )}
-                              {/* Com exercícios: status derivado read-only; sem: own_status clicável */}
-                              {exercises.length > 0 ? (
-                                <StatusPill status={derived} />
-                              ) : (
-                                <StatusPill
-                                  status={ch.ownStatus ?? "nao_iniciado"}
-                                  onClick={() =>
-                                    void run(() =>
-                                      setChapterOwnStatus(ch.id, STATUS_CYCLE[ch.ownStatus ?? "nao_iniciado"])
-                                    )
-                                  }
-                                />
+                                <span className="font-bold">{ch.title}</span>
                               )}
                             </div>
+                            {/* Com exercícios: status derivado read-only; sem: own_status clicável */}
+                            {exercises.length > 0 ? (
+                              <StatusPill status={derived} />
+                            ) : (
+                              <StatusPill
+                                status={ch.ownStatus ?? "nao_iniciado"}
+                                onClick={() =>
+                                  void run(() =>
+                                    setChapterOwnStatus(ch.id, STATUS_CYCLE[ch.ownStatus ?? "nao_iniciado"])
+                                  )
+                                }
+                              />
+                            )}
                             {confirmRemove === `c:${ch.id}` ? (
                               <ConfirmRemove
                                 message={`Remover "${ch.title}" e ${plural(exercises.length, "exercício", "exercícios")}?`}
@@ -543,12 +470,12 @@ export function StudyTrackPanel() {
                                 onCancel={() => setConfirmRemove(null)}
                               />
                             ) : (
-                              <div className="flex items-center gap-1">
-                                <IconBtn label="✎" title="Renomear capítulo" onClick={() => startEdit(`c:${ch.id}`, ch.title)} />
-                                <IconBtn label="↑" title="Mover para cima" onClick={() => void run(() => moveChapter(ch.id, "up"))} />
-                                <IconBtn label="↓" title="Mover para baixo" onClick={() => void run(() => moveChapter(ch.id, "down"))} />
+                              <div className="flex items-center">
+                                <IconBtn icon="edit" title="Renomear capítulo" onClick={() => startEdit(`c:${ch.id}`, ch.title)} />
+                                <IconBtn icon="up" title="Mover para cima" onClick={() => void run(() => moveChapter(ch.id, "up"))} />
+                                <IconBtn icon="down" title="Mover para baixo" onClick={() => void run(() => moveChapter(ch.id, "down"))} />
                                 <IconBtn
-                                  label="🗑"
+                                  icon="trash"
                                   title="Remover capítulo"
                                   onClick={() => {
                                     // Capítulo vazio não perde nada além do título: remove direto.
@@ -561,54 +488,45 @@ export function StudyTrackPanel() {
                           </div>
 
                           {chOpen && (
-                            <div className="flex flex-col gap-1.5 pl-5">
+                            <div className="flex flex-col gap-1 pl-11">
                               {exercises.map((ex) => {
                                 const editingEx = editing?.key === `e:${ex.id}`;
                                 return (
-                                  <div key={ex.id} className="flex items-center justify-between gap-2 flex-wrap">
-                                    <div className="flex items-center gap-2 min-w-0">
-                                      <StatusPill
-                                        status={ex.status}
-                                        onClick={() => void run(() => setExerciseStatus(ex.id, STATUS_CYCLE[ex.status]))}
-                                      />
+                                  <div key={ex.id} className="flex flex-wrap items-center gap-x-3">
+                                    <div className="flex min-w-48 flex-1 items-center">
                                       {editingEx ? (
-                                        <input
-                                          autoFocus
-                                          value={editing.draft}
-                                          onChange={(e) => setEditing({ key: editing.key, draft: e.target.value })}
-                                          onKeyDown={(e) => {
-                                            if (e.key === "Enter") void commitEdit((d) => renameExercise(ex.id, d));
-                                            if (e.key === "Escape") setEditing(null);
-                                          }}
-                                          onBlur={() => void commitEdit((d) => renameExercise(ex.id, d))}
-                                          className="rounded-md px-2 py-1 text-sm"
-                                          style={inputStyle}
+                                        <RenameField
+                                          draft={editing.draft}
+                                          onDraft={setDraft}
+                                          onCommit={() => void commitEdit((d) => renameExercise(ex.id, d))}
+                                          onCancel={() => setEditing(null)}
                                         />
                                       ) : (
-                                        <span className="text-sm truncate" style={{ color: "var(--color-text-muted)" }}>
-                                          {ex.label}
-                                        </span>
+                                        <span>{ex.label}</span>
                                       )}
                                     </div>
-                                    <div className="flex items-center gap-1">
-                                      <IconBtn label="✎" title="Renomear exercício" onClick={() => startEdit(`e:${ex.id}`, ex.label)} />
-                                      <IconBtn label="↑" title="Mover para cima" onClick={() => void run(() => moveExercise(ex.id, "up"))} />
-                                      <IconBtn label="↓" title="Mover para baixo" onClick={() => void run(() => moveExercise(ex.id, "down"))} />
-                                      <IconBtn label="🗑" title="Remover exercício" onClick={() => void run(() => removeExercise(ex.id))} />
+                                    <StatusPill
+                                      status={ex.status}
+                                      onClick={() => void run(() => setExerciseStatus(ex.id, STATUS_CYCLE[ex.status]))}
+                                    />
+                                    <div className="flex items-center">
+                                      <IconBtn icon="edit" title="Renomear exercício" onClick={() => startEdit(`e:${ex.id}`, ex.label)} />
+                                      <IconBtn icon="up" title="Mover para cima" onClick={() => void run(() => moveExercise(ex.id, "up"))} />
+                                      <IconBtn icon="down" title="Mover para baixo" onClick={() => void run(() => moveExercise(ex.id, "down"))} />
+                                      <IconBtn icon="trash" title="Remover exercício" onClick={() => void run(() => removeExercise(ex.id))} />
                                     </div>
                                   </div>
                                 );
                               })}
-                              <div className="flex items-center gap-2">
+                              <div className="flex items-center gap-2 pt-1">
                                 <input
                                   value={exerciseDraft[ch.id] ?? ""}
                                   onChange={(e) => setExerciseDraft({ ...exerciseDraft, [ch.id]: e.target.value })}
                                   placeholder="Novo exercício"
-                                  className="rounded-md px-2 py-1 text-sm"
-                                  style={inputStyle}
+                                  aria-label="Novo exercício"
+                                  className="field max-w-80 min-w-0 flex-1"
                                 />
-                                <IconBtn
-                                  label="+ Exercício"
+                                <Button
                                   title="Adicionar exercício"
                                   onClick={() => {
                                     const label = exerciseDraft[ch.id] ?? "";
@@ -617,13 +535,85 @@ export function StudyTrackPanel() {
                                       if (ok) setExerciseDraft({ ...exerciseDraft, [ch.id]: "" });
                                     });
                                   }}
-                                />
+                                >
+                                  + Exercício
+                                </Button>
                               </div>
                             </div>
                           )}
                         </div>
                       );
                     })
+                  )}
+
+                  {/* Ações do livro */}
+                  <div className="flex flex-wrap items-center gap-2 border-t border-rule pt-3">
+                    <input
+                      value={chapterDraft[book.id] ?? ""}
+                      onChange={(e) => setChapterDraft({ ...chapterDraft, [book.id]: e.target.value })}
+                      placeholder="Novo capítulo"
+                      aria-label="Novo capítulo"
+                      className="field max-w-80 min-w-0 flex-1"
+                    />
+                    <Button
+                      title="Adicionar capítulo"
+                      onClick={() => {
+                        const title = chapterDraft[book.id] ?? "";
+                        if (!title.trim()) return;
+                        void run(() => addChapter(book.id, title)).then((ok) => {
+                          if (ok) setChapterDraft({ ...chapterDraft, [book.id]: "" });
+                        });
+                      }}
+                    >
+                      + Capítulo
+                    </Button>
+                    <Button
+                      look="bare"
+                      title="Colar sumário para importar"
+                      aria-expanded={importOpen.has(book.id)}
+                      onClick={() => setImportOpen(toggle(importOpen, book.id))}
+                    >
+                      {importOpen.has(book.id) ? "Fechar importação" : "Importar sumário"}
+                    </Button>
+                  </div>
+
+                  {/* Importação (textarea + preview) */}
+                  {importOpen.has(book.id) && (
+                    <div className="flex flex-col gap-2">
+                      <textarea
+                        value={importText[book.id] ?? ""}
+                        onChange={(e) => setImportText({ ...importText, [book.id]: e.target.value })}
+                        rows={6}
+                        aria-label="Sumário para importar"
+                        placeholder={"Cole o sumário aqui.\nEx.:\nCapítulo 1 — Fundamentos\n    Postura\n    Afinação"}
+                        className="field resize-y whitespace-pre"
+                      />
+                      {preview ? (
+                        <div className="flex flex-wrap items-center gap-3">
+                          <span>
+                            {preview.chapters} capítulo{preview.chapters === 1 ? "" : "s"},{" "}
+                            {preview.exercises} exercício{preview.exercises === 1 ? "" : "s"} detectados
+                          </span>
+                          <Button
+                            look="solid"
+                            onClick={() => {
+                              void run(() => importSyllabus(book.id, preview.parsed)).then((ok) => {
+                                if (!ok) return;
+                                setImportText({ ...importText, [book.id]: "" });
+                                setImportOpen(toggle(importOpen, book.id));
+                                setExpandedBooks(new Set(expandedBooks).add(book.id));
+                              });
+                            }}
+                          >
+                            Importar
+                          </Button>
+                        </div>
+                      ) : (
+                        <span className="text-sm text-fg-soft">
+                          Cole um sumário para ver o que será importado.
+                        </span>
+                      )}
+                    </div>
                   )}
                 </div>
               )}

@@ -1,5 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { Notation } from "./Notation";
+import { AnswerKeys } from "./AnswerKeys";
+import { Button, Deck, Icon, Segmented } from "./ui";
 import { useAppStore } from "../store/useAppStore";
 import { playNoteByName } from "../engine/audio-engine";
 import { pitchClassName } from "../engine/note-utils";
@@ -18,7 +20,6 @@ import {
   type TimedRoundState,
 } from "../engine/reading-engine";
 
-const ANSWER_LETTERS = ["C", "D", "E", "F", "G", "A", "B"];
 const FIXED_ROUND_SIZE = 10;
 const FEEDBACK_MS = 1200; // pausa de feedback antes do auto-avanço
 const TIMER_TICK_MS = 100;
@@ -146,242 +147,159 @@ export function TimedNoteMode() {
     }
   };
 
-  const buttonColor = (letter: string): string => {
-    if (status === "waiting") return "var(--color-bg-card)";
-    if (letter === correctLetter) return "var(--color-accent-teal)"; // sempre mostra a certa
-    return "var(--color-bg-card)";
-  };
-
   // ---- fase CONFIG ----------------------------------------------------------------
   if (phase === "config") {
     return (
-      <div className="flex flex-col gap-5">
-        <h3 className="text-sm font-medium" style={{ color: "var(--color-text-muted)" }}>
-          Modo Cronometrado · Identificação de Notas
-        </h3>
+      <>
+        <div className="flex flex-col gap-6 pb-6">
+          <h3 className="text-lg font-bold">
+            Diga o nome da nota antes do tempo acabar
+            <span className="block text-sm font-normal text-fg-soft">
+              A próxima nota entra sozinha depois de cada resposta.
+            </span>
+          </h3>
 
-        <div className="flex items-center gap-2 flex-wrap">
-          <span className="text-xs uppercase tracking-widest" style={{ color: "var(--color-text-dim)" }}>
-            Dificuldade
-          </span>
-          {DIFFICULTIES.map((d) => (
-            <button
-              key={d.id}
-              onClick={() => setDifficulty(d.id)}
-              className="px-3 py-1.5 text-sm font-medium"
-              style={{
-                background: difficulty === d.id ? "var(--color-accent-purple)" : "var(--color-bg-card)",
-                color: "#fff",
-                borderRadius: "var(--radius-btn)",
-              }}
-            >
-              {d.label} · {timeLimitForDifficulty(d.id)}s
-            </button>
-          ))}
+          <div className="flex flex-wrap gap-x-10 gap-y-6">
+            <div className="flex flex-col items-start gap-2">
+              <span className="text-sm text-fg-soft">Dificuldade</span>
+              <Segmented
+                label="Dificuldade"
+                options={DIFFICULTIES.map((d) => ({
+                  id: d.id,
+                  label: `${d.label}, ${timeLimitForDifficulty(d.id)} s`,
+                }))}
+                value={difficulty}
+                onChange={setDifficulty}
+              />
+            </div>
+            <div className="flex flex-col items-start gap-2">
+              <span className="text-sm text-fg-soft">Formato</span>
+              <Segmented
+                label="Formato"
+                options={[
+                  { id: "fixed", label: `${FIXED_ROUND_SIZE} notas` },
+                  { id: "continuous", label: "Contínuo (streak)" },
+                ]}
+                value={formatKind}
+                onChange={setFormatKind}
+              />
+            </div>
+          </div>
         </div>
-
-        <div className="flex items-center gap-2 flex-wrap">
-          <span className="text-xs uppercase tracking-widest" style={{ color: "var(--color-text-dim)" }}>
-            Formato
-          </span>
-          <button
-            onClick={() => setFormatKind("fixed")}
-            className="px-3 py-1.5 text-sm font-medium"
-            style={{
-              background: formatKind === "fixed" ? "var(--color-accent-purple)" : "var(--color-bg-card)",
-              color: "#fff",
-              borderRadius: "var(--radius-btn)",
-            }}
-          >
-            {FIXED_ROUND_SIZE} notas
-          </button>
-          <button
-            onClick={() => setFormatKind("continuous")}
-            className="px-3 py-1.5 text-sm font-medium"
-            style={{
-              background:
-                formatKind === "continuous" ? "var(--color-accent-purple)" : "var(--color-bg-card)",
-              color: "#fff",
-              borderRadius: "var(--radius-btn)",
-            }}
-          >
-            Contínuo (streak)
-          </button>
-        </div>
-
-        <div>
-          <button
-            onClick={startRound}
-            className="px-4 py-2 text-sm font-medium"
-            style={{
-              background: "var(--color-accent-purple)",
-              color: "#fff",
-              borderRadius: "var(--radius-btn)",
-            }}
-          >
+        <Deck label="Controles do Cronometrado">
+          <Button look="primary" size="play" onClick={startRound}>
+            <Icon name="play" size={28} />
             Iniciar
-          </button>
-        </div>
-      </div>
+          </Button>
+        </Deck>
+      </>
     );
   }
 
   // ---- fases PLAYING / DONE ---------------------------------------------------------
   const isContinuous = round?.format.kind === "continuous";
+  const difficultyLabel = DIFFICULTIES.find((d) => d.id === difficulty)?.label;
 
-  return (
-    <div className="flex flex-col gap-5">
-      <h3 className="text-sm font-medium" style={{ color: "var(--color-text-muted)" }}>
-        Modo Cronometrado
-        <span className="text-xs ml-2" style={{ color: "var(--color-text-dim)" }}>
-          {DIFFICULTIES.find((d) => d.id === difficulty)?.label} ·{" "}
-          {isContinuous ? "contínuo" : `${FIXED_ROUND_SIZE} notas`}
-        </span>
-      </h3>
-
-      {phase === "playing" && round && (
-        <>
-          <div className="flex items-center gap-4 text-sm" style={{ color: "var(--color-text-muted)" }}>
+  if (phase === "done" && round) {
+    return (
+      <>
+        <div className="pb-6">
+          <div className="panel flex flex-col gap-2 px-6 py-6" role="status">
             {isContinuous ? (
               <>
-                <span>
-                  Streak: <strong style={{ color: "var(--color-accent-teal)" }}>{round.streak}</strong>
-                </span>
-                <span>
-                  Recorde da sessão:{" "}
-                  <strong style={{ color: "var(--color-accent-purple-light)" }}>{sessionRecord}</strong>
+                <span className="text-4xl font-bold">Streak final: {round.bestStreak}</span>
+                <span className="text-fg-soft">
+                  Recorde da sessão: {sessionRecord}. {round.correct} acerto(s) em {round.answered}{" "}
+                  nota(s).
                 </span>
               </>
             ) : (
-              <span>
-                Nota {Math.min(round.answered + 1, FIXED_ROUND_SIZE)} de {FIXED_ROUND_SIZE}
-              </span>
+              <>
+                <span className="text-4xl font-bold">
+                  {Math.round(roundAccuracy(round) * 100)}% de acerto
+                </span>
+                <span className="text-fg-soft">
+                  {round.correct} certas · {round.wrong} erradas · {round.timeouts} por tempo
+                </span>
+              </>
             )}
-          </div>
-
-          <Notation tex={noteToBassTex(note, clef)} />
-
-          {/* Barra de tempo restante da nota atual. */}
-          <div
-            className="h-2 w-full overflow-hidden"
-            style={{ background: "var(--color-bg-card)", borderRadius: "var(--radius-btn)" }}
-          >
-            <div
-              className="h-full"
-              style={{
-                width: `${(remainingMs / timeLimitMs) * 100}%`,
-                background:
-                  remainingMs / timeLimitMs > 0.35
-                    ? "var(--color-accent-teal)"
-                    : "var(--color-accent-pink)",
-              }}
-            />
-          </div>
-
-          <div className="flex flex-wrap gap-2">
-            {ANSWER_LETTERS.map((letter) => (
-              <button
-                key={letter}
-                onClick={() => answer(letter)}
-                disabled={status !== "waiting"}
-                className="w-12 h-12 text-base font-semibold transition-colors"
-                style={{
-                  background: buttonColor(letter),
-                  color: "#fff",
-                  borderRadius: "var(--radius-btn)",
-                }}
-              >
-                {letter}
-              </button>
-            ))}
-          </div>
-
-          <div className="flex items-center gap-4 min-h-6 text-sm">
-            {status === "correct" && (
-              <span className="font-medium" style={{ color: "var(--color-accent-teal)" }}>
-                Certo!
-              </span>
-            )}
-            {status === "wrong" && (
-              <span className="font-medium" style={{ color: "var(--color-accent-pink)" }}>
-                Era {correctLetter}.
-              </span>
-            )}
-            {status === "timeout" && (
-              <span className="font-medium" style={{ color: "var(--color-accent-pink)" }}>
-                Tempo esgotado — era {correctLetter}.
-              </span>
-            )}
-            {isContinuous && (
-              <button
-                onClick={stopRound}
-                className="px-3 py-1.5 font-medium"
-                style={{
-                  background: "var(--color-bg-card)",
-                  color: "var(--color-text-muted)",
-                  borderRadius: "var(--radius-btn)",
-                }}
-              >
-                Parar
-              </button>
-            )}
-          </div>
-        </>
-      )}
-
-      {phase === "done" && round && (
-        <div
-          className="flex flex-col gap-3 p-4"
-          style={{ background: "var(--color-bg-card)", borderRadius: "var(--radius-card)" }}
-        >
-          {isContinuous ? (
-            <>
-              <span className="text-base font-semibold" style={{ color: "var(--color-accent-teal)" }}>
-                Streak final: {round.bestStreak}
-              </span>
-              <span className="text-sm" style={{ color: "var(--color-text-muted)" }}>
-                Recorde da sessão: {sessionRecord} · {round.correct} acerto(s) em {round.answered}{" "}
-                nota(s)
-              </span>
-            </>
-          ) : (
-            <>
-              <span className="text-base font-semibold" style={{ color: "var(--color-text-primary)" }}>
-                {Math.round(roundAccuracy(round) * 100)}% de acerto
-              </span>
-              <span className="text-sm" style={{ color: "var(--color-text-muted)" }}>
-                {round.correct} certas · {round.wrong} erradas · {round.timeouts} por tempo — em{" "}
-                {round.answered} notas
-              </span>
-            </>
-          )}
-          <div className="flex gap-2">
-            <button
-              onClick={startRound}
-              className="px-4 py-2 text-sm font-medium"
-              style={{
-                background: "var(--color-accent-purple)",
-                color: "#fff",
-                borderRadius: "var(--radius-btn)",
-              }}
-            >
-              Jogar de novo
-            </button>
-            <button
-              onClick={() => setPhase("config")}
-              className="px-4 py-2 text-sm font-medium"
-              style={{
-                background: "var(--color-bg-card)",
-                color: "var(--color-text-muted)",
-                borderRadius: "var(--radius-btn)",
-                border: "1px solid var(--color-border)",
-              }}
-            >
-              Configurar
-            </button>
           </div>
         </div>
-      )}
-    </div>
+        <Deck label="Controles do Cronometrado">
+          <Button look="primary" size="play" onClick={startRound}>
+            <Icon name="play" size={28} />
+            Jogar de novo
+          </Button>
+          <Button size="play" onClick={() => setPhase("config")}>
+            Configurar
+          </Button>
+        </Deck>
+      </>
+    );
+  }
+
+  if (!round) return null;
+
+  const timeLeft = remainingMs / timeLimitMs;
+
+  return (
+    <>
+      <div className="flex flex-col gap-3 pb-6">
+        <div className="flex min-h-10 flex-wrap items-center justify-between gap-x-6 gap-y-1">
+          <h3 className="text-2xl font-semibold" role="status">
+            {status === "waiting" && <span className="text-fg">Que nota é esta?</span>}
+            {status === "correct" && <span className="text-good">Certo!</span>}
+            {status === "wrong" && <span className="text-bad">Era {correctLetter}.</span>}
+            {status === "timeout" && (
+              <span className="text-bad">Tempo esgotado: era {correctLetter}.</span>
+            )}
+          </h3>
+          <div className="flex items-baseline gap-5 text-fg-soft">
+            {isContinuous ? (
+              <>
+                <span>
+                  Streak: <strong className="text-xl font-semibold text-fg">{round.streak}</strong>
+                </span>
+                <span>
+                  Recorde da sessão:{" "}
+                  <strong className="text-xl font-semibold text-fg">{sessionRecord}</strong>
+                </span>
+              </>
+            ) : (
+              <>
+                <span>{difficultyLabel}</span>
+                <strong className="text-xl font-semibold text-fg">
+                  Nota {Math.min(round.answered + 1, FIXED_ROUND_SIZE)} de {FIXED_ROUND_SIZE}
+                </strong>
+              </>
+            )}
+          </div>
+        </div>
+
+        {/* Barra de tempo restante da nota atual. */}
+        <div className="h-4 w-full overflow-hidden rounded-control bg-well" aria-hidden>
+          <div
+            className={`h-full ${timeLeft > 0.35 ? "bg-vivid" : "bg-bad"}`}
+            style={{ width: `${timeLeft * 100}%` }}
+          />
+        </div>
+
+        <Notation tex={noteToBassTex(note, clef)} singleNote />
+      </div>
+
+      <Deck label="Resposta">
+        <AnswerKeys
+          answered={status !== "waiting"}
+          correct={correctLetter}
+          onAnswer={answer}
+        />
+        {isContinuous && (
+          <Button size="play" onClick={stopRound}>
+            <Icon name="stop" size={28} />
+            Parar
+          </Button>
+        )}
+      </Deck>
+    </>
   );
 }

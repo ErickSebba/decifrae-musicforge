@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Notation } from "./Notation";
+import { BeatDots, Button, Deck, Icon, TapFeedback } from "./ui";
 import {
   audioContextTime,
   noteToFrequency,
@@ -43,14 +44,23 @@ type Stage = "listen" | "run" | "done";
 
 interface DictationModeProps {
   level: TapLevel;
+  /** Avisa a página quando a execução começa/termina (ela recolhe o que não é para tocar). */
+  onRunningChange?: (running: boolean) => void;
 }
+
+/** O Ditado é uma sequência de verdade; a trilha mostra em que passo o aluno está. */
+const STAGES: { id: Stage; label: string }[] = [
+  { id: "listen", label: "Ouvir" },
+  { id: "run", label: "Reproduzir" },
+  { id: "done", label: "Conferir" },
+];
 
 /**
  * Modo Ditado Rítmico (1.6b): ouvir o ritmo gerado (sem partitura) → reproduzir de memória
  * via ESPAÇO (mecânica do useTapRun, a mesma do Tap) → revelar a partitura + resumo.
  * Sem persistência: resultado dura a sessão (decisão igual à do Cronometrado, Módulo 3).
  */
-export function DictationMode({ level }: DictationModeProps) {
+export function DictationMode({ level, onRunningChange }: DictationModeProps) {
   const bpm = level.suggestedBpm; // sem controle de BPM no Ditado (por ora)
   const countInBeats = beatsPerBar(level.timeSignature);
 
@@ -148,51 +158,118 @@ export function DictationMode({ level }: DictationModeProps) {
 
   const running = run.phase === "countin" || run.phase === "playing";
 
-  return (
-    <div className="flex flex-col gap-5">
-      <h3 className="text-sm font-medium" style={{ color: "var(--color-text-muted)" }}>
-        Ditado Rítmico · {level.name}
-        <span className="text-xs ml-2" style={{ color: "var(--color-text-dim)" }}>
-          {bpm} BPM · {DICTATION_BARS} compasso × {DICTATION_REPEATS}
-        </span>
-      </h3>
+  useEffect(() => {
+    onRunningChange?.(running);
+    return () => onRunningChange?.(false);
+  }, [running, onRunningChange]);
 
-      {stage === "listen" && (
-        <div className="flex flex-col gap-4">
-          <p className="text-sm" style={{ color: "var(--color-text-muted)" }}>
-            Ouça o ritmo (sem partitura): o <strong>clique agudo</strong> é o pulso do tempo;
-            o <strong>tom grave</strong> é cada nota do ritmo. Depois reproduza de memória.
-          </p>
-          <div className="flex items-center gap-3">
-            <button
-              onClick={(e) => {
-                e.currentTarget.blur();
-                playListen();
-              }}
-              className="px-4 py-2 text-sm font-medium"
-              style={{
-                background: "var(--color-accent-purple)",
-                color: "#fff",
-                borderRadius: "var(--radius-btn)",
-              }}
+  const summary =
+    stage === "done" ? computeSummary(run.counts, targets.length, level.passThreshold) : null;
+  const missedTargets = targets.length - (run.counts.perfect + run.counts.good);
+  const stageIndex = STAGES.findIndex((s) => s.id === stage);
+
+  return (
+    <>
+      <div className="flex flex-col gap-4 pb-6">
+        <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-2">
+          <h3 className="text-lg font-bold">
+            Ditado Rítmico · {level.name}
+            <span className="block text-sm font-normal text-fg-soft">
+              {bpm} BPM, {DICTATION_BARS} compasso tocado {DICTATION_REPEATS} vezes
+            </span>
+          </h3>
+          <ol className="flex gap-4 text-sm font-bold">
+            {STAGES.map((s, i) => (
+              <li
+                key={s.id}
+                aria-current={s.id === stage ? "step" : undefined}
+                className={
+                  s.id === stage
+                    ? "border-b-4 border-fg pb-1"
+                    : "border-b-4 border-transparent pb-1 text-fg-soft"
+                }
+              >
+                {i + 1}. {s.label}
+                {i < stageIndex && <span className="sr-only"> (feito)</span>}
+              </li>
+            ))}
+          </ol>
+        </div>
+
+        {stage === "listen" && (
+          <div className="panel grid gap-x-8 gap-y-4 px-6 py-6 sm:grid-cols-2">
+            <p className="text-lg font-semibold sm:col-span-2">
+              Ouça quantas vezes quiser. A partitura só aparece depois que você reproduzir.
+            </p>
+            <p>
+              <strong className="block text-xl font-semibold">Clique agudo</strong>
+              <span className="text-fg-soft">É o pulso do tempo.</span>
+            </p>
+            <p>
+              <strong className="block text-xl font-semibold">Tom grave</strong>
+              <span className="text-fg-soft">É cada nota do ritmo: é isto que você repete.</span>
+            </p>
+          </div>
+        )}
+
+        {stage === "run" && (
+          <div className="flex min-h-56 flex-col items-center justify-center gap-5 text-center">
+            <BeatDots count={beatsTotal} active={run.phase === "playing" ? beat : 0} />
+            {run.phase === "countin" ? (
+              <span className="text-3xl font-semibold">Contagem…</span>
+            ) : (
+              <>
+                <span className="text-lg font-semibold">
+                  Reproduza o que você ouviu (ESPAÇO)
+                  <span className="block text-sm font-normal text-fg-soft">
+                    Batida {beat} de {beatsTotal}
+                  </span>
+                </span>
+                <div className="min-h-10">
+                  {run.phase === "playing" && run.feedback && (
+                    <TapFeedback feedback={run.feedback} />
+                  )}
+                </div>
+              </>
+            )}
+          </div>
+        )}
+
+        {summary && (
+          <>
+            <div
+              className="panel flex flex-wrap items-center gap-x-6 gap-y-2 px-5 py-4"
+              role="status"
             >
+              <p className={`text-4xl font-bold ${summary.passed ? "text-good" : "text-bad"}`}>
+                {Math.round(summary.ratio * 100)}% de acerto
+              </p>
+              <div className="min-w-60 flex-1 text-sm text-fg-soft">
+                <p>Referência do nível: {Math.round(level.passThreshold * 100)}%</p>
+                <p>
+                  {summary.hits} de {targets.length} notas ({run.counts.perfect} perfeitas,{" "}
+                  {run.counts.good} boas), {missedTargets} não tocadas e {run.counts.miss} taps fora
+                  de hora
+                </p>
+              </div>
+            </div>
+            {/* Revelação: o padrão real que foi tocado/reproduzido. */}
+            <Notation tex={tex} />
+          </>
+        )}
+      </div>
+
+      <Deck label="Controles do Ditado">
+        {stage === "listen" && (
+          <>
+            <Button look="primary" size="play" releaseFocus onClick={playListen}>
+              <Icon name="play" size={28} />
               {listening ? "Tocando…" : "Ouvir"}
-            </button>
-            <button
-              onClick={(e) => {
-                e.currentTarget.blur();
-                startReproduce();
-              }}
-              className="px-4 py-2 text-sm font-medium"
-              style={{
-                background: "var(--color-accent-teal)",
-                color: "#fff",
-                borderRadius: "var(--radius-btn)",
-              }}
-            >
+            </Button>
+            <Button look="solid" size="play" releaseFocus onClick={startReproduce}>
               Pronto, vou reproduzir
-            </button>
-            <label className="flex items-center gap-2 text-sm" style={{ color: "var(--color-text-muted)" }}>
+            </Button>
+            <label className="flex items-center gap-2 text-sm font-semibold">
               <input
                 type="checkbox"
                 checked={metronome}
@@ -200,126 +277,37 @@ export function DictationMode({ level }: DictationModeProps) {
               />
               Metrônomo na reprodução
             </label>
-          </div>
-        </div>
-      )}
-
-      {stage === "run" && (
-        <div
-          className="flex flex-col gap-3 p-6 items-center"
-          style={{ background: "var(--color-bg-card)", borderRadius: "var(--radius-card)" }}
-        >
-          {run.phase === "countin" ? (
-            <span className="text-base" style={{ color: "var(--color-text-dim)" }}>
-              Contagem…
-            </span>
-          ) : (
-            <>
-              <span className="text-base font-medium" style={{ color: "var(--color-text-primary)" }}>
-                Reproduza o que você ouviu (ESPAÇO)
-              </span>
-              <span className="text-sm" style={{ color: "var(--color-text-dim)" }}>
-                Batida {beat} de {beatsTotal}
-              </span>
-            </>
-          )}
-          <div className="min-h-6 text-sm">
-            {run.phase === "playing" && run.feedback && (
-              <span
-                style={{
-                  color:
-                    run.feedback === "Perfeito!"
-                      ? "var(--color-accent-teal)"
-                      : run.feedback === "Bom"
-                        ? "var(--color-accent-purple-light)"
-                        : "var(--color-accent-pink)",
-                }}
-              >
-                {run.feedback}
-              </span>
-            )}
-          </div>
-          {running && (
-            <button
-              onClick={(e) => {
-                e.currentTarget.blur();
-                backToListen(false);
-              }}
-              className="px-3 py-1.5 text-sm font-medium"
-              style={{
-                background: "var(--color-bg-base)",
-                color: "var(--color-text-muted)",
-                borderRadius: "var(--radius-btn)",
-              }}
-            >
+          </>
+        )}
+        {stage === "run" && running && (
+          <>
+            <Button size="play" releaseFocus onClick={() => backToListen(false)}>
+              <Icon name="stop" size={28} />
               Parar
-            </button>
-          )}
-        </div>
-      )}
-
-      {stage === "done" &&
-        (() => {
-          const missedTargets = targets.length - (run.counts.perfect + run.counts.good);
-          const summary = computeSummary(run.counts, targets.length, level.passThreshold);
-          return (
-            <div className="flex flex-col gap-4">
-              {/* Revelação: o padrão real que foi tocado/reproduzido. */}
-              <Notation tex={tex} />
-              <div
-                className="flex flex-col gap-3 p-4"
-                style={{ background: "var(--color-bg-card)", borderRadius: "var(--radius-card)" }}
-              >
-                <span
-                  className="text-base font-semibold"
-                  style={{
-                    color: summary.passed ? "var(--color-accent-teal)" : "var(--color-accent-pink)",
-                  }}
-                >
-                  {Math.round(summary.ratio * 100)}% de acerto
-                  <span className="text-xs font-normal ml-2" style={{ color: "var(--color-text-dim)" }}>
-                    (referência do nível: {Math.round(level.passThreshold * 100)}%)
-                  </span>
-                </span>
-                <span className="text-sm" style={{ color: "var(--color-text-muted)" }}>
-                  {summary.hits} de {targets.length} notas ({run.counts.perfect} perfeitas,{" "}
-                  {run.counts.good} boas) · {missedTargets} não tocadas · {run.counts.miss} taps
-                  fora de hora
-                </span>
-                <div className="flex gap-2">
-                  <button
-                    onClick={(e) => {
-                      e.currentTarget.blur();
-                      backToListen(false);
-                    }}
-                    className="px-4 py-2 text-sm font-medium"
-                    style={{
-                      background: "var(--color-accent-purple)",
-                      color: "#fff",
-                      borderRadius: "var(--radius-btn)",
-                    }}
-                  >
-                    Tentar de novo
-                  </button>
-                  <button
-                    onClick={(e) => {
-                      e.currentTarget.blur();
-                      backToListen(true);
-                    }}
-                    className="px-4 py-2 text-sm font-medium"
-                    style={{
-                      background: "var(--color-accent-teal)",
-                      color: "#fff",
-                      borderRadius: "var(--radius-btn)",
-                    }}
-                  >
-                    Novo ritmo
-                  </button>
-                </div>
-              </div>
-            </div>
-          );
-        })()}
-    </div>
+            </Button>
+            <Button
+              look="primary"
+              size="play"
+              releaseFocus
+              disabled={run.phase !== "playing"}
+              className="flex-1"
+              onClick={() => run.tap()}
+            >
+              Tocar (Espaço)
+            </Button>
+          </>
+        )}
+        {stage === "done" && (
+          <>
+            <Button size="play" releaseFocus onClick={() => backToListen(false)}>
+              Tentar de novo
+            </Button>
+            <Button look="primary" size="play" releaseFocus onClick={() => backToListen(true)}>
+              Novo ritmo
+            </Button>
+          </>
+        )}
+      </Deck>
+    </>
   );
 }

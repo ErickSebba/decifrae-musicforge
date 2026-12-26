@@ -2,6 +2,7 @@ import { useState } from "react";
 import { ContentReviewCenter } from "../components/ContentReviewCenter";
 import { ExerciseProgressPanel } from "../components/ExerciseProgressPanel";
 import { StudyTrackPanel } from "../components/StudyTrackPanel";
+import { Segmented } from "../components/ui";
 
 /**
  * Módulo 3 — Progresso. Estrutura em ABAS locais (decisão da 3.4, mesmo padrão da
@@ -24,37 +25,19 @@ export function Progress() {
   const [tab, setTab] = useState<ProgressTab>("exercises");
 
   return (
-    <div className="flex flex-col gap-6">
-      <div className="flex flex-col gap-3">
-        <h2 className="text-2xl font-semibold" style={{ color: "var(--color-text-primary)" }}>
-          Progresso
-        </h2>
-        <div className="flex gap-2 flex-wrap">
-          {TABS.map((t) => (
-            <button
-              key={t.id}
-              disabled={!t.ready}
-              className="rounded-md px-3 py-1.5 text-sm font-medium"
-              style={{
-                background: tab === t.id ? "var(--color-accent-purple)" : "var(--color-bg-card)",
-                color: !t.ready
-                  ? "var(--color-text-dim)"
-                  : tab === t.id
-                    ? "#fff"
-                    : "var(--color-text-muted)",
-                border: "1px solid var(--color-border)",
-                cursor: t.ready ? "pointer" : "not-allowed",
-              }}
-              onClick={(e) => {
-                e.currentTarget.blur();
-                setTab(t.id);
-              }}
-            >
-              {t.label}
-              {!t.ready && " (em breve)"}
-            </button>
-          ))}
-        </div>
+    <div className="page">
+      <h2 className="page-title">Progresso</h2>
+      <div>
+        <Segmented
+          label="Seções"
+          options={TABS.map((t) => ({
+            id: t.id,
+            label: t.ready ? t.label : `${t.label} (em breve)`,
+            disabled: !t.ready,
+          }))}
+          value={tab}
+          onChange={setTab}
+        />
       </div>
 
       {tab === "exercises" && <ExerciseProgressPanel />}

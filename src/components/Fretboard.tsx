@@ -1,4 +1,4 @@
-import { useMemo } from "react";
+import { useMemo, useRef, useState, type KeyboardEvent } from "react";
 import { playNoteByName } from "../engine/audio-engine";
 import { noteAtFret, parseNote, pitchClassName, pitchClassOf } from "../engine/note-utils";
 import type { FretPosition } from "../engine/theory-tex";
@@ -13,72 +13,125 @@ export interface FretboardProps {
   /** Nomes de nota a destacar (octave-agnostic), ex.: ['E','G']. Usado depois para escalas. */
   highlightedNotes?: string[];
   /**
+   * Nota em evidência entre as destacadas (cor de lâmpada): a tônica com o som parado, ou a
+   * nota que soa durante o playback. Também é comparada por classe de altura.
+   */
+  focusNote?: string | null;
+  /**
    * Disparado ao clicar numa posição, com o nome completo da nota (ex.: 'A1') e a
    * posição exata (corda/casa — 2.6, usada pela tablatura do editor de frases).
    */
   onNotePlayed?: (note: string, position: FretPosition) => void;
 }
 
-// Geometria (px no espaço do viewBox). Cores ficam nos tokens de index.css.
-const FRET_SPACING = 54;
-const STRING_SPACING = 44;
-const PAD_TOP = 32;
-const PAD_BOTTOM = 32;
-const NUT_X = 56; // espaço à esquerda para as notas das cordas soltas
-const PAD_RIGHT = 28;
-const OPEN_OFFSET = 28; // quão à esquerda do nut fica a nota da corda solta
-const NOTE_RADIUS = 13;
+// Geometria (unidades do viewBox). Cores ficam nos tokens de index.css.
+const BOARD_LENGTH = 800;
+const STRING_SPACING = 42;
+const PAD_TOP = 28;
+const PAD_BOTTOM = 48; // cordas + números das casas
+const NUT_X = 58; // espaço à esquerda para as notas das cordas soltas
+const PAD_RIGHT = 12;
+const OPEN_X = 28;
+const NOTE_RADIUS = 17;
 
-// Trastes com marcador de posição; 12 leva marcador duplo.
-const SINGLE_INLAYS = [3, 5, 7, 9];
-const DOUBLE_INLAY = 12;
+// Casas com marcador; múltiplos de 12 levam marcador duplo.
+const INLAY_FRETS = [3, 5, 7, 9, 12, 15, 17, 19, 21, 24];
 
 export function Fretboard({
   tuning,
   fretCount = 12,
   showNoteNames = true,
   highlightedNotes = [],
+  focusNote = null,
   onNotePlayed,
 }: FretboardProps) {
   const stringCount = tuning.length;
+  const svgRef = useRef<SVGSVGElement>(null);
+  // Uma parada de Tab só para o braço inteiro; dentro dele, setas andam por corda e casa.
+  const [cursor, setCursor] = useState<FretPosition>({ stringIndex: 0, fret: 0 });
 
   // Conjunto de classes de altura destacadas (enarmônico-aware: 'F#' ≡ 'Gb').
   const highlightSet = useMemo(
     () => new Set(highlightedNotes.map((n) => pitchClassOf(n))),
     [highlightedNotes]
   );
+  // Se a afinação ou o nº de casas diminuir, a parada de Tab continua existindo.
+  const tabStop = {
+    stringIndex: Math.min(cursor.stringIndex, stringCount - 1),
+    fret: Math.min(cursor.fret, fretCount),
+  };
+  const focusClass = focusNote ? pitchClassOf(focusNote) : null;
 
-  const width = NUT_X + fretCount * FRET_SPACING + PAD_RIGHT;
+  const width = NUT_X + BOARD_LENGTH + PAD_RIGHT;
   const height = PAD_TOP + (stringCount - 1) * STRING_SPACING + PAD_BOTTOM;
 
   // y da corda i (0 = mais grave) — grave embaixo (convenção de tablatura).
   const stringY = (i: number) => PAD_TOP + (stringCount - 1 - i) * STRING_SPACING;
-  // x da linha do traste n (0 = pestana).
-  const fretWireX = (n: number) => NUT_X + n * FRET_SPACING;
-  // x da nota: corda solta à esquerda do nut; trastada no meio do espaço do traste.
-  const noteX = (fret: number) => (fret === 0 ? NUT_X - OPEN_OFFSET : NUT_X + (fret - 0.5) * FRET_SPACING);
+  // Casas em proporção real de braço: a distância da pestana ao traste n é L·(1 − 2^(−n/12)).
+  const neckFraction = 1 - 2 ** (-fretCount / 12);
+  const fretWireX = (n: number) => NUT_X + (BOARD_LENGTH * (1 - 2 ** (-n / 12))) / neckFraction;
+  // x da nota: corda solta à esquerda do nut; trastada no meio da casa.
+  const noteX = (fret: number) =>
+    fret === 0 ? OPEN_X : (fretWireX(fret - 1) + fretWireX(fret)) / 2;
 
   const topY = stringY(stringCount - 1);
   const bottomY = stringY(0);
   const centerY = (topY + bottomY) / 2;
+  const boardTop = topY - 20;
+  const boardBottom = bottomY + 20;
+
+  const moveCursor = (e: KeyboardEvent, from: FretPosition) => {
+    const step: Record<string, [number, number]> = {
+      ArrowRight: [0, 1],
+      ArrowLeft: [0, -1],
+      ArrowUp: [1, 0],
+      ArrowDown: [-1, 0],
+    };
+    const delta = step[e.key];
+    if (!delta) return;
+    e.preventDefault();
+    const next = {
+      stringIndex: Math.min(stringCount - 1, Math.max(0, from.stringIndex + delta[0])),
+      fret: Math.min(fretCount, Math.max(0, from.fret + delta[1])),
+    };
+    setCursor(next);
+    svgRef.current
+      ?.querySelector<SVGGElement>(`[data-pos="${next.stringIndex}-${next.fret}"]`)
+      ?.focus();
+  };
 
   return (
     <svg
+      ref={svgRef}
       viewBox={`0 0 ${width} ${height}`}
       width="100%"
-      role="img"
+      role="group"
       aria-label="Braço do baixo"
-      style={{ background: "var(--color-bg-card)", borderRadius: "var(--radius-card)" }}
     >
-      {/* Marcadores de posição (inlays) */}
-      {SINGLE_INLAYS.filter((n) => n <= fretCount).map((n) => (
-        <circle key={`inlay-${n}`} cx={noteX(n)} cy={centerY} r={4} fill="var(--color-text-dim)" />
-      ))}
-      {DOUBLE_INLAY <= fretCount && (
-        <>
-          <circle cx={noteX(DOUBLE_INLAY)} cy={topY + STRING_SPACING * 0.5} r={4} fill="var(--color-text-dim)" />
-          <circle cx={noteX(DOUBLE_INLAY)} cy={bottomY - STRING_SPACING * 0.5} r={4} fill="var(--color-text-dim)" />
-        </>
+      <rect
+        x={NUT_X}
+        y={boardTop}
+        width={BOARD_LENGTH}
+        height={boardBottom - boardTop}
+        fill="var(--color-surface)"
+      />
+
+      {/* Marcadores de posição */}
+      {INLAY_FRETS.filter((n) => n <= fretCount).map((n) =>
+        n % 12 === 0 ? (
+          <g key={`inlay-${n}`} fill="var(--color-fret)">
+            <circle cx={noteX(n)} cy={topY + STRING_SPACING * 0.5} r={5} />
+            <circle cx={noteX(n)} cy={bottomY - STRING_SPACING * 0.5} r={5} />
+          </g>
+        ) : (
+          <circle
+            key={`inlay-${n}`}
+            cx={noteX(n)}
+            cy={centerY}
+            r={5}
+            fill="var(--color-fret)"
+          />
+        )
       )}
 
       {/* Trastes verticais (0 = pestana, mais grossa) */}
@@ -86,24 +139,40 @@ export function Fretboard({
         <line
           key={`fret-${n}`}
           x1={fretWireX(n)}
-          y1={topY}
+          y1={boardTop}
           x2={fretWireX(n)}
-          y2={bottomY}
-          stroke="var(--color-border)"
-          strokeWidth={n === 0 ? 4 : 2}
+          y2={boardBottom}
+          stroke={n === 0 ? "var(--color-lilac)" : "var(--color-fret)"}
+          strokeWidth={n === 0 ? 8 : 2.5}
         />
       ))}
 
-      {/* Cordas horizontais (mais graves levemente mais grossas) */}
+      {/* Números das casas */}
+      {Array.from({ length: fretCount }, (_, i) => i + 1).map((n) => (
+        <text
+          key={`num-${n}`}
+          x={noteX(n)}
+          y={boardBottom + 19}
+          textAnchor="middle"
+          fontSize={14}
+          fontWeight={INLAY_FRETS.includes(n) ? 800 : 500}
+          fill="var(--fg-soft)"
+          aria-hidden
+        >
+          {n}
+        </text>
+      ))}
+
+      {/* Cordas horizontais (as mais graves são mais grossas) */}
       {tuning.map((_, i) => (
         <line
           key={`string-${i}`}
-          x1={NUT_X}
+          x1={0}
           y1={stringY(i)}
           x2={fretWireX(fretCount)}
           y2={stringY(i)}
-          stroke="var(--color-text-dim)"
-          strokeWidth={1 + (stringCount - 1 - i) * 0.4}
+          stroke="var(--color-string)"
+          strokeWidth={1.5 + (stringCount - 1 - i) * 0.8}
         />
       ))}
 
@@ -112,9 +181,13 @@ export function Fretboard({
         Array.from({ length: fretCount + 1 }, (_, fret) => {
           const note = noteAtFret(openNote, fret);
           const name = pitchClassName(note);
-          const highlighted = highlightSet.has(pitchClassOf(name));
+          const pitchClass = pitchClassOf(name);
+          const highlighted = highlightSet.has(pitchClass);
+          const focused = highlighted && pitchClass === focusClass;
           const cx = noteX(fret);
           const cy = stringY(i);
+          const cellLeft = fret === 0 ? 0 : fretWireX(fret - 1);
+          const cellRight = fret === 0 ? NUT_X - 4 : fretWireX(fret);
 
           const handlePlay = () => {
             const { octave } = parseNote(note);
@@ -127,28 +200,32 @@ export function Fretboard({
               key={`${i}-${fret}`}
               role="button"
               aria-label={`${openNote} traste ${fret} — ${note}`}
-              tabIndex={0}
-              onClick={handlePlay}
-              style={{ cursor: "pointer" }}
+              tabIndex={tabStop.stringIndex === i && tabStop.fret === fret ? 0 : -1}
+              data-pos={`${i}-${fret}`}
+              className={`fret-pos ${fret === 0 ? "fret-pos-open" : ""} ${focused ? "fret-pos-on fret-pos-root" : highlighted ? "fret-pos-on" : ""}`}
+              onClick={() => {
+                setCursor({ stringIndex: i, fret });
+                handlePlay();
+              }}
+              onKeyDown={(e) => {
+                if (e.key === "Enter" || e.key === " ") {
+                  e.preventDefault();
+                  handlePlay();
+                } else {
+                  moveCursor(e, { stringIndex: i, fret });
+                }
+              }}
             >
-              <circle
-                cx={cx}
-                cy={cy}
-                r={NOTE_RADIUS}
-                fill={highlighted ? "var(--color-accent-teal)" : "var(--color-bg-secondary)"}
-                stroke="var(--color-border)"
-                strokeWidth={1}
+              <rect
+                className="fret-hit"
+                x={cellLeft}
+                y={cy - STRING_SPACING / 2}
+                width={cellRight - cellLeft}
+                height={STRING_SPACING}
               />
+              <circle className="fret-mark" cx={cx} cy={cy} r={NOTE_RADIUS} />
               {showNoteNames && (
-                <text
-                  x={cx}
-                  y={cy}
-                  textAnchor="middle"
-                  dominantBaseline="central"
-                  fontSize={12}
-                  fill={highlighted ? "#fff" : "var(--color-text-muted)"}
-                  style={{ pointerEvents: "none", userSelect: "none" }}
-                >
+                <text x={cx} y={cy + 1} textAnchor="middle" dominantBaseline="central">
                   {name}
                 </text>
               )}

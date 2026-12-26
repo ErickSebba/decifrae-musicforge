@@ -10,6 +10,7 @@ import {
   XAxis,
   YAxis,
 } from "recharts";
+import { formatMinutes } from "../engine/home-summary";
 import { CURATED_LEVELS } from "../engine/levels";
 import {
   buildHeatmapWeeks,
@@ -27,6 +28,7 @@ import {
 import { ignoreDbError } from "../db/failure";
 import { getSessions, type PracticeSession } from "../db/practice-diary";
 import { SuggestionsPanel } from "./SuggestionsPanel";
+import { Icon } from "./ui";
 
 /**
  * Aba "Exercícios" da página Progresso (3.1). Lê SÓ o que existe (agregado + contagem
@@ -42,14 +44,15 @@ import { SuggestionsPanel } from "./SuggestionsPanel";
  */
 
 const HEATMAP_WEEKS = 12;
-/** Degraus de intensidade (percentual do token accent via color-mix): 0, 1, 2–3, 4+. */
-const HEAT_STEPS = [0, 35, 65, 100] as const;
+/** Degraus de intensidade: 0, 1, 2–3, 4+. O ponto cresce E clareia (não depende de cor). */
+type HeatStep = 0 | 1 | 2 | 3;
+const HEAT_STEPS: HeatStep[] = [0, 1, 2, 3];
 
-function heatStep(count: number): number {
-  if (count <= 0) return HEAT_STEPS[0];
-  if (count === 1) return HEAT_STEPS[1];
-  if (count <= 3) return HEAT_STEPS[2];
-  return HEAT_STEPS[3];
+function heatStep(count: number): HeatStep {
+  if (count <= 0) return 0;
+  if (count === 1) return 1;
+  if (count <= 3) return 2;
+  return 3;
 }
 
 const WEEKDAY_LABELS = ["dom", "seg", "ter", "qua", "qui", "sex", "sáb"];
@@ -143,6 +146,10 @@ export function ExerciseProgressPanel() {
   const referencePct = thresholds.size === 1 ? pct([...thresholds][0]!) : null;
 
   const totalAttempts = rows.reduce((sum, r) => sum + r.record.attemptsCount, 0);
+  // Média de todas as tentativas com nota (linha migrada sem histórico não entra).
+  const rated = records.reduce((n, r) => n + r.ratioCount, 0);
+  const accuracy = rated > 0 ? pct(records.reduce((n, r) => n + r.ratioSum, 0) / rated) : null;
+  const minutes = sessions.reduce((n, s) => n + (s.durationMin ?? 0), 0);
   const activeDays = [...dayCounts.values()].filter((n) => n > 0).length;
 
   if (!loaded) return null;
@@ -152,209 +159,30 @@ export function ExerciseProgressPanel() {
       <SuggestionsPanel />
 
       {/* Stats compactos (a "distribuição por kind" volta quando houver mais de um kind). */}
-      <dl className="flex gap-8 text-sm" style={{ color: "var(--color-text-muted)" }}>
+      <dl className="panel grid grid-cols-[repeat(auto-fit,minmax(9rem,1fr))] gap-x-6 gap-y-4 px-6 py-5">
         {[
+          { label: "Taxa de acerto", value: accuracy === null ? "—" : `${accuracy}%` },
+          { label: "Tempo no Diário", value: formatMinutes(minutes) },
           { label: "Exercícios praticados", value: rows.length },
           { label: "Tentativas totais", value: totalAttempts },
           { label: "Dias com prática", value: activeDays },
         ].map((stat) => (
-          <div key={stat.label}>
-            <dt
-              className="text-xs uppercase tracking-widest"
-              style={{ color: "var(--color-text-dim)" }}
-            >
-              {stat.label}
-            </dt>
-            <dd className="text-xl font-semibold" style={{ color: "var(--color-text-primary)" }}>
-              {stat.value}
-            </dd>
+          <div key={stat.label} className="flex flex-col-reverse justify-end">
+            <dt className="text-sm text-fg-soft">{stat.label}</dt>
+            <dd className="text-3xl font-bold">{stat.value}</dd>
           </div>
         ))}
       </dl>
 
-      {/* Tabela por exercício */}
-      <section className="flex flex-col gap-3">
-        <h3 className="text-lg font-semibold" style={{ color: "var(--color-text-primary)" }}>
-          Por exercício
-        </h3>
-        {rows.length === 0 ? (
-          <p className="text-sm" style={{ color: "var(--color-text-dim)" }}>
-            Nenhum exercício praticado ainda — jogue os níveis do Tap no módulo Leitura e
-            Ritmo e o progresso aparece aqui.
-          </p>
-        ) : (
-          <div
-            className="rounded-lg overflow-x-auto"
-            style={{ background: "var(--color-bg-card)" }}
-          >
-            <table className="w-full text-sm" style={{ color: "var(--color-text-muted)" }}>
-              <thead>
-                <tr
-                  className="text-xs uppercase tracking-wider text-left"
-                  style={{ color: "var(--color-text-dim)" }}
-                >
-                  <th className="px-4 py-3 font-medium">Exercício</th>
-                  <th className="px-4 py-3 font-medium">Melhor</th>
-                  <th className="px-4 py-3 font-medium">Média</th>
-                  <th className="px-4 py-3 font-medium">Tentativas</th>
-                  <th className="px-4 py-3 font-medium">Aprovado</th>
-                  <th className="px-4 py-3 font-medium">Última prática</th>
-                </tr>
-              </thead>
-              <tbody>
-                {rows.map((row) => {
-                  const avg = averageRatio(row.record);
-                  return (
-                    <tr
-                      key={`${row.record.kind}:${row.record.exerciseId}`}
-                      style={{ borderTop: "1px solid var(--color-border)" }}
-                    >
-                      <td className="px-4 py-2.5">
-                        <span
-                          style={{
-                            color: row.orphan
-                              ? "var(--color-text-dim)"
-                              : "var(--color-text-primary)",
-                          }}
-                        >
-                          {row.label}
-                        </span>
-                        {row.stagnant && (
-                          <span
-                            className="ml-2 text-xs px-1.5 py-0.5 rounded-full"
-                            style={{
-                              color: "var(--color-accent-pink)",
-                              border: "1px solid var(--color-accent-pink)",
-                            }}
-                          >
-                            estagnado
-                          </span>
-                        )}
-                        {row.stale && (
-                          <span
-                            className="ml-2 text-xs px-1.5 py-0.5 rounded-full"
-                            style={{
-                              color: "var(--color-text-dim)",
-                              border: "1px solid var(--color-text-dim)",
-                            }}
-                          >
-                            parado
-                          </span>
-                        )}
-                      </td>
-                      <td className="px-4 py-2.5">{pct(row.record.bestRatio)}%</td>
-                      <td className="px-4 py-2.5">{avg === null ? "—" : `${pct(avg)}%`}</td>
-                      <td className="px-4 py-2.5">{row.record.attemptsCount}</td>
-                      <td className="px-4 py-2.5">
-                        {row.record.passed ? (
-                          <span style={{ color: "var(--color-accent-teal)" }}>✓</span>
-                        ) : (
-                          "—"
-                        )}
-                      </td>
-                      <td className="px-4 py-2.5">
-                        {new Date(row.record.lastAttemptedAt).toLocaleDateString("pt-BR")}
-                      </td>
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
-          </div>
-        )}
-      </section>
-
-      {/* BarChart Melhor × Média (estreia do Recharts; some sem dados) */}
-      {rows.length > 0 && (
-        <section className="flex flex-col gap-3">
-          <h3 className="text-lg font-semibold" style={{ color: "var(--color-text-primary)" }}>
-            Melhor × Média por exercício
-          </h3>
-          <div
-            className="rounded-lg p-4"
-            style={{ background: "var(--color-bg-card)" }}
-            data-testid="progress-chart"
-          >
-            <ResponsiveContainer width="100%" height={rows.length * 56 + 60}>
-              <BarChart data={chartData} layout="vertical" barGap={2}>
-                <CartesianGrid
-                  horizontal={false}
-                  stroke="var(--color-border)"
-                  strokeDasharray="2 4"
-                />
-                <XAxis
-                  type="number"
-                  domain={[0, 100]}
-                  unit="%"
-                  stroke="var(--color-text-dim)"
-                  tickLine={false}
-                  axisLine={false}
-                  fontSize={12}
-                />
-                <YAxis
-                  type="category"
-                  dataKey="name"
-                  width={150}
-                  stroke="var(--color-text-muted)"
-                  tickLine={false}
-                  axisLine={false}
-                  fontSize={12}
-                />
-                <Tooltip
-                  cursor={{ fill: "rgba(124, 58, 237, 0.08)" }}
-                  contentStyle={{
-                    background: "var(--color-bg-primary)",
-                    border: "1px solid var(--color-border)",
-                    borderRadius: "var(--radius-btn)",
-                    color: "var(--color-text-primary)",
-                    fontSize: 12,
-                  }}
-                  formatter={(value, name) => [
-                    value == null ? "—" : `${String(value)}%`,
-                    name === "melhor" ? "Melhor" : "Média",
-                  ]}
-                />
-                <Legend
-                  formatter={(value: string) => (
-                    <span style={{ color: "var(--color-text-muted)", fontSize: 12 }}>
-                      {value === "melhor" ? "Melhor" : "Média"}
-                    </span>
-                  )}
-                />
-                {referencePct !== null && (
-                  <ReferenceLine
-                    x={referencePct}
-                    stroke="var(--color-text-dim)"
-                    strokeDasharray="4 4"
-                  />
-                )}
-                {/* Série validada (validate_palette: purple-light + teal vs card escuro, ALL PASS) */}
-                <Bar dataKey="melhor" fill="var(--color-accent-purple-light)" barSize={12} radius={[0, 4, 4, 0]} />
-                <Bar dataKey="media" fill="var(--color-accent-teal)" barSize={12} radius={[0, 4, 4, 0]} />
-              </BarChart>
-            </ResponsiveContainer>
-          </div>
-        </section>
-      )}
-
       {/* Heatmap de frequência (12 semanas, dia LOCAL, merge app+diário) */}
       <section className="flex flex-col gap-3">
-        <h3 className="text-lg font-semibold" style={{ color: "var(--color-text-primary)" }}>
-          Frequência de prática
-        </h3>
-        <div
-          className="rounded-lg p-4 flex flex-col gap-2 overflow-x-auto"
-          style={{ background: "var(--color-bg-card)" }}
-        >
-          <div className="flex gap-1" data-testid="heatmap">
-            <div className="flex flex-col gap-1 mr-1" aria-hidden>
-              {WEEKDAY_LABELS.map((label, i) => (
-                <span
-                  key={label}
-                  className="text-[9px] leading-none h-3 flex items-center"
-                  style={{ color: "var(--color-text-dim)" }}
-                >
-                  {i % 2 === 1 ? label : ""}
+        <h3 className="text-xl font-semibold">Frequência de prática</h3>
+        <div className="panel flex flex-col gap-3 overflow-x-auto px-5 py-4">
+          <div className="flex justify-between gap-1" data-testid="heatmap">
+            <div className="mr-1 flex flex-col gap-1" aria-hidden>
+              {WEEKDAY_LABELS.map((label) => (
+                <span key={label} className="flex h-6 items-center text-xs text-fg-soft">
+                  {label}
                 </span>
               ))}
             </div>
@@ -364,55 +192,171 @@ export function ExerciseProgressPanel() {
                   const key = localDayString(date);
                   const future = key > todayKey;
                   const count = dayCounts.get(key) ?? 0;
-                  const step = heatStep(count);
                   return (
                     <div
                       key={key}
                       title={future ? undefined : `${key}: ${count} prática${count === 1 ? "" : "s"}`}
                       data-day={future ? undefined : key}
                       data-count={future ? undefined : count}
-                      className="w-3 h-3 rounded-[2px]"
-                      style={{
-                        visibility: future ? "hidden" : "visible",
-                        background:
-                          step === 0
-                            ? "var(--color-bg-primary)"
-                            : `color-mix(in srgb, var(--color-accent-purple) ${step}%, var(--color-bg-primary))`,
-                        border: "1px solid var(--color-border)",
-                      }}
-                    />
+                      className={`grid size-6 place-items-center ${future ? "invisible" : ""}`}
+                    >
+                      <span className={`heat heat-${heatStep(count)}`} />
+                    </div>
                   );
                 })}
               </div>
             ))}
           </div>
-          <div
-            className="flex items-center gap-1.5 text-xs self-end"
-            style={{ color: "var(--color-text-dim)" }}
-          >
+          <div className="flex items-center gap-1.5 self-end text-xs text-fg-soft">
             menos
             {HEAT_STEPS.map((step) => (
-              <span
-                key={step}
-                className="w-3 h-3 rounded-[2px] inline-block"
-                style={{
-                  background:
-                    step === 0
-                      ? "var(--color-bg-primary)"
-                      : `color-mix(in srgb, var(--color-accent-purple) ${step}%, var(--color-bg-primary))`,
-                  border: "1px solid var(--color-border)",
-                }}
-              />
+              <span key={step} className="grid size-6 place-items-center">
+                <span className={`heat heat-${step}`} />
+              </span>
             ))}
             mais
           </div>
           {activeDays === 0 && (
-            <span className="text-sm" style={{ color: "var(--color-text-dim)" }}>
-              Nenhuma prática registrada ainda — os dias vão acender conforme você pratica.
+            <span className="text-fg-soft">
+              Nenhuma prática registrada ainda. Os dias se preenchem conforme você pratica.
             </span>
           )}
         </div>
       </section>
+
+      {/* Tabela por exercício */}
+      <section className="flex flex-col gap-3">
+        <h3 className="text-xl font-semibold">Por exercício</h3>
+        {rows.length === 0 ? (
+          <p className="text-fg-soft">
+            Nenhum exercício praticado ainda. Passe por um nível do Tap, em Leitura e Ritmo, e ele
+            aparece aqui.
+          </p>
+        ) : (
+          <div className="panel overflow-x-auto p-1">
+            <table className="table">
+              <thead>
+                <tr>
+                  <th>Exercício</th>
+                  <th>Melhor</th>
+                  <th>Média</th>
+                  <th>Tentativas</th>
+                  <th>Aprovado</th>
+                  <th>Última prática</th>
+                </tr>
+              </thead>
+              <tbody>
+                {rows.map((row) => {
+                  const avg = averageRatio(row.record);
+                  return (
+                    <tr key={`${row.record.kind}:${row.record.exerciseId}`}>
+                      <td>
+                        <span className={row.orphan ? "text-fg-soft" : "font-bold"}>
+                          {row.label}
+                        </span>
+                        {row.stagnant && (
+                          <span className="ml-2 rounded-control border-2 border-bad px-1.5 text-xs font-bold text-bad">
+                            estagnado
+                          </span>
+                        )}
+                        {row.stale && (
+                          <span className="ml-2 rounded-control border-2 border-edge px-1.5 text-xs font-bold text-fg-soft">
+                            parado
+                          </span>
+                        )}
+                      </td>
+                      <td className="font-bold">{pct(row.record.bestRatio)}%</td>
+                      <td>{avg === null ? "—" : `${pct(avg)}%`}</td>
+                      <td>{row.record.attemptsCount}</td>
+                      <td>
+                        {row.record.passed ? (
+                          <span className="flex items-center gap-1 text-good">
+                            <Icon name="check" size={18} />
+                            <span className="sr-only">sim</span>
+                          </span>
+                        ) : (
+                          <span className="text-fg-soft">ainda não</span>
+                        )}
+                      </td>
+                      <td>{new Date(row.record.lastAttemptedAt).toLocaleDateString("pt-BR")}</td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </section>
+
+      {/* BarChart Melhor × Média (some sem dados) */}
+      {rows.length > 0 && (
+        <section className="flex flex-col gap-3">
+          <h3 className="text-xl font-semibold">Melhor × Média por exercício</h3>
+          <div className="panel p-4" data-testid="progress-chart">
+            <ResponsiveContainer width="100%" height={rows.length * 56 + 60}>
+              <BarChart data={chartData} layout="vertical" barGap={2}>
+                <CartesianGrid horizontal={false} stroke="var(--color-divider)" />
+                <XAxis
+                  type="number"
+                  domain={[0, 100]}
+                  unit="%"
+                  stroke="var(--color-snow-soft)"
+                  tickLine={false}
+                  axisLine={false}
+                  fontSize={14}
+                />
+                <YAxis
+                  type="category"
+                  dataKey="name"
+                  width={170}
+                  stroke="var(--color-snow)"
+                  tickLine={false}
+                  axisLine={false}
+                  fontSize={14}
+                />
+                <Tooltip
+                  cursor={{ fill: "var(--color-raised-high)" }}
+                  contentStyle={{
+                    background: "var(--color-raised)",
+                    border: "2px solid var(--color-outline)",
+                    borderRadius: "var(--radius-control)",
+                    color: "var(--color-snow)",
+                    fontSize: 14,
+                  }}
+                  itemStyle={{ color: "var(--color-snow)" }}
+                  formatter={(value, name) => [
+                    value == null ? "—" : `${String(value)}%`,
+                    name === "melhor" ? "Melhor" : "Média",
+                  ]}
+                />
+                <Legend
+                  itemSorter={null}
+                  formatter={(value: string) => (
+                    <span className="text-sm text-fg">
+                      {value === "melhor" ? "Melhor" : "Média"}
+                    </span>
+                  )}
+                />
+                {referencePct !== null && (
+                  <ReferenceLine
+                    x={referencePct}
+                    stroke="var(--color-snow)"
+                    strokeDasharray="4 4"
+                  />
+                )}
+                {/* Séries validadas (validate_palette) contra o painel: claridades bem distintas */}
+                <Bar dataKey="melhor" fill="var(--color-series-1)" barSize={12} radius={[0, 4, 4, 0]} />
+                <Bar dataKey="media" fill="var(--color-series-2)" barSize={12} radius={[0, 4, 4, 0]} />
+              </BarChart>
+            </ResponsiveContainer>
+            {referencePct !== null && (
+              <p className="text-sm text-fg-soft">
+                A linha tracejada marca o mínimo para passar: {referencePct}%.
+              </p>
+            )}
+          </div>
+        </section>
+      )}
     </div>
   );
 }

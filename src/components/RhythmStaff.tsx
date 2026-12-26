@@ -1,5 +1,6 @@
 import { forwardRef, useEffect, useImperativeHandle, useRef } from "react";
 import * as alphaTab from "@coderline/alphatab";
+import { staffDisplay, staffNotation, staffScale } from "./staff-look";
 
 export interface RhythmStaffHandle {
   /** Coloca o player em estado de reprodução (necessário para o cursor visual). */
@@ -27,6 +28,8 @@ interface RhythmStaffProps {
    * e \tuning — responsabilidade do chamador (theory-tex *ToFrettedTex).
    */
   displayMode?: StaveDisplayMode;
+  /** Há execução em curso: só então o cursor aparece (CSS; a mecânica não muda). */
+  live?: boolean;
 }
 
 /**
@@ -35,7 +38,7 @@ interface RhythmStaffProps {
  * cores do cursor vêm do CSS (.at-cursor-bar / .at-cursor-beat em index.css).
  */
 export const RhythmStaff = forwardRef<RhythmStaffHandle, RhythmStaffProps>(function RhythmStaff(
-  { tex, onReady, displayMode = "score" },
+  { tex, onReady, displayMode = "score", live = false },
   ref
 ) {
   const containerRef = useRef<HTMLDivElement>(null);
@@ -70,8 +73,10 @@ export const RhythmStaff = forwardRef<RhythmStaffHandle, RhythmStaffProps>(funct
       },
       display: {
         layoutMode: alphaTab.LayoutMode.Page,
+        ...staffDisplay(staffScale()),
         staveProfile: STAVE_PROFILE[initialDisplayModeRef.current],
       },
+      notation: staffNotation(),
       player: {
         playerMode: alphaTab.PlayerMode.EnabledExternalMedia,
         enableCursor: true,
@@ -135,10 +140,8 @@ export const RhythmStaff = forwardRef<RhythmStaffHandle, RhythmStaffProps>(funct
   );
 
   return (
-    <div
-      ref={containerRef}
-      className="rounded-lg overflow-hidden"
-      style={{ background: "var(--color-bg-card)" }}
-    />
+    <div className={`paper staff p-3 ${live ? "staff-live" : ""}`}>
+      <div ref={containerRef} className="overflow-hidden" />
+    </div>
   );
 });

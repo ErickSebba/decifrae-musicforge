@@ -14,6 +14,7 @@ import {
 import { getExercises, getSessions, type Exercise, type PracticeSession } from "../db/practice-diary";
 import { ignoreDbError } from "../db/failure";
 import { useAppStore } from "../store/useAppStore";
+import { Button } from "./ui";
 
 /**
  * Sugestão adaptativa (5b) — painel COMPARTILHADO (Diário + aba Exercícios do Progresso;
@@ -33,7 +34,14 @@ function resolveLabel(s: PracticeSuggestion): string {
   return s.label;
 }
 
-export function SuggestionsPanel() {
+export function SuggestionsPanel({
+  limit = LIMIT,
+  hideKey,
+}: {
+  limit?: number;
+  /** Sugestão já mostrada em outro lugar da tela (chave `source:id`). */
+  hideKey?: string;
+}) {
   const [progress, setProgress] = useState<ExerciseProgressRecord[]>([]);
   const [exercises, setExercises] = useState<Exercise[]>([]);
   const [sessions, setSessions] = useState<PracticeSession[]>([]);
@@ -69,8 +77,10 @@ export function SuggestionsPanel() {
     };
     // Corta só DEPOIS de tirar as dispensadas, senão elas escondem as seguintes.
     const ranked = suggestPractice(input, new Date());
-    return filterDismissed(ranked, dismissedSuggestions).slice(0, LIMIT);
-  }, [progress, exercises, sessions, dismissedSuggestions]);
+    return filterDismissed(ranked, dismissedSuggestions)
+      .filter((s) => suggestionKey(s) !== hideKey)
+      .slice(0, limit);
+  }, [progress, exercises, sessions, dismissedSuggestions, hideKey, limit]);
 
   if (!loaded) return null;
 
@@ -86,65 +96,38 @@ export function SuggestionsPanel() {
   };
 
   return (
-    <section
-      className="flex flex-col gap-3 rounded-lg p-4"
-      style={{ background: "var(--color-bg-card)" }}
-      aria-label="Sugestões de prática"
-    >
-      <h3 className="text-sm font-semibold uppercase tracking-widest" style={{ color: "var(--color-text-dim)" }}>
-        Sugestão de prática
-      </h3>
+    <section className="flex flex-col gap-2" aria-label="Sugestões de prática">
+      <h3 className="text-xl font-semibold">Sugestão de prática</h3>
 
       {suggestions.length === 0 ? (
-        <p className="text-sm" style={{ color: "var(--color-text-dim)" }}>
-          Nada a sugerir agora — cadastre ou pratique exercícios e volte aqui.
+        <p className="text-fg-soft">
+          Nada a sugerir agora. Cadastre ou pratique exercícios e volte aqui.
         </p>
       ) : (
-        <ul className="flex flex-col gap-2">
-          {suggestions.map((s) => (
+        <ul>
+          {suggestions.map((s, i) => (
             <li
               key={suggestionKey(s)}
-              className="flex items-start justify-between gap-3 rounded-md p-3"
-              style={{ background: "var(--color-bg-primary)", border: "1px solid var(--color-border)" }}
+              className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 border-t border-rule py-2.5"
             >
-              <div className="flex flex-col gap-1 min-w-0">
-                <span className="font-medium" style={{ color: "var(--color-text-primary)" }}>
-                  {resolveLabel(s)}
-                  <span
-                    className="ml-2 text-xs px-1.5 py-0.5 rounded-full align-middle"
-                    style={{ color: "var(--color-text-dim)", border: "1px solid var(--color-border)" }}
-                  >
-                    {s.source === "app" ? "no app" : "no baixo"}
-                  </span>
+              <div className="min-w-60 flex-1">
+                <span className="text-lg font-bold">{resolveLabel(s)}</span>
+                <span className="block text-sm text-fg-soft">
+                  {s.source === "app" ? "No app" : "No baixo"}
+                  {s.reasons.length > 0 && `: ${s.reasons.join("; ")}`}
                 </span>
-                {s.reasons.length > 0 && (
-                  <span className="text-xs" style={{ color: "var(--color-text-muted)" }}>
-                    {s.reasons.join(" · ")}
-                  </span>
-                )}
               </div>
-              <div className="flex items-center gap-2 shrink-0">
-                <button
-                  onClick={(e) => {
-                    e.currentTarget.blur();
-                    act(s);
-                  }}
-                  className="text-xs px-3 py-1.5 rounded-md font-medium"
-                  style={{ background: "var(--color-accent-purple)", color: "#fff" }}
-                >
+              <div className="flex items-center gap-1">
+                <Button look={i === 0 ? "solid" : "line"} onClick={() => act(s)}>
                   {s.source === "app" ? "Praticar" : "Registrar sessão"}
-                </button>
-                <button
-                  onClick={(e) => {
-                    e.currentTarget.blur();
-                    dismissSuggestion(suggestionKey(s));
-                  }}
+                </Button>
+                <Button
+                  look="bare"
                   aria-label={`Dispensar ${resolveLabel(s)}`}
-                  className="text-xs px-2 py-1.5 rounded-md"
-                  style={{ color: "var(--color-text-dim)", border: "1px solid var(--color-border)" }}
+                  onClick={() => dismissSuggestion(suggestionKey(s))}
                 >
                   Dispensar
-                </button>
+                </Button>
               </div>
             </li>
           ))}

@@ -2,6 +2,7 @@ import { Fragment, useEffect, useMemo, useRef, useState } from "react";
 import { Fretboard } from "./Fretboard";
 import { RhythmStaff, type RhythmStaffHandle } from "./RhythmStaff";
 import { StaveDisplayToggle } from "./StaveDisplayToggle";
+import { Button, Deck, Icon } from "./ui";
 import { useAppStore } from "../store/useAppStore";
 import { useScalePlayback } from "../hooks/useScalePlayback";
 import { FIGURES, FIGURE_LABELS, type FigureId } from "../engine/rhythm-generator";
@@ -21,12 +22,8 @@ const PHRASE_BPM = 90;
 /** Durações da v1 (subconjunto do catálogo; semibreve fica pra depois — trivial de incluir). */
 const EDITOR_FIGURES: FigureId[] = ["seminima", "colcheia", "minima", "pausa-seminima"];
 
-const chipButtonStyle = (active: boolean) =>
-  ({
-    background: active ? "var(--color-accent-purple)" : "var(--color-bg-card)",
-    color: active ? "#fff" : "var(--color-text-muted)",
-    border: "1px solid var(--color-border)",
-  }) as const;
+/** Largura do passo na grade: proporcional à duração, como numa linha do tempo. */
+const REM_PER_BEAT = 5.5;
 
 /**
  * Editor de frases próprias (2.5, última sub-etapa do Módulo 2; base do editor do
@@ -156,142 +153,138 @@ export function PhraseEditor() {
       ? [pitchClassName(selectedNote)]
       : [];
 
+  const selectedStep = selected !== null ? steps[selected] : undefined;
+
   return (
-    <div className="flex flex-col gap-6">
-      <p className="text-sm" style={{ color: "var(--color-text-muted)" }}>
-        Monte uma frase passo a passo: adicione passos, escolha a duração de cada um e
-        clique no braço pra definir a nota do passo selecionado. A frase existe só nesta
-        sessão (salvar entra com a biblioteca do Módulo 4).
+    <>
+      <p className="text-fg-soft">
+        Escolha a duração do passo e clique no braço para dar a nota. O passo seguinte abre
+        sozinho. A frase vale só para esta sessão: ainda não dá para salvar.
       </p>
 
       {/* Grade de passos */}
-      <div className="flex flex-wrap items-center gap-2">
+      <div className="flex flex-wrap items-stretch gap-y-2">
         {steps.map((step, i) => {
           const isRest = Boolean(FIGURES[step.duration].rest);
           const noteLabel = isRest ? "pausa" : (step.note ?? "?");
-          const isSelected = selected === i;
           return (
             <Fragment key={i}>
-            {/* Inserção entre passos (2.5b): empurra os seguintes, nada é sobrescrito */}
-            <button
-              aria-label={`Inserir passo na posição ${i + 1}`}
-              className="rounded-md px-1.5 py-1 text-xs"
-              style={{ color: "var(--color-text-dim)", border: "1px dashed var(--color-border)" }}
-              onClick={(e) => {
-                e.currentTarget.blur();
-                insertStepAt(i);
-              }}
-            >
-              +
-            </button>
-            <div
-              role="button"
-              tabIndex={0}
-              aria-label={`Passo ${i + 1}`}
-              onClick={() => setSelected(i)}
-              className="flex items-center gap-2 rounded-md px-3 py-2 text-sm cursor-pointer"
-              style={{
-                background: isSelected ? "var(--color-accent-purple)" : "var(--color-bg-card)",
-                color: isSelected ? "#fff" : "var(--color-text-primary)",
-                border: "1px solid var(--color-border)",
-              }}
-            >
-              <span className="text-xs" style={{ opacity: 0.8 }}>
-                {FIGURE_LABELS[step.duration]}
-              </span>
-              <span className="font-semibold">{noteLabel}</span>
+              {/* Inserção entre passos (2.5b): empurra os seguintes, nada é sobrescrito */}
               <button
-                aria-label={`Remover passo ${i + 1}`}
-                className="ml-1"
-                style={{ color: "inherit", opacity: 0.7 }}
-                onClick={(e) => {
-                  e.stopPropagation();
-                  e.currentTarget.blur();
-                  removeStep(i);
-                }}
+                type="button"
+                aria-label={`Inserir passo na posição ${i + 1}`}
+                className="grid w-6 place-items-center rounded-control text-fg-soft hover:bg-well hover:text-fg"
+                onClick={() => insertStepAt(i)}
               >
-                ×
+                <Icon name="plus" size={16} />
               </button>
-            </div>
+              <div
+                className="relative"
+                style={{ width: `${Math.max(1, FIGURES[step.duration].beats) * REM_PER_BEAT}rem` }}
+              >
+                <button
+                  type="button"
+                  aria-label={`Passo ${i + 1}`}
+                  aria-pressed={selected === i}
+                  className="step-main"
+                  onClick={() => setSelected(i)}
+                >
+                  <span className={isRest ? "text-base font-bold" : "text-xl font-semibold"}>
+                    {noteLabel}
+                  </span>
+                  <span className="text-xs">
+                    {/* o chip já diz "pausa": aqui basta a figura */}
+                    {FIGURE_LABELS[step.duration].replace(/^pausa de /, "")}
+                  </span>
+                </button>
+                <button
+                  type="button"
+                  aria-label={`Remover passo ${i + 1}`}
+                  className="step-remove"
+                  onClick={() => removeStep(i)}
+                >
+                  <Icon name="close" size={14} />
+                </button>
+              </div>
             </Fragment>
           );
         })}
 
-        <button
-          className="rounded-md px-3 py-2 text-sm font-medium"
-          style={chipButtonStyle(false)}
-          onClick={(e) => {
-            e.currentTarget.blur();
-            addStep();
-          }}
-        >
+        <Button className={`min-h-16 ${steps.length > 0 ? "ml-2" : ""}`} onClick={addStep}>
           + Passo
-        </button>
+        </Button>
       </div>
 
       {/* Duração do passo selecionado */}
-      {selected !== null && steps[selected] && (
-        <div className="flex flex-wrap items-center gap-2">
-          <span className="text-sm" style={{ color: "var(--color-text-muted)" }}>
-            Duração do passo {selected + 1}:
-          </span>
-          {EDITOR_FIGURES.map((figure) => (
-            <button
-              key={figure}
-              className="rounded-md px-3 py-1.5 text-sm"
-              style={chipButtonStyle(steps[selected].duration === figure)}
-              onClick={(e) => {
-                e.currentTarget.blur();
-                setDurationOfSelected(figure);
-              }}
-            >
-              {FIGURE_LABELS[figure]}
-            </button>
-          ))}
+      {selected !== null && selectedStep && (
+        <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+          <span className="font-bold">Duração do passo {selected + 1}:</span>
+          <div className="seg" role="group" aria-label="Duração">
+            {EDITOR_FIGURES.map((figure) => (
+              <button
+                key={figure}
+                type="button"
+                aria-pressed={selectedStep.duration === figure}
+                onClick={() => setDurationOfSelected(figure)}
+              >
+                {FIGURE_LABELS[figure]}
+              </button>
+            ))}
+          </div>
 
-          {/* Mover o passo selecionado (2.5b): ↑ = pra trás, ↓ = pra frente */}
-          <button
-            aria-label="Mover passo pra trás"
-            className="rounded-md px-2.5 py-1.5 text-sm"
-            style={{ ...chipButtonStyle(false), opacity: selected === 0 ? 0.4 : 1 }}
-            disabled={selected === 0}
-            onClick={(e) => {
-              e.currentTarget.blur();
-              moveSelected(-1);
-            }}
-          >
-            ↑
-          </button>
-          <button
-            aria-label="Mover passo pra frente"
-            className="rounded-md px-2.5 py-1.5 text-sm"
-            style={{
-              ...chipButtonStyle(false),
-              opacity: selected === steps.length - 1 ? 0.4 : 1,
-            }}
-            disabled={selected === steps.length - 1}
-            onClick={(e) => {
-              e.currentTarget.blur();
-              moveSelected(1);
-            }}
-          >
-            ↓
-          </button>
+          {/* Mover o passo selecionado (2.5b) */}
+          <div className="flex gap-1">
+            <Button
+              size="icon"
+              className="min-h-control min-w-control"
+              aria-label="Mover passo pra trás"
+              disabled={selected === 0}
+              onClick={() => moveSelected(-1)}
+            >
+              <Icon name="left" />
+            </Button>
+            <Button
+              size="icon"
+              className="min-h-control min-w-control"
+              aria-label="Mover passo pra frente"
+              disabled={selected === steps.length - 1}
+              onClick={() => moveSelected(1)}
+            >
+              <Icon name="right" />
+            </Button>
+          </div>
         </div>
       )}
 
+      <Fretboard
+        tuning={BASS_4_STRING}
+        highlightedNotes={highlight}
+        focusNote={activeName}
+        onNotePlayed={handleFretboardNote}
+      />
+
+      {/* Preview na pauta (clave global, mesma convenção de escrita do resto do app) */}
+      <div className="pb-6">
+        {steps.length === 0 ? (
+          <p className="panel px-5 py-5 text-lg">
+            A frase está vazia. Adicione um passo e a partitura aparece aqui.
+          </p>
+        ) : (
+          <RhythmStaff
+            ref={staffRef}
+            tex={tex}
+            displayMode={staveDisplay}
+            live={playback.playing}
+          />
+        )}
+      </div>
+
       {/* Tocar/Parar — frase vazia ou só-pausas é válida (silêncio), nunca trava */}
-      <div className="flex flex-wrap items-center gap-4">
-        <StaveDisplayToggle value={staveDisplay} onChange={setStaveDisplay} />
-        <button
-          className="rounded-md px-4 py-2 text-sm font-medium"
-          style={{
-            background: playback.playing ? "var(--color-bg-card)" : "var(--color-accent-purple)",
-            color: playback.playing ? "var(--color-text-primary)" : "#fff",
-            border: "1px solid var(--color-border)",
-          }}
-          onClick={(e) => {
-            e.currentTarget.blur();
+      <Deck label="Controles da frase">
+        <Button
+          look={playback.playing ? "line" : "primary"}
+          size="play"
+          onClick={() => {
             if (playback.playing) {
               playback.stop();
             } else {
@@ -299,23 +292,19 @@ export function PhraseEditor() {
             }
           }}
         >
+          <Icon name={playback.playing ? "stop" : "play"} size={28} />
           {playback.playing ? "Parar" : "Tocar"}
-        </button>
-      </div>
-
-      {/* Preview na pauta (clave global, mesma convenção de escrita do resto do app) */}
-      {steps.length === 0 ? (
-        <p
-          className="rounded-lg p-4 text-sm"
-          style={{ background: "var(--color-bg-card)", color: "var(--color-text-dim)" }}
-        >
-          A frase está vazia — adicione passos pra ver a partitura aqui.
+        </Button>
+        <StaveDisplayToggle value={staveDisplay} onChange={setStaveDisplay} />
+        <p className="ml-auto text-right leading-tight">
+          <span className="block text-sm text-fg-soft">
+            {playback.playing ? "Soando" : "Andamento"}
+          </span>
+          <span className="text-3xl font-bold">
+            {playback.playing ? (activeName ?? "—") : `${PHRASE_BPM} BPM`}
+          </span>
         </p>
-      ) : (
-        <RhythmStaff ref={staffRef} tex={tex} displayMode={staveDisplay} />
-      )}
-
-      <Fretboard tuning={BASS_4_STRING} highlightedNotes={highlight} onNotePlayed={handleFretboardNote} />
-    </div>
+      </Deck>
+    </>
   );
 }

@@ -18,6 +18,7 @@ import { ignoreDbError } from "../db/failure";
 import { localDayString } from "../db/exercise-progress";
 import { groupSessionsByExercise, summarizeSessions } from "../engine/diary-stats";
 import { SuggestionsPanel } from "./SuggestionsPanel";
+import { Button, Icon } from "./ui";
 import { useAppStore } from "../store/useAppStore";
 
 /**
@@ -57,50 +58,30 @@ function Stars({
   onChange: (v: number | null) => void;
 }) {
   return (
-    <div className="flex items-center gap-1" role="group" aria-label="Autoavaliação">
-      {Array.from({ length: RATING_MAX }, (_, i) => i + 1).map((star) => (
-        <button
-          key={star}
-          type="button"
-          aria-label={`${star} estrela${star > 1 ? "s" : ""}`}
-          aria-pressed={value != null && star <= value}
-          onClick={(e) => {
-            e.currentTarget.blur();
-            onChange(star);
-          }}
-          className="text-lg leading-none"
-          style={{
-            color:
-              value != null && star <= value
-                ? "var(--color-accent-purple-light)"
-                : "var(--color-text-dim)",
-          }}
-        >
-          ★
-        </button>
-      ))}
+    <div className="flex min-h-control items-center" role="group" aria-label="Autoavaliação">
+      {Array.from({ length: RATING_MAX }, (_, i) => i + 1).map((star) => {
+        const on = value != null && star <= value;
+        return (
+          <button
+            key={star}
+            type="button"
+            aria-label={`${star} estrela${star > 1 ? "s" : ""}`}
+            aria-pressed={on}
+            onClick={() => onChange(star)}
+            className={`grid size-10 place-items-center rounded-control hover:bg-well ${on ? "text-fg" : "text-edge"}`}
+          >
+            <Icon name="star" size={26} filled={on} />
+          </button>
+        );
+      })}
       {value != null && (
-        <button
-          type="button"
-          onClick={(e) => {
-            e.currentTarget.blur();
-            onChange(null);
-          }}
-          className="text-xs ml-1"
-          style={{ color: "var(--color-text-dim)" }}
-        >
+        <Button look="bare" size="small" onClick={() => onChange(null)}>
           limpar
-        </button>
+        </Button>
       )}
     </div>
   );
 }
-
-const inputStyle = {
-  background: "var(--color-bg-primary)",
-  color: "var(--color-text-primary)",
-  border: "1px solid var(--color-border)",
-} as const;
 
 function fmtRating(rating: number | null): string {
   return rating == null ? "—" : `${rating}/${RATING_MAX}`;
@@ -267,17 +248,12 @@ export function PracticeDiaryPanel() {
       <SuggestionsPanel />
 
       {/* ————— Exercícios ————— */}
-      <section className="flex flex-col gap-4">
-        <div className="flex items-center justify-between">
-          <h3 className="text-lg font-semibold" style={{ color: "var(--color-text-primary)" }}>
-            Exercícios
-          </h3>
-          <div className="flex items-center gap-3">
+      <section className="flex flex-col gap-3">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <h3 className="text-xl font-semibold">Exercícios</h3>
+          <div className="flex items-center gap-4">
             {exercises.some((e) => e.archived) && (
-              <label
-                className="flex items-center gap-1.5 text-xs"
-                style={{ color: "var(--color-text-muted)" }}
-              >
+              <label className="flex items-center gap-2 text-sm">
                 <input
                   type="checkbox"
                   checked={showArchived}
@@ -286,54 +262,40 @@ export function PracticeDiaryPanel() {
                 Mostrar arquivados
               </label>
             )}
-            <button
-              onClick={(e) => {
-                e.currentTarget.blur();
-                openNewExercise();
-              }}
-              className="px-3 py-1.5 text-sm font-medium rounded-md"
-              style={{ background: "var(--color-accent-purple)", color: "#fff" }}
-            >
+            <Button look={noExercises ? "solid" : "line"} onClick={openNewExercise}>
               Novo exercício
-            </button>
+            </Button>
           </div>
         </div>
 
         {noExercises && !exerciseDraft && (
-          <p className="text-sm" style={{ color: "var(--color-text-dim)" }}>
-            Cadastre seu primeiro exercício pra começar a registrar as práticas no baixo.
+          <p className="text-fg-soft">
+            Cadastre seu primeiro exercício para começar a registrar o que você pratica no baixo.
           </p>
         )}
 
         {/* Form inline de exercício (novo/edição) */}
         {exerciseDraft && (
-          <div
-            className="rounded-lg p-4 flex flex-col gap-3"
-            style={{ background: "var(--color-bg-card)" }}
-          >
-            <div className="flex flex-wrap gap-3">
-              <label className="flex flex-col gap-1 text-sm flex-1 min-w-40" style={{ color: "var(--color-text-muted)" }}>
+          <div className="panel flex flex-col gap-4 px-5 py-5">
+            <div className="flex flex-wrap gap-4">
+              <label className="field-label min-w-56 flex-1">
                 Nome
                 <input
                   value={exerciseDraft.name}
                   onChange={(e) => setExerciseDraft({ ...exerciseDraft, name: e.target.value })}
-                  className="rounded-md px-3 py-2"
-                  style={inputStyle}
+                  className="field"
                 />
               </label>
-              <label className="flex flex-col gap-1 text-sm flex-1 min-w-40" style={{ color: "var(--color-text-muted)" }}>
+              <label className="field-label min-w-56 flex-1">
                 Categoria
                 <input
                   value={exerciseDraft.category}
                   onChange={(e) => setExerciseDraft({ ...exerciseDraft, category: e.target.value })}
                   placeholder="ex.: escalas, groove, leitura"
-                  className="rounded-md px-3 py-2"
-                  style={inputStyle}
+                  className="field"
                 />
               </label>
-            </div>
-            <div className="flex flex-wrap gap-3">
-              <label className="flex flex-col gap-1 text-sm" style={{ color: "var(--color-text-muted)" }}>
+              <label className="field-label">
                 Complexidade ({COMPLEXITY_MIN}–{COMPLEXITY_MAX})
                 <input
                   type="number"
@@ -343,126 +305,89 @@ export function PracticeDiaryPanel() {
                   onChange={(e) =>
                     setExerciseDraft({ ...exerciseDraft, complexity: Number(e.target.value) })
                   }
-                  className="rounded-md px-3 py-2 w-28"
-                  style={inputStyle}
+                  className="field w-36"
                 />
               </label>
-              <label className="flex flex-col gap-1 text-sm" style={{ color: "var(--color-text-muted)" }}>
+              <label className="field-label">
                 BPM-alvo (opcional)
                 <input
                   type="number"
                   value={exerciseDraft.targetBpm}
                   onChange={(e) => setExerciseDraft({ ...exerciseDraft, targetBpm: e.target.value })}
-                  className="rounded-md px-3 py-2 w-28"
-                  style={inputStyle}
+                  className="field w-36"
                 />
               </label>
             </div>
             {exerciseError && (
-              <span className="text-sm" style={{ color: "var(--color-accent-pink)" }}>
+              <span className="font-bold text-bad" role="alert">
                 {exerciseError}
               </span>
             )}
             <div className="flex gap-2">
-              <button
-                onClick={(e) => {
-                  e.currentTarget.blur();
-                  void submitExercise();
-                }}
-                disabled={saving}
-                className="px-4 py-2 text-sm font-medium rounded-md"
-                style={{ background: "var(--color-accent-purple)", color: "#fff" }}
-              >
+              <Button look="solid" onClick={() => void submitExercise()} disabled={saving}>
                 {editingId ? "Salvar" : "Cadastrar"}
-              </button>
-              <button
-                onClick={(e) => {
-                  e.currentTarget.blur();
+              </Button>
+              <Button
+                look="bare"
+                onClick={() => {
                   setExerciseDraft(null);
                   setEditingId(null);
                 }}
-                className="px-4 py-2 text-sm rounded-md"
-                style={{ background: "var(--color-bg-primary)", color: "var(--color-text-muted)", border: "1px solid var(--color-border)" }}
               >
                 Cancelar
-              </button>
+              </Button>
             </div>
           </div>
         )}
 
-        {/* Cards de exercício */}
+        {/* Exercícios cadastrados: uma linha cada, o recorde em destaque. */}
         {visibleExercises.length > 0 && (
-          <div className="flex flex-col gap-2">
+          <div className="flex flex-col">
             {visibleExercises.map((ex) => {
               const summary = summarizeSessions(sessionsByExercise.get(ex.id) ?? []);
               return (
                 <div
                   key={ex.id}
-                  className="rounded-lg p-4 flex flex-wrap items-start justify-between gap-3"
-                  style={{
-                    background: "var(--color-bg-card)",
-                    opacity: ex.archived ? 0.55 : 1,
-                  }}
+                  className="flex flex-wrap items-center justify-between gap-x-5 gap-y-2 border-t border-rule py-3"
                 >
-                  <div className="flex flex-col gap-1">
-                    <div className="flex items-center gap-2">
-                      <span className="font-medium" style={{ color: "var(--color-text-primary)" }}>
-                        {ex.name}
-                      </span>
-                      {ex.archived && (
-                        <span className="text-xs px-1.5 py-0.5 rounded-full" style={{ color: "var(--color-text-dim)", border: "1px solid var(--color-text-dim)" }}>
-                          arquivado
-                        </span>
-                      )}
-                    </div>
-                    <span className="text-xs" style={{ color: "var(--color-text-dim)" }}>
-                      {ex.category || "sem categoria"} · complexidade {ex.complexity}/{COMPLEXITY_MAX}
-                      {ex.targetBpm != null && ` · alvo ${ex.targetBpm} BPM`}
+                  <div className="min-w-60 flex-1">
+                    <span
+                      className={`text-lg font-bold ${ex.archived ? "text-fg-soft" : ""}`}
+                    >
+                      {ex.name}
                     </span>
-                    <span className="text-xs mt-1" style={{ color: "var(--color-text-muted)" }}>
+                    {ex.archived && (
+                      <span className="ml-2 rounded-control border-2 border-edge px-1.5 text-xs text-fg-soft">
+                        arquivado
+                      </span>
+                    )}
+                    <span className="block text-sm text-fg-soft">
+                      {ex.category || "sem categoria"}, complexidade {ex.complexity}/{COMPLEXITY_MAX}
+                      {ex.targetBpm != null && `, alvo ${ex.targetBpm} BPM`}
+                    </span>
+                    <span className="block text-sm">
                       {summary.count === 0
                         ? "sem sessões registradas"
-                        : `${summary.count} ${summary.count === 1 ? "sessão" : "sessões"}` +
-                          (summary.maxBpm != null ? ` · recorde ${summary.maxBpm} BPM` : "") +
+                        : `${summary.count} ${summary.count > 1 ? "sessões" : "sessão"}` +
+                          (summary.maxBpm != null ? `, recorde ${summary.maxBpm} BPM` : "") +
                           (summary.avgRatingRecent != null
-                            ? ` · média recente ${summary.avgRatingRecent.toFixed(1)}/${RATING_MAX}`
+                            ? `, média recente ${summary.avgRatingRecent.toFixed(1)}/${RATING_MAX}`
                             : "") +
-                          (summary.lastPracticedOn ? ` · última ${summary.lastPracticedOn}` : "")}
+                          (summary.lastPracticedOn ? `, última ${summary.lastPracticedOn}` : "")}
                     </span>
                   </div>
                   {ex.archived ? (
-                    <button
-                      onClick={(e) => {
-                        e.currentTarget.blur();
-                        void unarchive(ex.id);
-                      }}
-                      className="text-xs px-2.5 py-1 rounded-md"
-                      style={{ background: "var(--color-bg-primary)", color: "var(--color-text-muted)", border: "1px solid var(--color-border)" }}
-                    >
+                    <Button look="bare" onClick={() => void unarchive(ex.id)}>
                       Reativar
-                    </button>
+                    </Button>
                   ) : (
-                    <div className="flex gap-2">
-                      <button
-                        onClick={(e) => {
-                          e.currentTarget.blur();
-                          openEditExercise(ex);
-                        }}
-                        className="text-xs px-2.5 py-1 rounded-md"
-                        style={{ background: "var(--color-bg-primary)", color: "var(--color-text-muted)", border: "1px solid var(--color-border)" }}
-                      >
+                    <div className="flex gap-1">
+                      <Button look="bare" onClick={() => openEditExercise(ex)}>
                         Editar
-                      </button>
-                      <button
-                        onClick={(e) => {
-                          e.currentTarget.blur();
-                          void archive(ex.id);
-                        }}
-                        className="text-xs px-2.5 py-1 rounded-md"
-                        style={{ background: "var(--color-bg-primary)", color: "var(--color-text-muted)", border: "1px solid var(--color-border)" }}
-                      >
+                      </Button>
+                      <Button look="bare" onClick={() => void archive(ex.id)}>
                         Arquivar
-                      </button>
+                      </Button>
                     </div>
                   )}
                 </div>
@@ -473,27 +398,24 @@ export function PracticeDiaryPanel() {
       </section>
 
       {/* ————— Registrar sessão ————— */}
-      <section className="flex flex-col gap-4">
-        <h3 className="text-lg font-semibold" style={{ color: "var(--color-text-primary)" }}>
-          Registrar sessão
-        </h3>
+      <section className="flex flex-col gap-3">
+        <h3 className="text-xl font-semibold">Registrar sessão</h3>
 
         {activeExercises.length === 0 ? (
-          <p className="text-sm" style={{ color: "var(--color-text-dim)" }}>
+          <p className="text-fg-soft">
             {noExercises
-              ? "Cadastre um exercício acima pra poder registrar sessões."
-              : "Todos os exercícios estão arquivados — reative ou cadastre um novo pra registrar sessões."}
+              ? "Cadastre um exercício acima para poder registrar sessões."
+              : "Todos os exercícios estão arquivados: reative ou cadastre um novo para registrar sessões."}
           </p>
         ) : (
-          <div className="rounded-lg p-4 flex flex-col gap-3" style={{ background: "var(--color-bg-card)" }}>
-            <div className="flex flex-wrap gap-3">
-              <label className="flex flex-col gap-1 text-sm flex-1 min-w-48" style={{ color: "var(--color-text-muted)" }}>
+          <div className="panel flex flex-col gap-4 px-5 py-5">
+            <div className="flex flex-wrap gap-4">
+              <label className="field-label min-w-64 flex-1">
                 Exercício
                 <select
                   value={sessionDraft.exerciseId}
                   onChange={(e) => setSessionDraft({ ...sessionDraft, exerciseId: e.target.value })}
-                  className="rounded-md px-3 py-2"
-                  style={inputStyle}
+                  className="field"
                 >
                   <option value="">— escolha —</option>
                   {activeExercises.map((ex) => (
@@ -503,40 +425,35 @@ export function PracticeDiaryPanel() {
                   ))}
                 </select>
               </label>
-              <label className="flex flex-col gap-1 text-sm" style={{ color: "var(--color-text-muted)" }}>
+              <label className="field-label">
                 Data
                 <input
                   type="date"
                   value={sessionDraft.practicedOn || localDayString(new Date())}
                   max={localDayString(new Date())}
                   onChange={(e) => setSessionDraft({ ...sessionDraft, practicedOn: e.target.value })}
-                  className="rounded-md px-3 py-2"
-                  style={inputStyle}
+                  className="field"
                 />
               </label>
-            </div>
-            <div className="flex flex-wrap gap-3 items-end">
-              <label className="flex flex-col gap-1 text-sm" style={{ color: "var(--color-text-muted)" }}>
+              <label className="field-label">
                 BPM (opcional)
                 <input
                   type="number"
                   value={sessionDraft.bpm}
                   onChange={(e) => setSessionDraft({ ...sessionDraft, bpm: e.target.value })}
-                  className="rounded-md px-3 py-2 w-28"
-                  style={inputStyle}
+                  className="field w-36"
                 />
               </label>
-              <label className="flex flex-col gap-1 text-sm" style={{ color: "var(--color-text-muted)" }}>
+              <label className="field-label">
                 Duração (min, opcional)
                 <input
                   type="number"
                   value={sessionDraft.durationMin}
                   onChange={(e) => setSessionDraft({ ...sessionDraft, durationMin: e.target.value })}
-                  className="rounded-md px-3 py-2 w-32"
-                  style={inputStyle}
+                  className="field w-44"
                 />
               </label>
-              <div className="flex flex-col gap-1 text-sm" style={{ color: "var(--color-text-muted)" }}>
+              <div className="field-label">
                 Autoavaliação (opcional)
                 <Stars
                   value={sessionDraft.rating}
@@ -544,60 +461,44 @@ export function PracticeDiaryPanel() {
                 />
               </div>
             </div>
-            <label className="flex flex-col gap-1 text-sm" style={{ color: "var(--color-text-muted)" }}>
+            <label className="field-label">
               Observação
               <textarea
                 value={sessionDraft.note}
                 onChange={(e) => setSessionDraft({ ...sessionDraft, note: e.target.value })}
                 rows={2}
-                placeholder="como foi a prática, o que travou, o que melhorou…"
-                className="rounded-md px-3 py-2 resize-y"
-                style={inputStyle}
+                placeholder="Como foi, o que travou, o que melhorou"
+                className="field resize-y"
               />
             </label>
             {sessionError && (
-              <span className="text-sm" style={{ color: "var(--color-accent-pink)" }}>
+              <span className="font-bold text-bad" role="alert">
                 {sessionError}
               </span>
             )}
             <div>
-              <button
-                onClick={(e) => {
-                  e.currentTarget.blur();
-                  void submitSession();
-                }}
+              <Button
+                look="solid"
+                onClick={() => void submitSession()}
                 disabled={saving || !sessionDraft.exerciseId}
-                className="px-4 py-2 text-sm font-medium rounded-md"
-                style={{
-                  background:
-                    saving || !sessionDraft.exerciseId
-                      ? "var(--color-bg-primary)"
-                      : "var(--color-accent-purple)",
-                  color: saving || !sessionDraft.exerciseId ? "var(--color-text-dim)" : "#fff",
-                  border: "1px solid var(--color-border)",
-                  cursor: saving || !sessionDraft.exerciseId ? "not-allowed" : "pointer",
-                }}
               >
                 Registrar
-              </button>
+              </Button>
             </div>
           </div>
         )}
 
         {/* Listagem de sessões */}
         {sessions.length > 0 && (
-          <div className="flex flex-col gap-3">
-            <div className="flex items-center justify-between gap-3 flex-wrap">
-              <h4 className="text-sm font-semibold" style={{ color: "var(--color-text-primary)" }}>
-                Sessões registradas
-              </h4>
-              <label className="flex items-center gap-2 text-xs" style={{ color: "var(--color-text-muted)" }}>
+          <div className="flex flex-col gap-3 pt-5">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <h4 className="text-xl font-semibold">Sessões registradas</h4>
+              <label className="flex items-center gap-2 text-sm text-fg-soft">
                 Filtrar
                 <select
                   value={filterExerciseId}
                   onChange={(e) => setFilterExerciseId(e.target.value)}
-                  className="rounded-md px-2 py-1"
-                  style={inputStyle}
+                  className="field"
                 >
                   <option value="">todos</option>
                   {exercises.map((ex) => (
@@ -608,68 +509,51 @@ export function PracticeDiaryPanel() {
                 </select>
               </label>
             </div>
-            <div className="rounded-lg overflow-x-auto" style={{ background: "var(--color-bg-card)" }}>
-              <table className="w-full text-sm" style={{ color: "var(--color-text-muted)" }}>
+            <div className="panel overflow-x-auto p-1">
+              <table className="table">
                 <thead>
-                  <tr className="text-xs uppercase tracking-wider text-left" style={{ color: "var(--color-text-dim)" }}>
-                    <th className="px-4 py-3 font-medium">Data</th>
-                    <th className="px-4 py-3 font-medium">Exercício</th>
-                    <th className="px-4 py-3 font-medium">BPM</th>
-                    <th className="px-4 py-3 font-medium">Duração</th>
-                    <th className="px-4 py-3 font-medium">Avaliação</th>
-                    <th className="px-4 py-3 font-medium">Observação</th>
-                    <th className="px-4 py-3 font-medium" />
+                  <tr>
+                    <th>Data</th>
+                    <th>Exercício</th>
+                    <th>BPM</th>
+                    <th>Duração</th>
+                    <th>Avaliação</th>
+                    <th>Observação</th>
+                    <th>
+                      <span className="sr-only">Ações</span>
+                    </th>
                   </tr>
                 </thead>
                 <tbody>
                   {visibleSessions.map((s) => (
-                    <tr key={s.id} style={{ borderTop: "1px solid var(--color-border)" }}>
-                      <td className="px-4 py-2.5">{s.practicedOn}</td>
-                      <td className="px-4 py-2.5">{exerciseName.get(s.exerciseId) ?? s.exerciseId}</td>
-                      <td className="px-4 py-2.5">{s.bpm ?? "—"}</td>
-                      <td className="px-4 py-2.5">{s.durationMin == null ? "—" : `${s.durationMin} min`}</td>
-                      <td className="px-4 py-2.5">{fmtRating(s.rating)}</td>
-                      <td className="px-4 py-2.5 max-w-xs truncate" title={s.note}>
+                    <tr key={s.id}>
+                      <td className="whitespace-nowrap">{s.practicedOn}</td>
+                      <td className="font-bold">{exerciseName.get(s.exerciseId) ?? s.exerciseId}</td>
+                      <td>{s.bpm ?? "—"}</td>
+                      <td>{s.durationMin == null ? "—" : `${s.durationMin} min`}</td>
+                      <td>{fmtRating(s.rating)}</td>
+                      <td className="max-w-36 truncate lg:max-w-72" title={s.note}>
                         {s.note || "—"}
                       </td>
-                      <td className="px-4 py-2.5 text-right">
+                      <td className="text-right whitespace-nowrap">
                         {confirmDeleteId === s.id ? (
-                          <span className="flex gap-2 justify-end items-center">
-                            <span className="text-xs" style={{ color: "var(--color-text-dim)" }}>
-                              Excluir?
-                            </span>
-                            <button
-                              onClick={(e) => {
-                                e.currentTarget.blur();
-                                void removeSession(s.id);
-                              }}
-                              className="text-xs px-2 py-0.5 rounded"
-                              style={{ color: "var(--color-accent-pink)", border: "1px solid var(--color-accent-pink)" }}
-                            >
+                          <span className="flex items-center justify-end gap-2">
+                            <span className="font-bold text-bad">Excluir?</span>
+                            <Button size="small" onClick={() => void removeSession(s.id)}>
                               Sim
-                            </button>
-                            <button
-                              onClick={(e) => {
-                                e.currentTarget.blur();
-                                setConfirmDeleteId(null);
-                              }}
-                              className="text-xs px-2 py-0.5 rounded"
-                              style={{ color: "var(--color-text-muted)", border: "1px solid var(--color-border)" }}
+                            </Button>
+                            <Button
+                              size="small"
+                              look="solid"
+                              onClick={() => setConfirmDeleteId(null)}
                             >
                               Não
-                            </button>
+                            </Button>
                           </span>
                         ) : (
-                          <button
-                            onClick={(e) => {
-                              e.currentTarget.blur();
-                              setConfirmDeleteId(s.id);
-                            }}
-                            className="text-xs px-2 py-0.5 rounded"
-                            style={{ color: "var(--color-text-dim)", border: "1px solid var(--color-border)" }}
-                          >
+                          <Button look="bare" size="small" onClick={() => setConfirmDeleteId(s.id)}>
                             Excluir
-                          </button>
+                          </Button>
                         )}
                       </td>
                     </tr>
