@@ -123,7 +123,7 @@ export function Home() {
           </section>
 
           <div className="grid items-start gap-x-10 gap-y-6 lg:grid-cols-[1fr_20rem]">
-            <SuggestionsPanel limit={2} hideKey={next ? `app:${next.id}` : undefined} />
+            <SuggestionsPanel limit={2} hideKey={next ? `app:tap:${next.id}` : undefined} />
 
             <section className="flex flex-col gap-3" aria-label="Sua semana">
               <h3 className="text-xl font-semibold">Sua semana</h3>

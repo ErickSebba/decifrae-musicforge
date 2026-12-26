@@ -14,6 +14,11 @@ import {
   type LevelSummary,
   type ProgressRecord,
 } from "../engine/levels";
+import {
+  getExerciseProgress,
+  saveExerciseResult,
+  type ExerciseProgressRecord,
+} from "../db/exercise-progress";
 import { getLevelProgress, saveLevelResult } from "../db/level-progress";
 import { ignoreDbError } from "../db/failure";
 import { playNoteByName } from "../engine/audio-engine";
@@ -129,26 +134,59 @@ function TapSection({
   );
 }
 
-/**
- * Seleção de nível do Ditado: mesmos perfis do Tap, SEM travas — é treino de ouvido livre;
- * as travas persistidas medem progresso do Tap, não deste modo (que não persiste nada).
- */
-function DictationSection({ running, onRunningChange }: SectionProps) {
-  const [levelIndex, setLevelIndex] = useState(0);
+/** Seleção de nível do Ditado: mesmos perfis do Tap, SEM travas. As travas medem só o Tap. */
+function DictationSection({
+  initialLevelId,
+  running,
+  onRunningChange,
+}: SectionProps & { initialLevelId?: string }) {
+  const [levelIndex, setLevelIndex] = useState(() =>
+    Math.max(0, CURATED_LEVELS.findIndex((lv) => lv.id === initialLevelId))
+  );
+  const [progress, setProgress] = useState<ExerciseProgressRecord[]>([]);
   const level = CURATED_LEVELS[levelIndex];
+
+  useEffect(() => {
+    let cancelled = false;
+    getExerciseProgress("dictation")
+      .then((records) => !cancelled && setProgress(records))
+      .catch(ignoreDbError);
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  const onFinished = (summary: LevelSummary) => {
+    saveExerciseResult("dictation", level.id, summary.ratio, summary.passed)
+      .then(() => getExerciseProgress("dictation"))
+      .then(setProgress)
+      .catch(ignoreDbError);
+  };
 
   return (
     <>
       <div className={running ? "away-while-playing" : ""}>
         <LevelPath
-          steps={CURATED_LEVELS.map((lv) => ({ id: lv.id, name: lv.name }))}
+          steps={CURATED_LEVELS.map((lv) => {
+            const record = progress.find((p) => p.exerciseId === lv.id);
+            return {
+              id: lv.id,
+              name: lv.name,
+              bestPercent: record?.passed ? Math.round(record.bestRatio * 100) : null,
+            };
+          })}
           activeIndex={levelIndex}
           onSelect={setLevelIndex}
         />
       </div>
 
       {/* key remonta o DictationMode ao trocar de nível (novo padrão, fases zeradas). */}
-      <DictationMode key={level.id} level={level} onRunningChange={onRunningChange} />
+      <DictationMode
+        key={level.id}
+        level={level}
+        onFinished={onFinished}
+        onRunningChange={onRunningChange}
+      />
     </>
   );
 }
@@ -267,9 +305,15 @@ export function ReadingAndRhythm() {
           onRunningChange={setRunning}
         />
       )}
-      {activeMode === "timed" && <TimedNoteMode />}
+      {activeMode === "timed" && (
+        <TimedNoteMode initialDifficulty={initial?.mode === "timed" ? initial.levelId : undefined} />
+      )}
       {activeMode === "dictation" && (
-        <DictationSection running={running} onRunningChange={setRunning} />
+        <DictationSection
+          initialLevelId={initial?.mode === "dictation" ? initial.levelId : undefined}
+          running={running}
+          onRunningChange={setRunning}
+        />
       )}
     </div>
   );

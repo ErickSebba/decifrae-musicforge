@@ -2,12 +2,15 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { act, fireEvent, render, screen } from "@testing-library/react";
 import { installFakeAudio, uninstallFakeAudio, type FakeAudio } from "../test/fake-audio";
 import { useAppStore } from "../store/useAppStore";
+import { saveExerciseResult } from "../db/exercise-progress";
 import { TimedNoteMode } from "./TimedNoteMode";
 
 vi.mock("./Notation", () => ({ Notation: () => null }));
+vi.mock("../db/exercise-progress", () => ({ saveExerciseResult: vi.fn(async () => {}) }));
 
 let audio: FakeAudio;
 beforeEach(() => {
+  vi.mocked(saveExerciseResult).mockClear();
   vi.useFakeTimers({
     toFake: ["setTimeout", "clearTimeout", "setInterval", "clearInterval", "performance"],
   });
@@ -70,6 +73,7 @@ describe("rodada de 10 notas", () => {
 
     expect(screen.getByText("70% de acerto")).toBeInTheDocument();
     expect(screen.getByText(/7 certas · 2 erradas · 1 por tempo/)).toBeInTheDocument();
+    expect(vi.mocked(saveExerciseResult).mock.calls).toEqual([["timed", "facil", 0.7, false]]);
   });
 
   it("só o acerto toca a nota, uma oitava abaixo da escrita (E2 soa E1)", () => {
@@ -102,6 +106,7 @@ describe("contínuo", () => {
     startContinuous();
     for (const letter of ["E", "E", "E", "F"]) answer(letter);
     expect(screen.getByText("Streak final: 3")).toBeInTheDocument();
+    expect(saveExerciseResult).not.toHaveBeenCalled(); // sequência não é porcentagem de acerto
 
     press("Jogar de novo");
     answer("E");

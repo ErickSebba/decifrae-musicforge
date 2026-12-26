@@ -261,20 +261,21 @@ describe("helpers de UI (5b)", () => {
     return { source: "app", id: "l1-seminimas", kind: "tap", label: "x", score: 10, reasons: [], ...overrides };
   }
 
-  it("suggestionKey compõe source:id (namespaces distintos não colidem)", () => {
-    expect(suggestionKey({ source: "app", id: "l1-seminimas" })).toBe("app:l1-seminimas");
+  it("suggestionKey: o mesmo nível no Tap, no Ditado e no Diário são sugestões diferentes", () => {
+    expect(suggestionKey({ source: "app", kind: "tap", id: "l1-seminimas" })).toBe("app:tap:l1-seminimas");
+    expect(suggestionKey({ source: "app", kind: "dictation", id: "l1-seminimas" })).toBe("app:dictation:l1-seminimas");
     expect(suggestionKey({ source: "diary", id: "l1-seminimas" })).toBe("diary:l1-seminimas");
   });
 
   it("filterDismissed remove só os dispensados, preservando o resto", () => {
     const list = [
       suggestion({ source: "app", id: "a" }),
-      suggestion({ source: "diary", id: "a" }),
+      suggestion({ source: "diary", id: "a", kind: undefined }),
       suggestion({ source: "app", id: "b" }),
     ];
-    const dismissed = new Set(["app:a"]);
+    const dismissed = new Set(["app:tap:a"]);
     const kept = filterDismissed(list, dismissed);
-    expect(kept.map(suggestionKey)).toEqual(["diary:a", "app:b"]);
+    expect(kept.map(suggestionKey)).toEqual(["diary:a", "app:tap:b"]);
   });
 
   it("resolveSuggestionTarget: app/tap → reading com levelId", () => {
@@ -299,10 +300,11 @@ describe("helpers de UI (5b)", () => {
     });
   });
 
-  it("resolveSuggestionTarget: app kind sem níveis (timed futuro) → reading sem levelId", () => {
-    expect(resolveSuggestionTarget({ source: "app", id: "t1", kind: "timed" })).toEqual({
+  it("resolveSuggestionTarget: app/timed → reading com a dificuldade", () => {
+    expect(resolveSuggestionTarget({ source: "app", id: "medio", kind: "timed" })).toEqual({
       type: "reading",
       mode: "timed",
+      levelId: "medio",
     });
   });
 });

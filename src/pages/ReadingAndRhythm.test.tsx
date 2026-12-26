@@ -233,7 +233,7 @@ describe("modo Livre", () => {
 });
 
 describe("Ditado", () => {
-  it("todos os níveis abertos mesmo sem progresso, e jogar não persiste nada", async () => {
+  it("todos os níveis abertos mesmo sem progresso, e jogar guarda no Ditado, sem mexer no Tap", async () => {
     await openPage("Ditado");
     for (const [i, level] of CURATED_LEVELS.entries()) {
       expect(screen.getByRole("button", { name: `${i + 1}. ${level.name}` })).toBeEnabled();
@@ -243,7 +243,7 @@ describe("Ditado", () => {
     press(/vou reproduzir/);
     await act(async () => audio.advanceTo(30));
     expect(screen.getByText(/% de acerto/)).toBeInTheDocument();
-    expect(await getExerciseProgress()).toEqual([]);
+    expect(await getExerciseProgress()).toMatchObject([{ kind: "dictation", exerciseId: "l6-compasso-3-4" }]);
   });
 });
 

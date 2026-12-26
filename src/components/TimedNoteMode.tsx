@@ -3,16 +3,20 @@ import { Notation } from "./Notation";
 import { AnswerKeys } from "./AnswerKeys";
 import { Button, Deck, Icon, Segmented } from "./ui";
 import { useAppStore } from "../store/useAppStore";
+import { saveExerciseResult } from "../db/exercise-progress";
+import { ignoreDbError } from "../db/failure";
 import { playNoteByName } from "../engine/audio-engine";
 import { pitchClassName } from "../engine/note-utils";
 import {
   applyOutcome,
   createTimedRound,
+  DIFFICULTY_LABELS,
   isCorrectAnswer,
   noteToBassTex,
   pickRandomNote,
   roundAccuracy,
   soundingOctave,
+  TIMED_PASS,
   timeLimitForDifficulty,
   type AnswerOutcome,
   type Difficulty,
@@ -24,11 +28,10 @@ const FIXED_ROUND_SIZE = 10;
 const FEEDBACK_MS = 1200; // pausa de feedback antes do auto-avanço
 const TIMER_TICK_MS = 100;
 
-const DIFFICULTIES: { id: Difficulty; label: string }[] = [
-  { id: "facil", label: "Fácil" },
-  { id: "medio", label: "Médio" },
-  { id: "dificil", label: "Difícil" },
-];
+const DIFFICULTIES = (Object.keys(DIFFICULTY_LABELS) as Difficulty[]).map((id) => ({
+  id,
+  label: DIFFICULTY_LABELS[id],
+}));
 
 type UiPhase = "config" | "playing" | "done";
 type NoteStatus = "waiting" | "correct" | "wrong" | "timeout";
@@ -37,12 +40,14 @@ type NoteStatus = "waiting" | "correct" | "wrong" | "timeout";
  * Modo Cronometrado (1.6a): identificação de notas do modo Livre + tempo limite por nota.
  * TODA resposta (certa, errada ou timeout) auto-avança após FEEDBACK_MS — sem botão
  * "Próxima": a cadência uniforme é a alma do modo. Timeout conta separado de erro no
- * resumo (velocidade vs leitura). Sem persistência: resultado dura a sessão (Módulo 3).
+ * resumo (velocidade vs leitura). Só a rodada de 10 notas vai para o Progresso.
  */
-export function TimedNoteMode() {
+export function TimedNoteMode({ initialDifficulty }: { initialDifficulty?: string }) {
   const clef = useAppStore((s) => s.clef);
   const [phase, setPhase] = useState<UiPhase>("config");
-  const [difficulty, setDifficulty] = useState<Difficulty>("facil");
+  const [difficulty, setDifficulty] = useState<Difficulty>(
+    DIFFICULTIES.find((d) => d.id === initialDifficulty)?.id ?? "facil"
+  );
   const [formatKind, setFormatKind] = useState<RoundFormat["kind"]>("fixed");
   const [round, setRound] = useState<TimedRoundState | null>(null);
   const [note, setNote] = useState("");
@@ -114,6 +119,9 @@ export function TimedNoteMode() {
     setRound(next);
     if (next.format.kind === "continuous") {
       setSessionRecord((rec) => Math.max(rec, next.bestStreak));
+    } else if (next.finished) {
+      const ratio = roundAccuracy(next);
+      saveExerciseResult("timed", difficulty, ratio, ratio >= TIMED_PASS).catch(ignoreDbError);
     }
     advanceRef.current = window.setTimeout(() => nextNote(next), FEEDBACK_MS);
   };
@@ -183,6 +191,9 @@ export function TimedNoteMode() {
                 value={formatKind}
                 onChange={setFormatKind}
               />
+              {formatKind === "continuous" && (
+                <span className="text-sm text-fg-soft">Este formato não entra no Progresso.</span>
+              )}
             </div>
           </div>
         </div>

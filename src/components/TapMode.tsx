@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { RhythmStaff, type RhythmStaffHandle } from "./RhythmStaff";
+import { BpmStepper } from "./BpmStepper";
 import { BeatDots, Button, Deck, Dot, Icon, TapFeedback } from "./ui";
 import {
   beatsPerBar,
@@ -18,12 +19,7 @@ import {
 import { useTapRun } from "../hooks/useTapRun";
 import { useAppStore } from "../store/useAppStore";
 
-const BPM_MIN = 40;
-const BPM_MAX = 200;
 const BPM_PRESETS = [60, 80, 100, 120];
-const BPM_STEP = 5;
-
-const clampBpm = (v: number) => Math.min(BPM_MAX, Math.max(BPM_MIN, v));
 
 interface TapModeProps {
   level: TapLevel;
@@ -41,8 +37,6 @@ export function TapMode({ level, onNextLevel, onFinished, onRunningChange }: Tap
   const [ready, setReady] = useState(false);
   const [metronome, setMetronome] = useState(true);
   const [bpm, setBpm] = useState(level.suggestedBpm);
-  // Texto em digitação no campo de BPM: só vira BPM quando está na faixa (ou ao sair do campo).
-  const [bpmDraft, setBpmDraft] = useState<string | null>(null);
   // Tempo do compasso, 1-based, só para o contador visual (0 = apagado). Deriva do mesmo
   // elapsed que move o cursor; não participa de relógio nem de classificação.
   const [beat, setBeat] = useState(0);
@@ -129,11 +123,6 @@ export function TapMode({ level, onNextLevel, onFinished, onRunningChange }: Tap
     return () => onRunningChange?.(false);
   }, [running, onRunningChange]);
 
-  const changeBpm = (next: number) => {
-    setBpmDraft(null);
-    setBpm(clampBpm(next));
-  };
-
   // Alvo consumido <=> tap perfect/good, então "não tocadas" deriva das contagens.
   const missedTargets = targets.length - (counts.perfect + counts.good);
   const summary =
@@ -150,7 +139,7 @@ export function TapMode({ level, onNextLevel, onFinished, onRunningChange }: Tap
           className="px-2.5"
           releaseFocus
           disabled={running}
-          onClick={() => changeBpm(preset)}
+          onClick={() => setBpm(preset)}
         >
           {preset}
         </Button>
@@ -260,45 +249,7 @@ export function TapMode({ level, onNextLevel, onFinished, onRunningChange }: Tap
         ) : (
           /* BPM: recalcula tex/alvos/metrônomo do mesmo tempo. Só muda entre exercícios. */
           <div className="flex flex-1 flex-wrap items-center gap-x-5 gap-y-2">
-            <div className="flex items-center gap-1.5">
-              <Button
-                size="icon"
-                className="min-h-control min-w-control"
-                aria-label={`Diminuir ${BPM_STEP} BPM`}
-                releaseFocus
-                onClick={() => changeBpm(bpm - BPM_STEP)}
-              >
-                <Icon name="minus" />
-              </Button>
-              <label className="flex items-baseline gap-1.5">
-                <input
-                  type="number"
-                  min={BPM_MIN}
-                  max={BPM_MAX}
-                  value={bpmDraft ?? bpm}
-                  onChange={(e) => {
-                    setBpmDraft(e.target.value);
-                    const v = Number(e.target.value);
-                    if (v >= BPM_MIN && v <= BPM_MAX) setBpm(v);
-                  }}
-                  onBlur={() => {
-                    if (bpmDraft !== null && bpmDraft.trim() !== "") changeBpm(Number(bpmDraft));
-                    else setBpmDraft(null);
-                  }}
-                  className="field field-number w-20 text-center text-2xl font-semibold"
-                />
-                <span className="text-sm text-fg-soft">BPM</span>
-              </label>
-              <Button
-                size="icon"
-                className="min-h-control min-w-control"
-                aria-label={`Aumentar ${BPM_STEP} BPM`}
-                releaseFocus
-                onClick={() => changeBpm(bpm + BPM_STEP)}
-              >
-                <Icon name="plus" />
-              </Button>
-            </div>
+            <BpmStepper bpm={bpm} onChange={setBpm} />
             {presets}
             <label className="flex items-center gap-2 text-sm font-semibold">
               <input

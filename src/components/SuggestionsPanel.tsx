@@ -1,9 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
-import { parseEarExercise } from "../engine/ear-training";
-import { CURATED_LEVELS } from "../engine/levels";
+import { exerciseLabel } from "../engine/exercise-catalog";
 import {
   filterDismissed,
-  resolveSuggestionTarget,
   suggestPractice,
   suggestionKey,
   type PracticeSuggestion,
@@ -14,26 +12,22 @@ import {
 } from "../db/exercise-progress";
 import { getExercises, getSessions, type Exercise, type PracticeSession } from "../db/practice-diary";
 import { ignoreDbError } from "../db/failure";
+import { useOpenExercise } from "../hooks/useOpenExercise";
 import { useAppStore } from "../store/useAppStore";
 import { Button } from "./ui";
 
 /**
  * Sugestão adaptativa (5b) — painel COMPARTILHADO (Diário + aba Exercícios do Progresso;
  * um componente, não duplica UI). UI pura sobre `suggestPractice` (engine já testada) e
- * os módulos de acesso. Roteamento do clique cai do `source` (app → Tab do Módulo 1 no
- * nível certo; diary → registrar sessão pré-preenchido) via `resolveSuggestionTarget` +
- * intenções one-shot na store. Dispensa em memória de sessão (store).
+ * os módulos de acesso. O clique abre o exercício do app (useOpenExercise) ou o registro
+ * de sessão já preenchido. Dispensa em memória de sessão (store).
  */
 
 const LIMIT = 5;
 
-/** Nome legível: app → CURATED_LEVELS (órfão = id cru, igual 3.1); diary → label já é o nome. */
-function resolveLabel(s: PracticeSuggestion): string {
-  if (s.source === "app") {
-    return (s.kind === "ear" ? parseEarExercise(s.id)?.label : CURATED_LEVELS.find((l) => l.id === s.id)?.name) ?? s.id;
-  }
-  return s.label;
-}
+/** Nome legível: app → catálogo (órfão = id cru); diary → label já é o nome. */
+const resolveLabel = (s: PracticeSuggestion) =>
+  s.source === "app" ? exerciseLabel(s.kind ?? "tap", s.id) : s.label;
 
 export function SuggestionsPanel({
   limit = LIMIT,
@@ -49,8 +43,7 @@ export function SuggestionsPanel({
   const [loaded, setLoaded] = useState(false);
 
   const setActiveModule = useAppStore((s) => s.setActiveModule);
-  const setReadingTarget = useAppStore((s) => s.setReadingTarget);
-  const setEarTarget = useAppStore((s) => s.setEarTarget);
+  const openExercise = useOpenExercise();
   const setDiaryPrefillExerciseId = useAppStore((s) => s.setDiaryPrefillExerciseId);
   const dismissedSuggestions = useAppStore((s) => s.dismissedSuggestions);
   const dismissSuggestion = useAppStore((s) => s.dismissSuggestion);
@@ -87,16 +80,10 @@ export function SuggestionsPanel({
   if (!loaded) return null;
 
   const act = (s: PracticeSuggestion) => {
-    const target = resolveSuggestionTarget(s);
-    if (target.type === "log-diary") {
-      setDiaryPrefillExerciseId(target.exerciseId);
+    if (s.source === "app") openExercise(s.kind ?? "tap", s.id);
+    else {
+      setDiaryPrefillExerciseId(s.id);
       setActiveModule("practice");
-    } else if (target.type === "ear") {
-      setEarTarget(target.exerciseId);
-      setActiveModule("ear");
-    } else {
-      setReadingTarget({ mode: target.mode, levelId: target.levelId });
-      setActiveModule("reading");
     }
   };
 

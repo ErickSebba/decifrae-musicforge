@@ -11,8 +11,7 @@ import {
   YAxis,
 } from "recharts";
 import { formatMinutes } from "../engine/home-summary";
-import { EAR_PASS, parseEarExercise } from "../engine/ear-training";
-import { CURATED_LEVELS } from "../engine/levels";
+import { exerciseInfo } from "../engine/exercise-catalog";
 import {
   buildHeatmapWeeks,
   classifyExercise,
@@ -40,8 +39,6 @@ import { Icon } from "./ui";
  *
  * Heatmap = merge de DUAS fontes disjuntas por construção (3+5.0): practice_days
  * (exercícios do app) + practice_sessions.practiced_on (diário M5) — soma direta.
- * "Distribuição por kind" ficou FORA por decisão: com um único kind persistindo ('tap'),
- * o gráfico é degenerado; volta quando timed/dictation persistirem.
  */
 
 const HEATMAP_WEEKS = 12;
@@ -66,17 +63,14 @@ interface Row {
   passThreshold: number | null;
   stagnant: boolean;
   stale: boolean;
+  order: number;
 }
 
 function buildRows(records: ExerciseProgressRecord[], today: Date): Row[] {
-  const levelOrder = new Map(CURATED_LEVELS.map((l, i) => [l.id, i]));
   return records
     .map((record) => {
-      // Rótulos vêm do catálogo do kind: níveis do Tap ou exercícios de ouvido.
-      const level =
-        record.kind === "tap" ? CURATED_LEVELS.find((l) => l.id === record.exerciseId) : undefined;
-      const ear = record.kind === "ear" ? parseEarExercise(record.exerciseId) : null;
-      const orphan = (record.kind === "tap" && !level) || (record.kind === "ear" && !ear);
+      const info = exerciseInfo(record.kind, record.exerciseId);
+      const orphan = !info;
       const badges = classifyExercise(
         {
           passed: record.passed,
@@ -88,18 +82,15 @@ function buildRows(records: ExerciseProgressRecord[], today: Date): Row[] {
       );
       return {
         record,
-        label: level?.name ?? ear?.label ?? record.exerciseId,
+        label: info?.label ?? record.exerciseId,
         orphan,
-        passThreshold: level?.passThreshold ?? (ear ? EAR_PASS : null),
+        passThreshold: info?.passThreshold ?? null,
         stagnant: badges.stagnant,
         stale: badges.stale,
+        order: info?.order ?? Number.MAX_SAFE_INTEGER,
       };
     })
-    .sort((a, b) => {
-      const ia = levelOrder.get(a.record.exerciseId) ?? Number.MAX_SAFE_INTEGER;
-      const ib = levelOrder.get(b.record.exerciseId) ?? Number.MAX_SAFE_INTEGER;
-      return ia - ib || a.record.exerciseId.localeCompare(b.record.exerciseId);
-    });
+    .sort((a, b) => a.order - b.order || a.record.exerciseId.localeCompare(b.record.exerciseId));
 }
 
 const pct = (ratio: number) => Math.round(ratio * 100);
@@ -160,7 +151,6 @@ export function ExerciseProgressPanel() {
     <div className="flex flex-col gap-6">
       <SuggestionsPanel />
 
-      {/* Stats compactos (a "distribuição por kind" volta quando houver mais de um kind). */}
       <dl className="panel grid grid-cols-[repeat(auto-fit,minmax(9rem,1fr))] gap-x-6 gap-y-4 px-6 py-5">
         {[
           { label: "Taxa de acerto", value: accuracy === null ? "—" : `${accuracy}%` },

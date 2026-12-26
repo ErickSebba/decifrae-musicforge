@@ -3,6 +3,22 @@
 O que foi feito em cada etapa, da mais nova para a mais antiga. Começa em 2026-12-26, com o fluxo
 contínuo; antes disso, veja os commits.
 
+## 6. Estudo guiado (em andamento)
+**Plano**
+- **6a:** Cronometrado (rodada de 10 notas) e Ditado entram no Progresso; BPM no Ditado.
+- **6b:** mapa de teoria: 31 tópicos com pré-requisitos, texto curto e exercícios. O resultado de um
+  exercício atualiza o tópico; o usuário também pode marcar à mão.
+- **6c:** Teoria e Escalas ganha posições no braço, com dedo, grau ou nota, e sequências.
+- **6d:** exercícios respondidos no braço, para quase todos os tópicos do mapa; acordes do tom,
+  com sétima, mostrados sobre a escala.
+- **6e:** sessão guiada de 20 minutos em 4 blocos, e BPM sugerido ao registrar no Diário.
+
+**6a, feito**
+- Só a primeira reprodução de cada ritmo do Ditado conta: depois a partitura já apareceu.
+- O formato contínuo do Cronometrado mede sequência, não acerto, e fica fora do Progresso.
+- Corrigido antes de aparecer: dispensar a sugestão de um nível do Tap dispensaria também a do
+  Ditado, porque os dois usam o mesmo id.
+
 ## 5. Ouvido em contexto (2026-12-26)
 - **5a:** módulo "Ouvido". Graus sobre a tônica sustentada, respondidos no braço, em 5 conjuntos.
 - **5b:** intervalos subindo, descendo ou os dois. No erro toca a certa, a escolhida e a certa.

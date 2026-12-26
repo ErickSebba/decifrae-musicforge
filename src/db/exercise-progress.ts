@@ -3,7 +3,7 @@ import { failIfDesktop, type DbOperation } from "./failure";
 
 /**
  * Progresso agregado por exercício do APP (3.1) — fonte única pros modos do Módulo 1
- * (Tap hoje; Cronometrado/Ditado quando persistirem). Regras (JS, testáveis com banco
+ * (Tap, Cronometrado, Ditado) e para Ouvido. Regras (JS, testáveis com banco
  * mockado — padrão do projeto):
  * - best_ratio nunca piora; passed nunca regride; attempts_count sempre incrementa;
  * - ratio_sum/ratio_count acumulam TODA tentativa (média incremental — tentativas

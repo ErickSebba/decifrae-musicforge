@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Notation } from "./Notation";
+import { BpmStepper } from "./BpmStepper";
 import { BeatDots, Button, Deck, Icon, TapFeedback } from "./ui";
 import {
   audioContextTime,
@@ -16,7 +17,7 @@ import {
   totalBeats,
 } from "../engine/rhythm-engine";
 import { generateLevelPass } from "../engine/rhythm-generator";
-import { computeSummary, levelToPattern, levelToTex, type TapLevel } from "../engine/levels";
+import { computeSummary, levelToPattern, levelToTex, type LevelSummary, type TapLevel } from "../engine/levels";
 import { useTapRun } from "../hooks/useTapRun";
 import { useAppStore } from "../store/useAppStore";
 
@@ -44,6 +45,8 @@ type Stage = "listen" | "run" | "done";
 
 interface DictationModeProps {
   level: TapLevel;
+  /** Chamado na primeira vez que cada ritmo é reproduzido até o fim: a partitura ainda não apareceu. */
+  onFinished?: (summary: LevelSummary) => void;
   /** Avisa a página quando a execução começa/termina (ela recolhe o que não é para tocar). */
   onRunningChange?: (running: boolean) => void;
 }
@@ -58,10 +61,9 @@ const STAGES: { id: Stage; label: string }[] = [
 /**
  * Modo Ditado Rítmico (1.6b): ouvir o ritmo gerado (sem partitura) → reproduzir de memória
  * via ESPAÇO (mecânica do useTapRun, a mesma do Tap) → revelar a partitura + resumo.
- * Sem persistência: resultado dura a sessão (decisão igual à do Cronometrado, Módulo 3).
  */
-export function DictationMode({ level, onRunningChange }: DictationModeProps) {
-  const bpm = level.suggestedBpm; // sem controle de BPM no Ditado (por ora)
+export function DictationMode({ level, onFinished, onRunningChange }: DictationModeProps) {
+  const [bpm, setBpm] = useState(level.suggestedBpm);
   const countInBeats = beatsPerBar(level.timeSignature);
 
   // Perfil do nível com a estrutura curta do Ditado (1 compasso × 2).
@@ -72,6 +74,8 @@ export function DictationMode({ level, onRunningChange }: DictationModeProps) {
   const [metronome, setMetronome] = useState(true);
   const [listening, setListening] = useState(false);
   const [beat, setBeat] = useState(0);
+  /** O ritmo atual já foi revelado: repetir é treino, não ditado. */
+  const [seen, setSeen] = useState(false);
 
   const clef = useAppStore((s) => s.clef);
   const pattern = useMemo(
@@ -137,7 +141,9 @@ export function DictationMode({ level, onRunningChange }: DictationModeProps) {
 
   // Fim da reprodução → revela partitura + resumo.
   useEffect(() => {
-    if (run.phase === "done") setStage("done");
+    if (run.phase !== "done") return;
+    setStage("done");
+    if (!seen) onFinished?.(computeSummary(run.counts, targets.length, level.passThreshold));
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [run.phase]);
 
@@ -152,7 +158,10 @@ export function DictationMode({ level, onRunningChange }: DictationModeProps) {
   const backToListen = (newPattern: boolean) => {
     run.stop("idle");
     cancelListen();
-    if (newPattern) setPassEvents(generateLevelPass(dictLevel));
+    if (newPattern) {
+      setPassEvents(generateLevelPass(dictLevel));
+      setSeen(false);
+    } else if (stage === "done") setSeen(true);
     setStage("listen");
   };
 
@@ -199,7 +208,9 @@ export function DictationMode({ level, onRunningChange }: DictationModeProps) {
         {stage === "listen" && (
           <div className="panel grid gap-x-8 gap-y-4 px-6 py-6 sm:grid-cols-2">
             <p className="text-lg font-semibold sm:col-span-2">
-              Ouça quantas vezes quiser. A partitura só aparece depois que você reproduzir.
+              {seen
+                ? "Você já viu este ritmo escrito: repetir é treino e não entra no Progresso."
+                : "Ouça quantas vezes quiser. A partitura só aparece depois que você reproduzir."}
             </p>
             <p>
               <strong className="block text-xl font-semibold">Clique agudo</strong>
@@ -269,6 +280,13 @@ export function DictationMode({ level, onRunningChange }: DictationModeProps) {
             <Button look="solid" size="play" releaseFocus onClick={startReproduce}>
               Pronto, vou reproduzir
             </Button>
+            <BpmStepper
+              bpm={bpm}
+              onChange={(next) => {
+                cancelListen(); // o que está tocando ficou no andamento antigo
+                setBpm(next);
+              }}
+            />
             <label className="flex items-center gap-2 text-sm font-semibold">
               <input
                 type="checkbox"

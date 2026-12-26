@@ -120,4 +120,35 @@ describe("reproduzir", () => {
     expect(round(listen().notes)).not.toEqual(round(original));
     expect(screen.getByRole("heading", { name: /Com pausas/ })).toBeInTheDocument();
   });
+
+  it("só a primeira reprodução de cada ritmo é entregue: depois a partitura já apareceu", () => {
+    const onFinished = vi.fn();
+    render(<DictationMode level={LEVEL} onFinished={onFinished} />);
+    reproduce(listen().notes);
+    expect(onFinished).toHaveBeenCalledTimes(1);
+    expect(onFinished.mock.calls[0][0]).toMatchObject({ ratio: 1, passed: true });
+
+    press("Tentar de novo");
+    expect(screen.getByText(/não entra no Progresso/)).toBeInTheDocument();
+    reproduce([]);
+    expect(onFinished).toHaveBeenCalledTimes(1);
+
+    press("Novo ritmo");
+    expect(screen.queryByText(/não entra no Progresso/)).not.toBeInTheDocument();
+    reproduce([]);
+    expect(onFinished).toHaveBeenCalledTimes(2);
+  });
+});
+
+describe("andamento", () => {
+  it("mudar o BPM corta o que tocava e muda o pulso", () => {
+    render(<DictationMode level={LEVEL} />);
+    listen();
+    const before = [...audio.sounds];
+    fireEvent.change(screen.getByRole("spinbutton"), { target: { value: "60" } });
+    expect(before.every((s) => s.cancelled)).toBe(true);
+    press(/^Ouvir/);
+    const clicks = audio.clicks().filter((s) => !s.cancelled);
+    expect(clicks[1].startsAt - clicks[0].startsAt).toBeCloseTo(1, 6);
+  });
 });

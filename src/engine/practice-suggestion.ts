@@ -190,9 +190,9 @@ function scoreDiaryExercise(
   return { source: "diary", id: exercise.id, label: exercise.name, score, reasons };
 }
 
-/** Chave estável de uma sugestão (namespaces app/diary não colidem, mas compor é à prova disso). */
-export function suggestionKey(s: Pick<PracticeSuggestion, "source" | "id">): string {
-  return `${s.source}:${s.id}`;
+/** Chave estável de uma sugestão. O kind entra porque Tap e Ditado usam os mesmos ids de nível. */
+export function suggestionKey(s: Pick<PracticeSuggestion, "source" | "id" | "kind">): string {
+  return [s.source, s.kind, s.id].filter(Boolean).join(":");
 }
 
 /** Remove as sugestões cuja chave está no conjunto de dispensadas (5b, em memória da sessão). */
@@ -205,7 +205,7 @@ export function filterDismissed(
 
 /** Descritor de para onde o clique de uma sugestão leva (5b). Puro — sem UI/db. */
 export type SuggestionTarget =
-  | { type: "reading"; mode: string; levelId?: string }
+  | { type: "reading"; mode: string; levelId: string }
   | { type: "ear"; exerciseId: string }
   | { type: "log-diary"; exerciseId: string };
 
@@ -213,8 +213,7 @@ export type SuggestionTarget =
  * Decide o destino do clique a partir do `source` (e `kind`, p/ app):
  * - diary → registrar sessão daquele exercício;
  * - app + kind 'ear' → o exercício no módulo Ouvido;
- * - app + kind 'tap'/'dictation' → modo do Módulo 1 com o nível do id (CURATED_LEVELS);
- * - app + kind sem níveis (ex.: 'timed' futuro) → o modo, sem levelId.
+ * - app + kind 'tap'/'dictation'/'timed' → modo do Módulo 1 com o nível (ou dificuldade) do id.
  * Órfão (id sem nível) é problema do CONSUMIDOR (cai no "nível atual"), não daqui.
  */
 export function resolveSuggestionTarget(
@@ -222,9 +221,7 @@ export function resolveSuggestionTarget(
 ): SuggestionTarget {
   if (s.source === "diary") return { type: "log-diary", exerciseId: s.id };
   if (s.kind === "ear") return { type: "ear", exerciseId: s.id };
-  const mode = s.kind ?? "tap";
-  const hasLevels = mode === "tap" || mode === "dictation";
-  return { type: "reading", mode, ...(hasLevels ? { levelId: s.id } : {}) };
+  return { type: "reading", mode: s.kind ?? "tap", levelId: s.id };
 }
 
 /**
@@ -247,7 +244,7 @@ export function suggestPractice(
     (a, b) =>
       b.score - a.score ||
       a.source.localeCompare(b.source) ||
-      a.id.localeCompare(b.id)
+      suggestionKey(a).localeCompare(suggestionKey(b))
   );
   return limit != null ? suggestions.slice(0, limit) : suggestions;
 }

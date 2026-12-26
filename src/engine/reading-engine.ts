@@ -65,10 +65,13 @@ export function soundingOctave(writtenNote: string): number {
 
 // ---------------------------------------------------------------------------
 // Modo Cronometrado (1.6a): tempo limite por nota + rodada fixa/contínua.
-// Sem persistência (resultado dura a sessão) — tabela de resultados fica pro Módulo 3.
+// A rodada fixa vai para o Progresso; a contínua mede sequência, não acerto, e não vai.
 // ---------------------------------------------------------------------------
 
 export type Difficulty = "facil" | "medio" | "dificil";
+export const DIFFICULTY_LABELS: Record<Difficulty, string> = { facil: "Fácil", medio: "Médio", dificil: "Difícil" };
+/** Acerto que aprova a rodada de 10 notas. */
+export const TIMED_PASS = 0.8;
 
 /**
  * Segundos por nota, por dificuldade. Tabela curada (mais fácil de recalibrar que uma
