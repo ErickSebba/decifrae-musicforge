@@ -25,6 +25,7 @@ contínuo; antes disso, veja os commits.
 - **Corrigido:** acidente escolhido continuava valendo depois de voltar a "Só naturais"; nome cortado
   em "Mais figuras"; mudar a duração desfazia a ligadura nas frases; primeira nota um pouco
   adiantada era descartada no Tap e no Ditado; nota longa do improviso era cortada ao virar linha.
+- **2ª verificação (agente):** 16 de 16. Aprovada.
 - **Limite:** apagar ou mover notas no meio de uma tercina deixa o grupo incompleto na pauta.
 
 ## 7. Improviso (2026-12-26)
