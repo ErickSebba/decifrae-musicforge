@@ -89,9 +89,9 @@ export function audioContextTime(): number {
 
 /**
  * Clique curto do metrônomo, agendável. `atTimeSec` é um tempo absoluto do AudioContext
- * (default = agora). Retorna o oscilador para permitir cancelamento (ex.: ao parar).
+ * (default = agora); fraco é o clique entre dois pulsos do 6/8. Retorna o oscilador para permitir cancelamento (ex.: ao parar).
  */
-export function playClick(atTimeSec?: number): OscillatorNode {
+export function playClick(atTimeSec?: number, strong = true): OscillatorNode {
   const ctx = getContext();
   const t = atTimeSec ?? ctx.currentTime;
   const osc = ctx.createOscillator();
@@ -103,7 +103,7 @@ export function playClick(atTimeSec?: number): OscillatorNode {
   // Envelope curtíssimo (clique), sem estalo.
   gain.gain.value = 0.0001; // idem: ver playTone
   gain.gain.setValueAtTime(0.0001, t);
-  gain.gain.exponentialRampToValueAtTime(0.25, t + 0.005);
+  gain.gain.exponentialRampToValueAtTime(strong ? 0.25 : 0.08, t + 0.005);
   gain.gain.exponentialRampToValueAtTime(0.0001, t + 0.05);
 
   osc.connect(gain);

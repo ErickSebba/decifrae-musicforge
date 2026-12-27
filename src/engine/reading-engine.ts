@@ -1,5 +1,6 @@
-import { parseNote, pitchClassName, pitchClassOf } from "./note-utils";
+import { midiToNoteName, noteToMidi, parseNote, pitchClassName } from "./note-utils";
 import { CLEF_TOKEN, type Clef } from "./rhythm-engine";
+import type { FretPosition } from "./theory-tex";
 
 /**
  * Lógica pura do modo "Livre" de identificação de notas (sem React/áudio).
@@ -7,42 +8,91 @@ import { CLEF_TOKEN, type Clef } from "./rhythm-engine";
  * IMPORTANTE — transposição do baixo: as notas do pool são as notas ESCRITAS na pauta
  * (oitava científica = oitava do alphaTex). O baixo soa uma oitava abaixo do escrito, então
  * a oitava do áudio é tratada separadamente (`soundingOctave`). Para o treino de LEITURA o
- * que importa é a posição escrita; a resposta é só a classe de altura (letra C–B).
- *
- * Pool inicial: naturais da ~1ª posição em clave de fá, do E2 (1 linha suplementar abaixo)
- * até A3 (linha de cima). Só naturais, para casar com os 7 botões C–B.
- *
- * TODO (sub-etapa futura): tornar faixa de notas e clave (Fá/Sol) configuráveis.
- * TODO (sub-etapa futura): adicionar sustenidos/bemóis ao pool. Isso exige repensar a
- *   interface de resposta — hoje são 7 botões naturais (C–B); com acidentes o usuário
- *   precisa de uma forma de distinguir/responder enarmônicos (ex.: F# vs Gb). Decidir UX
- *   (botões de acidente, teclado de piano, resposta pelo Fretboard, etc.) antes de implementar.
+ * que importa é a posição escrita. A resposta é o nome como está escrito (F# e Gb soam igual,
+ * mas ficam em linhas diferentes) ou o lugar no braço, que é a altura certa.
  */
-export const DEFAULT_NOTE_POOL = [
-  "E2",
-  "F2",
-  "G2",
-  "A2",
-  "B2",
-  "C3",
-  "D3",
-  "E3",
-  "F3",
-  "G3",
-  "A3",
-];
 
-/** Sorteia uma nota escrita do pool. `rng` injetável para teste determinístico. */
-export function pickRandomNote(
-  pool: string[] = DEFAULT_NOTE_POOL,
-  rng: () => number = Math.random
-): string {
-  return pool[Math.floor(rng() * pool.length)];
+/** Regiões do braço, de uma posição de mão cada. */
+export const NOTE_REGIONS = [
+  { id: "inicio", from: 0, to: 4 },
+  { id: "meio", from: 5, to: 8 },
+  { id: "alto", from: 9, to: 12 },
+] as const;
+export type RegionId = (typeof NOTE_REGIONS)[number]["id"];
+
+export interface NoteRange {
+  region: RegionId;
+  /** Índice da corda (0 = mais grave); null = todas. */
+  string: number | null;
+  accidentals: boolean;
+}
+export const DEFAULT_NOTE_RANGE: NoteRange = { region: "inicio", string: null, accidentals: false };
+
+const FLAT_OF: Record<string, string> = { "C#": "Db", "D#": "Eb", "F#": "Gb", "G#": "Ab", "A#": "Bb" };
+
+/** Notas escritas que existem na região, da mais grave para a mais aguda. Preta entra com os dois nomes. */
+export function notePool(range: NoteRange, tuning: readonly string[]): string[] {
+  const { from, to } = NOTE_REGIONS.find((r) => r.id === range.region)!;
+  const midis = new Set<number>();
+  tuning.forEach((open, i) => {
+    if (range.string !== null && range.string !== i) return;
+    for (let fret = from; fret <= to; fret++) midis.add(noteToMidi(open) + 12 + fret);
+  });
+  return [...midis]
+    .sort((a, b) => a - b)
+    .flatMap((midi) => {
+      const sharp = midiToNoteName(midi);
+      const flat = FLAT_OF[pitchClassName(sharp)];
+      if (!flat) return [sharp];
+      return range.accidentals ? [sharp, `${flat}${parseNote(sharp).octave}`] : [];
+    });
 }
 
-/** Resposta correta? Compara por classe de altura (enarmônico-safe), ignorando a oitava. */
-export function isCorrectAnswer(writtenNote: string, answerLetter: string): boolean {
-  return pitchClassOf(pitchClassName(writtenNote)) === pitchClassOf(answerLetter);
+/** Sorteia uma nota escrita, evitando repetir a anterior. `rng` injetável para teste. */
+export function pickRandomNote(
+  pool: readonly string[],
+  rng: () => number = Math.random,
+  previous?: string
+): string {
+  const draw = () => pool[Math.floor(rng() * pool.length)];
+  let note = draw();
+  for (let i = 0; i < 8 && note === previous; i++) note = draw();
+  return note;
+}
+
+/** O nome respondido é o que está escrito? A oitava não entra. */
+export const isCorrectAnswer = (writtenNote: string, answer: string): boolean =>
+  pitchClassName(writtenNote) === answer;
+
+/** Lugares do braço em que a nota escrita soa. */
+export function notePlaces(writtenNote: string, tuning: readonly string[], frets = 12): FretPosition[] {
+  const sounding = noteToMidi(writtenNote) - 12;
+  return tuning.flatMap((open, stringIndex) => {
+    const fret = sounding - noteToMidi(open);
+    return fret >= 0 && fret <= frets ? [{ stringIndex, fret }] : [];
+  });
+}
+
+/** O que foi respondido: um nome ("F#") ou um lugar no braço, com a nota que soa ali. */
+export type NoteReply = { name: string } | { sounding: string; position: FretPosition };
+
+/** No braço vale qualquer lugar em que a nota soe na oitava certa. */
+export const isRightReply = (writtenNote: string, reply: NoteReply): boolean =>
+  "name" in reply
+    ? isCorrectAnswer(writtenNote, reply.name)
+    : noteToMidi(reply.sounding) === noteToMidi(writtenNote) - 12;
+
+/** O que dizer de uma resposta errada: a nota certa e, quando ajuda, por que não valeu. */
+export function describeMiss(writtenNote: string, reply: NoteReply | null): string {
+  const correct = pitchClassName(writtenNote);
+  if (!reply) return `Era ${correct}.`;
+  const midi = noteToMidi(writtenNote);
+  if ("sounding" in reply) {
+    const sameName = (noteToMidi(reply.sounding) - midi) % 12 === 0;
+    return sameName ? `É ${correct}, mas em outra oitava.` : `Era ${correct}.`;
+  }
+  const sameSound = (noteToMidi(`${reply.name}4`) - midi) % 12 === 0;
+  return sameSound ? `Mesmo som, mas está escrita como ${correct}.` : `Era ${correct}.`;
 }
 
 /**

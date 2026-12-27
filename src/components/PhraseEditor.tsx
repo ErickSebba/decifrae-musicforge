@@ -2,11 +2,13 @@ import { Fragment, useEffect, useMemo, useRef, useState } from "react";
 import { Fretboard } from "./Fretboard";
 import { RhythmStaff, type RhythmStaffHandle } from "./RhythmStaff";
 import { StaveDisplayToggle } from "./StaveDisplayToggle";
-import { Button, Deck, Icon } from "./ui";
+import { Button, Deck, Icon, Segmented } from "./ui";
 import { useAppStore } from "../store/useAppStore";
 import { useScalePlayback } from "../hooks/useScalePlayback";
 import { FIGURES, FIGURE_LABELS, type FigureId } from "../engine/rhythm-generator";
+import { pulseBeats } from "../engine/rhythm-engine";
 import {
+  isTied,
   phrasePlaybackSchedule,
   phraseToFrettedTex,
   phraseToTex,
@@ -16,20 +18,34 @@ import {
 import { pitchClassName } from "../engine/note-utils";
 import { BASS_4_STRING } from "../config/instrument";
 
-/** BPM fixo do playback da frase (mesma decisão da 2.3 — controle ajustável é backlog). */
+/** Semínimas por minuto, fixo (mesma decisão da 2.3 — controle ajustável é backlog). */
 const PHRASE_BPM = 90;
+
+const SIGNATURES = [
+  { id: "4/4", label: "4/4", ts: { count: 4, unit: 4 } },
+  { id: "3/4", label: "3/4", ts: { count: 3, unit: 4 } },
+  { id: "6/8", label: "6/8", ts: { count: 6, unit: 8 } },
+] as const;
 
 const EDITOR_FIGURES: FigureId[] = [
   "seminima",
   "colcheia",
   "minima",
   "seminima-pontuada",
+  "semicolcheia",
+  "colcheia-pontuada",
+  "tercina",
+  "minima-pontuada",
   "pausa-seminima",
   "pausa-colcheia",
+  "pausa-semicolcheia",
+  "pausa-tercina",
 ];
 
 /** Largura do passo na grade: proporcional à duração, como numa linha do tempo. */
 const REM_PER_BEAT = 5.5;
+/** Abaixo disso o nome da figura não cabe. */
+const MIN_STEP_REM = 7.25;
 
 /**
  * Editor de frases próprias (2.5, última sub-etapa do Módulo 2; base do editor do
@@ -44,6 +60,8 @@ export function PhraseEditor() {
   const setStaveDisplay = useAppStore((s) => s.setStaveDisplay);
   const [steps, setSteps] = useState<PhraseStep[]>([]);
   const [selected, setSelected] = useState<number | null>(null);
+  const [signature, setSignature] = useState<(typeof SIGNATURES)[number]["id"]>("4/4");
+  const { ts } = SIGNATURES.find((s) => s.id === signature)!;
 
   // "Modo de entrada" (2.5b): última duração de NOTA usada — novos passos nascem com
   // ela, pro fluxo contínuo (escolhe colcheia uma vez, escreve nota atrás de nota).
@@ -60,20 +78,20 @@ export function PhraseEditor() {
   const tex = useMemo(
     () =>
       staveDisplay === "score"
-        ? phraseToTex(steps, clef, PHRASE_BPM)
-        : phraseToFrettedTex(steps, clef, PHRASE_BPM, BASS_4_STRING),
-    [steps, clef, staveDisplay]
+        ? phraseToTex(steps, clef, PHRASE_BPM, ts)
+        : phraseToFrettedTex(steps, clef, PHRASE_BPM, BASS_4_STRING, ts),
+    [steps, clef, staveDisplay, ts]
   );
   const schedule = useMemo(() => phrasePlaybackSchedule(steps, PHRASE_BPM), [steps]);
 
-  // Editar qualquer coisa (passos, clave OU modo de exibição) durante o playback PARA
+  // Editar qualquer coisa (passos, compasso, clave OU modo de exibição) durante o playback PARA
   // o playback antes — trocar o modo re-renderiza a pauta inteira e o cursor não pode
   // correr sobre um render recriado (mesma classe de bug de sincronia do Módulo 1).
   const stopRef = useRef(playback.stop);
   stopRef.current = playback.stop;
   useEffect(() => {
     stopRef.current();
-  }, [steps, clef, staveDisplay]);
+  }, [steps, clef, staveDisplay, ts]);
 
   /** Insere um passo semínima pendente na posição exata e o seleciona (2.5b). */
   const insertStepAt = (index: number) => {
@@ -161,18 +179,43 @@ export function PhraseEditor() {
 
   const selectedStep = selected !== null ? steps[selected] : undefined;
 
+  // Ligar repete a nota do passo anterior sem novo ataque; no passo ainda vazio, traz a nota dele.
+  const before = selected !== null ? steps[selected - 1] : undefined;
+  const tied = selected !== null && isTied(steps, selected);
+  const canTie =
+    !!before?.note && !!selectedStep && !FIGURES[selectedStep.duration].rest &&
+    (selectedStep.note === null || selectedStep.note === before.note);
+  const toggleTie = () => {
+    if (selected === null || !before) return;
+    const updated = steps.map((s, i): PhraseStep => {
+      if (i !== selected) return s;
+      const { tie, ...rest } = s;
+      return tie && tied ? rest : { ...rest, note: before.note, position: before.position, tie: true };
+    });
+    const fresh = selectedStep?.note === null;
+    if (fresh && selected === steps.length - 1) updated.push({ duration: selectedStep!.duration, note: null });
+    setSteps(updated);
+    if (fresh) setSelected(selected + 1);
+  };
+
   return (
     <>
       <p className="text-fg-soft">
         Escolha a duração do passo e clique no braço para dar a nota. O passo seguinte abre
-        sozinho. A frase vale só para esta sessão: ainda não dá para salvar.
+        sozinho. Nota que passa da barra sai ligada na pauta. A frase vale só para esta sessão:
+        ainda não dá para salvar.
       </p>
+
+      <div className="flex items-center gap-2 text-sm text-fg-soft">
+        Compasso
+        <Segmented label="Compasso" options={SIGNATURES} value={signature} onChange={setSignature} />
+      </div>
 
       {/* Grade de passos */}
       <div className="flex flex-wrap items-stretch gap-y-2">
         {steps.map((step, i) => {
           const isRest = Boolean(FIGURES[step.duration].rest);
-          const noteLabel = isRest ? "pausa" : (step.note ?? "?");
+          const noteLabel = isRest ? "pausa" : `${isTied(steps, i) ? "‿" : ""}${step.note ?? "?"}`;
           return (
             <Fragment key={i}>
               {/* Inserção entre passos (2.5b): empurra os seguintes, nada é sobrescrito */}
@@ -186,7 +229,7 @@ export function PhraseEditor() {
               </button>
               <div
                 className="relative"
-                style={{ width: `${Math.max(1, FIGURES[step.duration].beats) * REM_PER_BEAT}rem` }}
+                style={{ width: `${Math.max(MIN_STEP_REM, FIGURES[step.duration].beats * REM_PER_BEAT)}rem` }}
               >
                 <button
                   type="button"
@@ -200,7 +243,7 @@ export function PhraseEditor() {
                   </span>
                   <span className="text-xs">
                     {/* o chip já diz "pausa": aqui basta a figura */}
-                    {FIGURE_LABELS[step.duration].replace(/^pausa de /, "")}
+                    {FIGURE_LABELS[step.duration].replace(/^(pausa|colcheia) de /, "")}
                   </span>
                 </button>
                 <button
@@ -237,6 +280,10 @@ export function PhraseEditor() {
               </button>
             ))}
           </div>
+
+          <Button size="small" aria-pressed={tied} disabled={!canTie} onClick={toggleTie}>
+            Ligar à anterior
+          </Button>
 
           {/* Mover o passo selecionado (2.5b) */}
           <div className="flex gap-1">
@@ -307,7 +354,7 @@ export function PhraseEditor() {
             {playback.playing ? "Soando" : "Andamento"}
           </span>
           <span className="text-3xl font-bold">
-            {playback.playing ? (activeName ?? "—") : `${PHRASE_BPM} BPM`}
+            {playback.playing ? (activeName ?? "—") : `${PHRASE_BPM / pulseBeats(ts)} BPM`}
           </span>
         </p>
       </Deck>

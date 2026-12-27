@@ -6,6 +6,9 @@ import {
   metronomeClickTimes,
   patternDurationMs,
   patternToTex,
+  splitBeats,
+  splitIntoBars,
+  texBeat,
   type RhythmPattern,
 } from "./rhythm-engine";
 
@@ -127,5 +130,36 @@ describe("patternToTex", () => {
   it("renderiza pausa como 'r'", () => {
     const tex = patternToTex({ tempo: 60, events: [{ beats: 1, rest: true }] });
     expect(tex).toContain(":4 r");
+  });
+});
+describe("ligadura, 6/8 e tercina (etapa 8)", () => {
+  const T = 1 / 3;
+  const tied: RhythmPattern = { tempo: 60, events: [{ beats: 1 }, { beats: 1, tie: true }, { beats: 2 }] };
+
+  it("a nota ligada não pede toque e soma na anterior", () => {
+    expect(expectedTapTimes(tied)).toEqual([0, 2000]);
+    expect(dictationSchedule(tied, 4).noteDurationsMs).toEqual([2000, 2000]);
+    expect(patternToTex(tied)).toContain(":4 c3 :4 c3{t} :2 c3");
+  });
+
+  it("6/8: um clique por colcheia", () => {
+    const six = { tempo: 60, events: [{ beats: 1.5 }, { beats: 1.5 }], timeSignature: { count: 6, unit: 8 } };
+    expect(metronomeClickTimes(six)).toEqual([0, 500, 1000, 1500, 2000, 2500]);
+    expect(dictationSchedule(six, 6).noteTimesMs).toEqual([3000, 4500]);
+  });
+
+  it("doze tercinas fecham o compasso sem sobra", () => {
+    const events = Array.from({ length: 24 }, () => ({ beats: T }));
+    expect(splitIntoBars(events, { count: 4, unit: 4 }).map((b) => b.length)).toEqual([12, 12]);
+    expect(patternDurationMs({ tempo: 60, events })).toBe(8000);
+    expect(expectedTapTimes({ tempo: 60, events })[21]).toBe(7000);
+  });
+
+  it("figuras: pontuada, tercina e o que não tem figura", () => {
+    expect(texBeat(0.75, "c3")).toBe(":8 c3 {d}");
+    expect(texBeat(T, "r", ['txt "G"'])).toBe(':8 r {tu 3 txt "G"}');
+    expect(() => texBeat(2.5, "c3")).toThrow();
+    expect(splitBeats(2.5)).toEqual([2, 0.5]);
+    expect(splitBeats(5 * T)).toEqual([1.5, 1 / 6]);
   });
 });

@@ -29,7 +29,7 @@ describe("Início", () => {
     render(<Home />);
     const step = within(await nextStep());
     expect(step.getByRole("heading")).toHaveTextContent(`Nível 1: ${CURATED_LEVELS[0].name}`);
-    expect(step.getByText("0 de 8 níveis")).toBeInTheDocument();
+    expect(step.getByText("0 de 16 níveis")).toBeInTheDocument();
     expect(screen.getByText("0min")).toBeInTheDocument();
     expect(screen.getAllByText("sem prática")).toHaveLength(7);
 
@@ -48,7 +48,7 @@ describe("Início", () => {
     render(<Home />);
     const step = within(await nextStep());
     expect(step.getByText(/melhor até agora: 45%/)).toBeInTheDocument();
-    expect(step.getByText("1 de 8 níveis")).toBeInTheDocument();
+    expect(step.getByText("1 de 16 níveis")).toBeInTheDocument();
     expect(step.getByRole("button", { name: "Continuar" })).toBeInTheDocument();
 
     const suggestions = await screen.findByRole("region", { name: "Sugestões de prática" });

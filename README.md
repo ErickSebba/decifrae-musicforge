@@ -17,7 +17,7 @@ practice journal. The training logic lives in pure TypeScript modules covered by
 
 | Módulo | O que tem |
 |---|---|
-| **Leitura e Ritmo** | 4 modos (Livre, Tap com níveis e desbloqueio, Cronometrado, Ditado), gerador procedural de ritmo, clave de Fá e de Sol |
+| **Leitura e Ritmo** | 4 modos (Livre, Tap com níveis e desbloqueio, Cronometrado, Ditado), gerador procedural de ritmo (da semínima à tercina, com síncope e 6/8), notas por região do braço, clave de Fá e de Sol |
 | **Ouvido** | graus sobre a tônica sustentada, respondidos no braço; intervalos; acorde escondido em trechos das suas músicas; cada sessão começa pelo que você mais confunde |
 | **Teoria e Escalas** | escalas, modos, pentatônicas e blues na pauta e no braço com reprodução sincronizada; posições com digitação e sequências; campo harmônico com sétimas; 25 exercícios respondidos no braço; editor de frases (grade rítmica + braço → partitura → reprodução); 12 textos teóricos originais |
 | **Progresso** | progresso por exercício com gráfico e mapa de calor, revisão dos textos teóricos e trilha de livros; mapa de teoria com 31 tópicos ligados aos exercícios |

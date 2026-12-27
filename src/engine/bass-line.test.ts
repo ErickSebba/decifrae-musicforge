@@ -3,7 +3,8 @@ import * as alphaTab from "@coderline/alphatab";
 import { BASS_4_STRING } from "../config/instrument";
 import {
   barBeats, barCount, barsAt, changeFigure, isValidLines, linePosition, lineNotes, lineToTex,
-  fitBars, matchSections, moveStep, realignLines, removeStep, writeStep, type BassLine, type LineBar,
+  changePitch, figureFits, fitBars, fittingFigure, matchSections, moveStep, realignLines, removeStep, tiedTo,
+  toggleTie, writeStep, type BassLine, type LineBar,
 } from "./bass-line";
 import { parseChordSheet } from "./chord-sheet";
 import type { FigureId } from "./rhythm-generator";
@@ -98,7 +99,7 @@ describe("linha escrita em outro compasso", () => {
   const bars: LineBar[] = [[step("minima", 31), step("seminima", 38), step("seminima", 37)], [step("semibreve", 38)], []];
   it("cada compasso é cortado no fim, sem empurrar os outros", () => {
     const fitted = fitBars(bars, { count: 3, unit: 4 });
-    expect(fitted.map((b) => b.map((s) => s.figure))).toEqual([["minima", "seminima"], ["minima"], []]);
+    expect(fitted.map((b) => b.map((s) => s.figure))).toEqual([["minima", "seminima"], ["minima-pontuada"], []]);
     expect(fitBars(bars, { count: 6, unit: 8 })).toEqual(fitted);
   });
   it("no compasso em que foi escrita é a mesma lista", () => {
@@ -160,5 +161,55 @@ describe("partitura", () => {
       expect(load(lineToTex([], { ...base, key, chords: [] })).masterBars).toHaveLength(2);
     }
     expect(load(lineToTex([], { ...base, ts: SIX, key: null, chords: [] })).masterBars[0].timeSignatureDenominator).toBe(8);
+  });
+});
+
+describe("figuras rápidas e ligadura (etapa 8)", () => {
+  it("a tercina começa em um tempo e o grupo é fechado antes de outra figura", () => {
+    expect(figureFits("tercina", 4)).toBe(true);
+    expect(figureFits("tercina", 3.5)).toBe(false);
+    expect(figureFits("seminima", 4 - 1 / 3)).toBe(false);
+    expect(fittingFigure("seminima", 2 / 3)).toBe("tercina");
+    expect(fittingFigure("colcheia", 0.25)).toBe("semicolcheia");
+  });
+
+  it("doze tercinas enchem o compasso e passam para o seguinte", () => {
+    let state = { bars: [] as LineBar[], cursor: { bar: 0, step: 0 } };
+    for (let i = 0; i < 12; i++) state = writeStep(state.bars, state.cursor, "tercina", G, FOUR, 2)!;
+    expect(barBeats(state.bars[0])).toBe(4);
+    expect(state.cursor).toEqual({ bar: 1, step: 0 });
+  });
+
+  const long = toggleTie([[step("semibreve", 31, 0)]], { bar: 1, step: 0 }, "minima", FOUR, 2)!;
+  it("ligar escreve a continuação; a nota soa uma vez só, mais longa", () => {
+    expect(long.bars[1]).toEqual([{ ...step("minima", 31, 0), tie: true }]);
+    expect(lineNotes(long.bars, FOUR, 8)).toEqual([{ bar: 0, step: 0, beat: 0, beats: 6, midi: 31 }]);
+    expect(isValidLines([{ id: "a", section: 0, name: "", transpose: 0, bars: long.bars, active: true }], parseChordSheet("[A]\nG D"))).toBe(true);
+  });
+  it("trocar a altura leva as ligadas junto; mudar o que vem antes desfaz a ligadura", () => {
+    const moved = changePitch(long.bars, { bar: 0, step: 0 }, { midi: 33, string: 0 }, 2, FOUR)!;
+    expect(moved.bars.flat().map((s) => s.midi)).toEqual([33, 33]);
+    expect(tiedTo(moved.bars, { bar: 1, step: 0 }, FOUR)).toEqual({ bar: 0, step: 0 });
+    const shorter = changeFigure(long.bars, { bar: 0, step: 0 }, "minima", FOUR)!;
+    expect(lineNotes(shorter, FOUR, 8)).toHaveLength(2);
+  });
+  it("ligar de novo desfaz; nota diferente não liga", () => {
+    expect(toggleTie(long.bars, { bar: 1, step: 0 }, "minima", FOUR, 2)!.bars[1][0].tie).toBeUndefined();
+    expect(toggleTie([[step("minima", 31, 0), step("minima", 33, 0)]], { bar: 0, step: 1 }, "minima", FOUR, 1)).toBeNull();
+    expect(toggleTie([[step("pausa-seminima")]], { bar: 0, step: 1 }, "minima", FOUR, 1)).toBeNull();
+  });
+
+  it("o AlphaTab lê semicolcheia, tercina aberta e ligadura com o compasso exato", () => {
+    const bars = [
+      [step("colcheia-pontuada", 31, 0), step("semicolcheia", 31, 0), step("tercina", 31, 0)],
+      [step("semibreve", 31, 0)],
+      [{ ...step("semicolcheia", 31, 0), tie: true as const }],
+    ];
+    const importer = new alphaTab.importer.AlphaTexImporter();
+    const tex = lineToTex(bars, { ts: FOUR, count: 3, clef: "F", tempo: 80, key: "G", tuning: BASS_4_STRING, chords: [] });
+    importer.initFromString(tex, new alphaTab.Settings());
+    const read = importer.readScore().tracks[0].staves[0].bars.map((b) => b.voices[0].beats);
+    for (const beats of read) expect(beats.reduce((sum, b) => sum + b.playbackDuration, 0)).toBe(4 * 960);
+    expect(read[2][0].notes[0].isTieDestination).toBe(true);
   });
 });

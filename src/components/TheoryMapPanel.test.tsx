@@ -27,7 +27,7 @@ const details = (name: string) => within(screen.getByRole("region", { name }));
 describe("mapa de teoria", () => {
   it("começo: recomenda o primeiro tópico e abre os detalhes dele", async () => {
     await open();
-    expect(screen.getByText("0 de 31 praticados")).toBeInTheDocument();
+    expect(screen.getByText("0 de 33 praticados")).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Abrir tópico" }));
     const panel = details("Notas no braço");
     expect(panel.getByText(/Cada casa sobe um semitom/)).toBeInTheDocument();
@@ -47,15 +47,15 @@ describe("mapa de teoria", () => {
 
   it("estado à mão grava e desfaz", async () => {
     await open();
-    fireEvent.click(topic(/^Ligadura e síncope/));
-    expect(details("Ligadura e síncope").getByText(/Ainda sem exercício/)).toBeInTheDocument();
+    fireEvent.click(topic(/^Marcos e condução/));
+    expect(details("Marcos e condução").getByText(/Ainda sem exercício/)).toBeInTheDocument();
     const mark = async (name: string) => {
-      fireEvent.click(details("Ligadura e síncope").getByRole("button", { name }));
+      fireEvent.click(details("Marcos e condução").getByRole("button", { name }));
       await act(async () => {});
     };
     await mark("Dominado");
-    expect(await getTheoryMapProgress()).toMatchObject([{ nodeId: "sincope", status: "dominado" }]);
-    expect(screen.getByText("1 de 31 praticados")).toBeInTheDocument();
+    expect(await getTheoryMapProgress()).toMatchObject([{ nodeId: "marcos", status: "dominado" }]);
+    expect(screen.getByText("1 de 33 praticados")).toBeInTheDocument();
     await mark("Não iniciado");
     expect(await getTheoryMapProgress()).toEqual([]);
   });

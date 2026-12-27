@@ -170,3 +170,32 @@ describe("figura que o nível ensina", () => {
     }
   });
 });
+
+describe("níveis com grupos e com ligadura (etapa 8)", () => {
+  it.each(CURATED_LEVELS.filter((l) => l.cells))("$name: o grupo ensinado sempre aparece, no lugar dele", (level) => {
+    const taught = level.cells![0].map((f) => FIGURES[f]);
+    const size = taught.reduce((sum, f) => sum + f.beats, 0);
+    for (let seed = 1; seed <= 200; seed++) {
+      const pass = generateLevelPass({ ...level, structure: { type: "through", bars: 1 } }, mulberry32(seed));
+      let at = 0;
+      const found = pass.some((_, i) => {
+        const here =
+          Math.abs(at / size - Math.round(at / size)) < 1e-6 &&
+          taught.every((f, k) => pass[i + k]?.beats === f.beats && !!pass[i + k]?.rest === !!f.rest);
+        at += pass[i].beats;
+        return here;
+      });
+      expect(found).toBe(true);
+    }
+  });
+
+  it("ligadura: ao menos uma por trecho, só na primeira nota do compasso", () => {
+    const level = CURATED_LEVELS.find((l) => l.ties)!;
+    for (let seed = 1; seed <= 200; seed++) {
+      const bars = splitIntoBars(generateLevelPass(level, mulberry32(seed)), level.timeSignature);
+      expect(bars.some((bar) => bar[0].tie)).toBe(true);
+      expect(bars[0][0].tie).toBeUndefined();
+      expect(bars.every((bar) => bar.slice(1).every((ev) => !ev.tie))).toBe(true);
+    }
+  });
+});

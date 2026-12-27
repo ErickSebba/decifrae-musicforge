@@ -8,7 +8,7 @@
 
 import type { ChordSheet } from "./chord-sheet";
 import { noteToMidi, pitchClassOf } from "./note-utils";
-import { beatsPerBar, CLEF_TOKEN, texBeat, type Clef, type TimeSignature } from "./rhythm-engine";
+import { beatsPerBar, CLEF_TOKEN, snapBeats, texBeat, type Clef, type TimeSignature } from "./rhythm-engine";
 import { FIGURES, type FigureId } from "./rhythm-generator";
 import { relativeMajorOf } from "./theory-engine";
 import { fretPositionFor, type FretPosition } from "./theory-tex";
@@ -22,7 +22,7 @@ export interface LineStep {
   midi: number | null;
   /** Corda escolhida (0 = mais grave): a mesma nota existe em mais de um lugar. */
   string: number | null;
-  /** Continua a nota anterior (ligadura). Só na pauta do improviso; a linha escrita não usa. */
+  /** Continua a nota anterior (ligadura). Só vale se ela for igual e vier colada: ver `tiedTo`. */
   tie?: true;
 }
 
@@ -55,17 +55,28 @@ export interface LineNote extends LineCursor {
 
 export const stepBeats = (step: LineStep) => FIGURES[step.figure].beats;
 export const isRest = (figure: FigureId) => Boolean(FIGURES[figure].rest);
-export const barBeats = (bar: LineBar) => bar.reduce((sum, s) => sum + stepBeats(s), 0);
+export const barBeats = (bar: LineBar) => bar.reduce((sum, s) => snapBeats(sum + stepBeats(s)), 0);
 
 /** Compassos que a seção ocupa; seção que termina no meio de um compasso conta ele também. */
 export const barCount = (sectionBeats: number, ts: TimeSignature) =>
   Math.ceil(sectionBeats / beatsPerBar(ts));
 
+/**
+ * A figura cabe no espaço até o fim do compasso? A tercina começa em um tempo, e depois da
+ * primeira só outra tercina cabe, até o grupo fechar: meia tercina não tem como ser escrita.
+ */
+export function figureFits(figure: FigureId, room: number): boolean {
+  const { beats } = FIGURES[figure];
+  const onGrid = (n: number) => Number.isInteger(snapBeats(n));
+  const triplet = !onGrid(beats * 4);
+  return beats <= room && (triplet ? onGrid(room * 3) : onGrid(room * 4));
+}
+
 /** A figura pedida ou, se não couber, a maior do mesmo tipo que cabe. null = nenhuma. */
 export function fittingFigure(figure: FigureId, room: number): FigureId | null {
-  if (FIGURES[figure].beats <= room) return figure;
+  if (figureFits(figure, room)) return figure;
   const same = (Object.keys(FIGURES) as FigureId[])
-    .filter((f) => isRest(f) === isRest(figure) && FIGURES[f].beats <= room)
+    .filter((f) => isRest(f) === isRest(figure) && figureFits(f, room))
     .sort((a, b) => FIGURES[b].beats - FIGURES[a].beats);
   return same[0] ?? null;
 }
@@ -74,7 +85,68 @@ export function fittingFigure(figure: FigureId, room: number): FigureId | null {
 export function roomAt(bars: readonly LineBar[], at: LineCursor, ts: TimeSignature): number {
   const bar = bars[at.bar] ?? [];
   const own = bar[at.step] ? stepBeats(bar[at.step]) : 0;
-  return beatsPerBar(ts) - barBeats(bar) + own;
+  return snapBeats(beatsPerBar(ts) - barBeats(bar) + own);
+}
+
+/** O passo colado antes do cursor: no mesmo compasso ou no fim do anterior, se ele estiver cheio. */
+export function stepBefore(bars: readonly LineBar[], at: LineCursor, ts: TimeSignature): LineCursor | null {
+  if (at.step > 0) return { bar: at.bar, step: at.step - 1 };
+  const before = bars[at.bar - 1];
+  return before?.length && barBeats(before) >= beatsPerBar(ts) ? { bar: at.bar - 1, step: before.length - 1 } : null;
+}
+
+/** Posição da nota que este passo continua; null = ele é atacado. */
+export function tiedTo(bars: readonly LineBar[], at: LineCursor, ts: TimeSignature): LineCursor | null {
+  const step = bars[at.bar]?.[at.step];
+  const from = step?.tie && step.midi !== null ? stepBefore(bars, at, ts) : null;
+  return from && bars[from.bar][from.step].midi === step!.midi ? from : null;
+}
+
+/** Troca a altura do passo e das notas ligadas a ele. */
+function retune(
+  bars: readonly LineBar[],
+  at: LineCursor,
+  note: { midi: number; string: number },
+  ts: TimeSignature
+): LineBar[] {
+  let next = [...bars];
+  let to: LineCursor = at;
+  for (;;) {
+    const after: LineCursor =
+      to.step + 1 < bars[to.bar].length ? { bar: to.bar, step: to.step + 1 } : { bar: to.bar + 1, step: 0 };
+    const follows = tiedTo(bars, after, ts) !== null;
+    const { bar, step } = to;
+    next = withBar(next, bar, next[bar].map((s, i) => (i === step ? { ...s, midi: note.midi, string: note.string } : s)));
+    if (!follows) return next;
+    to = after;
+  }
+}
+
+/**
+ * Liga o passo do cursor à nota anterior, ou desfaz. Depois da última nota, escreve a continuação
+ * com a figura pedida. null = não há nota igual antes para continuar.
+ */
+export function toggleTie(
+  bars: readonly LineBar[],
+  at: LineCursor,
+  figure: FigureId,
+  ts: TimeSignature,
+  count: number
+): { bars: LineBar[]; cursor: LineCursor } | null {
+  const from = stepBefore(bars, at, ts);
+  const before = from && bars[from.bar][from.step];
+  if (!before || before.midi === null) return null;
+  const step = bars[at.bar]?.[at.step];
+  if (step) {
+    if (step.midi !== before.midi) return null;
+    const { tie, ...rest } = step;
+    const changed: LineStep = tie ? rest : { ...rest, tie: true };
+    return { bars: withBar(bars, at.bar, bars[at.bar].map((s, i) => (i === at.step ? changed : s))), cursor: at };
+  }
+  const written = writeStep(bars, at, figure, { midi: before.midi, string: before.string ?? 0 }, ts, count);
+  if (!written) return null;
+  const bar = written.bars[at.bar].map((s, i): LineStep => (i === at.step ? { ...s, tie: true } : s));
+  return { ...written, bars: withBar(written.bars, at.bar, bar) };
 }
 
 const withBar = (bars: readonly LineBar[], index: number, bar: LineBar): LineBar[] => {
@@ -105,9 +177,11 @@ export function writeStep(
   const fit = fittingFigure(figure, roomAt(bars, at, ts));
   if (!fit || isRest(fit) !== (note === null)) return null;
   const step: LineStep = { figure: fit, midi: note?.midi ?? null, string: note?.string ?? null };
-  const bar = [...(bars[at.bar] ?? [])];
+  const own = bars[at.bar]?.[at.step];
+  const base = own && own.midi !== null && note ? retune(bars, at, note, ts) : bars;
+  const bar = [...(base[at.bar] ?? [])];
   bar[at.step] = step;
-  const next = withBar(bars, at.bar, bar);
+  const next = withBar(base, at.bar, bar);
   return { bars: next, cursor: advance(next, at, count, ts) };
 }
 
@@ -139,32 +213,41 @@ export function changeFigure(
 ): LineBar[] | null {
   const step = bars[at.bar]?.[at.step];
   if (!step || isRest(figure) !== isRest(step.figure)) return null;
-  if (FIGURES[figure].beats > roomAt(bars, at, ts)) return null;
+  if (!figureFits(figure, roomAt(bars, at, ts))) return null;
   return withBar(bars, at.bar, bars[at.bar].map((s, i) => (i === at.step ? { ...s, figure } : s)));
 }
 
-/** Próxima nota a partir do cursor (sem contar pausas); null = não há. */
-export function nextNote(bars: readonly LineBar[], from: LineCursor, count: number): LineCursor | null {
+/** Próxima nota atacada a partir do cursor; null = não há. */
+export function nextNote(
+  bars: readonly LineBar[],
+  from: LineCursor,
+  count: number,
+  ts: TimeSignature
+): LineCursor | null {
   for (let bar = from.bar; bar < count; bar++) {
     const steps = bars[bar] ?? [];
     for (let step = bar === from.bar ? from.step : 0; step < steps.length; step++) {
-      if (steps[step].midi !== null) return { bar, step };
+      if (steps[step].midi !== null && !tiedTo(bars, { bar, step }, ts)) return { bar, step };
     }
   }
   return null;
 }
 
-/** Troca só a altura, com o ritmo travado, e vai para a nota seguinte. null = acabaram as notas. */
+/**
+ * Troca só a altura (e a das ligadas a ela), com o ritmo travado, e vai para a nota seguinte.
+ * null = acabaram as notas.
+ */
 export function changePitch(
   bars: readonly LineBar[],
   at: LineCursor,
   note: { midi: number; string: number },
-  count: number
+  count: number,
+  ts: TimeSignature
 ): { bars: LineBar[]; cursor: LineCursor } | null {
-  const to = nextNote(bars, at, count);
+  const to = nextNote(bars, at, count, ts);
   if (!to) return null;
-  const next = withBar(bars, to.bar, bars[to.bar].map((s, i) => (i === to.step ? { ...s, ...note } : s)));
-  return { bars: next, cursor: nextNote(next, { bar: to.bar, step: to.step + 1 }, count) ?? to };
+  const next = retune(bars, to, note, ts);
+  return { bars: next, cursor: nextNote(next, { bar: to.bar, step: to.step + 1 }, count, ts) ?? to };
 }
 
 export const removeStep = (bars: readonly LineBar[], at: LineCursor): LineBar[] =>
@@ -189,7 +272,7 @@ export function fitBars(bars: LineBar[], ts: TimeSignature): LineBar[] {
   return bars.map((bar) => {
     const kept: LineBar = [];
     for (const step of bar) {
-      const figure = fittingFigure(step.figure, barLen - barBeats(kept));
+      const figure = fittingFigure(step.figure, snapBeats(barLen - barBeats(kept)));
       if (figure) kept.push({ ...step, figure });
       if (figure !== step.figure) break;
     }
@@ -199,7 +282,7 @@ export function fitBars(bars: LineBar[], ts: TimeSignature): LineBar[] {
 
 export const isEmptyLine = (bars: readonly LineBar[]) => bars.every((b) => b.length === 0);
 
-/** Notas com o tempo de cada uma. O que passar do fim da seção não soa. */
+/** Notas atacadas, com o tempo de cada uma já somado ao das ligadas. O que passar do fim não soa. */
 export function lineNotes(bars: readonly LineBar[], ts: TimeSignature, sectionBeats: number): LineNote[] {
   const notes: LineNote[] = [];
   bars.forEach((bar, b) => {
@@ -207,9 +290,12 @@ export function lineNotes(bars: readonly LineBar[], ts: TimeSignature, sectionBe
     bar.forEach((step, s) => {
       const beats = stepBeats(step);
       if (step.midi !== null && beat < sectionBeats) {
-        notes.push({ bar: b, step: s, beat, beats: Math.min(beats, sectionBeats - beat), midi: step.midi });
+        const heard = Math.min(beats, sectionBeats - beat);
+        const last = notes[notes.length - 1];
+        if (tiedTo(bars, { bar: b, step: s }, ts)) last.beats = snapBeats(last.beats + heard);
+        else notes.push({ bar: b, step: s, beat, beats: heard, midi: step.midi });
       }
-      beat += beats;
+      beat = snapBeats(beat + beats);
     });
   });
   return notes;
@@ -331,6 +417,7 @@ export function realignLines(lines: BassLine[], before: ChordSheet, after: Chord
 export function isValidLines(value: unknown, sheet: ChordSheet): value is BassLine[] {
   const validStep = (s: LineStep) =>
     s.figure in FIGURES &&
+    (s.tie === undefined || s.tie === true) &&
     (isRest(s.figure) ? s.midi === null : Number.isInteger(s.midi) && s.midi! >= 0 && s.midi! <= 127);
   return (
     Array.isArray(value) &&
@@ -349,14 +436,20 @@ export function isValidLines(value: unknown, sheet: ChordSheet): value is BassLi
 // Partitura e tablatura
 // ---------------------------------------------------------------------------
 
-/** Pausas que completam o compasso, da menor para a maior. */
+/** Pausas que completam o compasso: fecham a tercina aberta e vão da menor para a maior. */
 function fillingRests(beats: number): number[] {
+  const triplets: number[] = [];
+  let left = snapBeats(beats);
+  while (left > 0 && !Number.isInteger(left * 4)) {
+    const size = left >= 1 / 3 ? 1 / 3 : 1 / 12;
+    triplets.push(size);
+    left = snapBeats(left - size);
+  }
   const rests: number[] = [];
-  let left = beats;
-  for (const size of [4, 2, 1, 0.5]) {
+  for (const size of [4, 2, 1, 0.5, 0.25]) {
     for (; left >= size; left -= size) rests.unshift(size);
   }
-  return rests;
+  return [...triplets, ...rests];
 }
 
 const SIGNATURES = ["C", "Db", "D", "Eb", "E", "F", "F#", "G", "Ab", "A", "Bb", "B"];
@@ -399,14 +492,14 @@ export function lineToTex(
   const body = Array.from({ length: count }, (_, b) => {
     const bar = bars[b] ?? [];
     let end = b * barLen;
-    const tokens = bar.map((step) => {
+    const tokens = bar.map((step, s) => {
       const at = step.midi === null ? null : linePosition(step.midi, step.string, tuning);
       const beats = stepBeats(step);
-      const pitch = at ? `${step.tie ? "-" : at.fret}.${tuning.length - at.stringIndex}` : "r";
-      return { beats, content: pitch, end: (end += beats) };
+      const pitch = at ? `${tiedTo(bars, { bar: b, step: s }, ts) ? "-" : at.fret}.${tuning.length - at.stringIndex}` : "r";
+      return { beats, content: pitch, end: (end = snapBeats(end + beats)) };
     });
     for (const beats of fillingRests(barLen - barBeats(bar))) {
-      tokens.push({ beats, content: "r", end: (end += beats) });
+      tokens.push({ beats, content: "r", end: (end = snapBeats(end + beats)) });
     }
     return tokens
       .map(({ beats, content, end }) => {
@@ -444,7 +537,7 @@ export function rootLine(
       const figure =
         support === null
           ? fittingFigure("pausa-seminima", room)
-          : (notes.find((f) => FIGURES[f].beats <= room) ?? null);
+          : (notes.find((f) => figureFits(f, room)) ?? null);
       if (!figure) break;
       bars[bar].push({
         figure,

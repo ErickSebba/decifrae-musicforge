@@ -35,12 +35,14 @@ export function staffDisplay(scale: number) {
 
 /**
  * O AlphaTab escreve sozinho uma dinâmica ("f") e o nome da afinação em inglês. Nenhum dos
- * dois faz parte do exercício, e o "f" parece instrução para o aluno: ficam ocultos.
+ * dois faz parte do exercício, e o "f" parece instrução para o aluno: ficam ocultos. O andamento
+ * também: a pauta conta sempre semínimas, e em 6/8 desmentiria o BPM que a tela já mostra.
  */
 export function staffNotation() {
   return {
-    elements: new Map<"EffectDynamics" | "GuitarTuning", boolean>([
+    elements: new Map<"EffectDynamics" | "EffectTempo" | "GuitarTuning", boolean>([
       ["EffectDynamics", false],
+      ["EffectTempo", false],
       ["GuitarTuning", false],
     ]),
   };

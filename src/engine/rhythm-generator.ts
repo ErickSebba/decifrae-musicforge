@@ -1,11 +1,11 @@
-import { beatsPerBar, type RhythmEvent, type TimeSignature } from "./rhythm-engine";
+import { beatsPerBar, snapBeats, splitIntoBars, type RhythmEvent, type TimeSignature } from "./rhythm-engine";
 import type { TapLevel } from "./levels";
 
 /**
  * Gerador de ritmo (3c-1): produz um padrão NOVO a cada tentativa a partir do perfil do
  * nível (vocabulário + fórmula + estrutura). Puro e determinístico via RNG injetável —
- * mesmo padrão do pickRandomNote da 1.4. Escopo: compassos simples (4/4, 3/4); compostos
- * (6/8) ficam pra 3c-2.
+ * mesmo padrão do pickRandomNote da 1.4. Dois jeitos de encher o compasso: figura a figura ou,
+ * nos níveis com `cells`, por grupos prontos (síncope, 6/8, semicolcheias e tercinas).
  */
 
 /** Catálogo de figuras. `beats` em semínimas (mesma unidade do RhythmEvent). */
@@ -15,8 +15,14 @@ const FIGURE_DEFS = {
   semibreve: { beats: 4 },
   colcheia: { beats: 0.5 },
   "seminima-pontuada": { beats: 1.5 },
+  "minima-pontuada": { beats: 3 },
+  "colcheia-pontuada": { beats: 0.75 },
+  semicolcheia: { beats: 0.25 },
+  tercina: { beats: 1 / 3 },
   "pausa-seminima": { beats: 1, rest: true },
   "pausa-colcheia": { beats: 0.5, rest: true },
+  "pausa-semicolcheia": { beats: 0.25, rest: true },
+  "pausa-tercina": { beats: 1 / 3, rest: true },
 } as const satisfies Record<string, RhythmEvent>;
 
 export type FigureId = keyof typeof FIGURE_DEFS;
@@ -31,9 +37,20 @@ export const FIGURE_LABELS: Record<FigureId, string> = {
   semibreve: "semibreve",
   colcheia: "colcheia",
   "seminima-pontuada": "semínima pontuada",
+  "minima-pontuada": "mínima pontuada",
+  "colcheia-pontuada": "colcheia pontuada",
+  semicolcheia: "semicolcheia",
+  tercina: "colcheia de tercina",
   "pausa-seminima": "pausa de semínima",
   "pausa-colcheia": "pausa de colcheia",
+  "pausa-semicolcheia": "pausa de semicolcheia",
+  "pausa-tercina": "pausa de tercina",
 };
+
+/** Grupo de figuras que entra inteiro, sempre a partir de um múltiplo da própria duração. */
+export type RhythmCell = readonly FigureId[];
+
+const cellBeats = (cell: RhythmCell) => cell.reduce((sum, f) => snapBeats(sum + FIGURES[f].beats), 0);
 
 /** Fonte de aleatoriedade injetável: retorna [0, 1). */
 export type Rng = () => number;
@@ -50,6 +67,8 @@ export type Rng = () => number;
  * claro (vocabulário incapaz de fechar a fórmula), em vez de loop infinito.
  */
 const MAX_BAR_ATTEMPTS = 12;
+/** Sorteios até o trecho trazer o que o nível ensina. */
+const MAX_FOCUS_ATTEMPTS = 60;
 
 function pickFrom<T>(items: T[], rng: Rng): T {
   return items[Math.floor(rng() * items.length)];
@@ -86,6 +105,29 @@ function tryFillBar(figures: FigureId[], barLen: number, rng: Rng): RhythmEvent[
   return bar;
 }
 
+/** Uma tentativa de encher o compasso com grupos; null se nenhum couber no resto. */
+function tryFillCells(cells: readonly RhythmCell[], barLen: number, rng: Rng): RhythmEvent[] | null {
+  const bar: RhythmEvent[] = [];
+  for (let at = 0; at < barLen; ) {
+    const fitting = cells.filter((c) => at + cellBeats(c) <= barLen && at % cellBeats(c) === 0);
+    if (fitting.length === 0) return null;
+    const cell = pickFrom(fitting, rng);
+    bar.push(...cell.map((f) => ({ ...FIGURES[f] })));
+    at += cellBeats(cell);
+  }
+  return bar;
+}
+
+/** O grupo aparece no compasso, no lugar em que ele pode entrar? */
+function hasCell(bar: RhythmEvent[], cell: RhythmCell): boolean {
+  let at = 0;
+  return bar.some((ev, i) => {
+    const here = at % cellBeats(cell) === 0 && sameBar(bar.slice(i, i + cell.length), cell.map((f) => FIGURES[f]));
+    at = snapBeats(at + ev.beats);
+    return here;
+  });
+}
+
 /**
  * Gera UM compasso que fecha exatamente a fórmula, com as regras R1/R2. `previousBar`
  * habilita a R2. Lança se o vocabulário não tiver figura de nota ou não fechar a fórmula.
@@ -94,7 +136,8 @@ export function generateBar(
   vocabulary: FigureId[],
   ts: TimeSignature,
   rng: Rng = Math.random,
-  previousBar?: RhythmEvent[]
+  previousBar?: RhythmEvent[],
+  cells?: readonly RhythmCell[]
 ): RhythmEvent[] {
   const barLen = beatsPerBar(ts);
   const noteFigures = vocabulary.filter((f) => !FIGURES[f].rest);
@@ -102,11 +145,16 @@ export function generateBar(
     throw new Error(`Vocabulário sem figura de nota: [${vocabulary.join(", ")}]`);
   }
 
+  const fill = (figures: FigureId[]) =>
+    cells
+      ? tryFillCells(cells.filter((c) => c.every((f) => figures.includes(f))), barLen, rng)
+      : tryFillBar(figures, barLen, rng);
+
   let deadEnds = 0;
   let repeatedButValid: RhythmEvent[] | null = null; // reprovado só na R2
 
   for (let attempt = 0; attempt < MAX_BAR_ATTEMPTS; attempt++) {
-    const bar = tryFillBar(vocabulary, barLen, rng);
+    const bar = fill(vocabulary);
     if (bar === null) {
       deadEnds++;
       continue;
@@ -128,7 +176,7 @@ export function generateBar(
   if (repeatedButValid) return repeatedButValid; // R2 relaxa: melhor repetir que travar
 
   // R1 esgotou os sorteios (RNG viciado em pausas): fecha só com notas.
-  const fallback = tryFillBar(noteFigures, barLen, rng);
+  const fallback = fill(noteFigures);
   if (fallback === null) {
     throw new Error(
       `Não foi possível fechar um compasso de ${barLen} batida(s) só com as figuras de ` +
@@ -144,19 +192,34 @@ export function generateBar(
  * de ler, como no comportamento dos níveis curados.
  */
 export function generateLevelPass(level: TapLevel, rng: Rng = Math.random): RhythmEvent[] {
+  const { focus, cells, timeSignature: ts } = level;
+  const teaches = (pass: RhythmEvent[]) =>
+    cells
+      ? splitIntoBars(pass, ts).some((bar) => hasCell(bar, cells[0]))
+      : !focus || pass.some((ev) => ev.beats === FIGURES[focus].beats && !!ev.rest === !!FIGURES[focus].rest);
   let pass = drawPass(level, rng);
-  if (!level.focus) return pass;
-  const { beats, rest } = FIGURES[level.focus];
-  const taught = (ev: RhythmEvent) => ev.beats === beats && !!ev.rest === !!rest;
-  for (let i = 0; i < MAX_BAR_ATTEMPTS && !pass.some(taught); i++) pass = drawPass(level, rng);
-  return pass;
+  for (let i = 0; i < MAX_FOCUS_ATTEMPTS && !teaches(pass); i++) pass = drawPass(level, rng);
+  return level.ties ? tieBars(pass, ts, rng) : pass;
+}
+
+/** Liga compassos vizinhos: a última nota de um continua na primeira do outro. Sempre ao menos uma. */
+function tieBars(pass: RhythmEvent[], ts: TimeSignature, rng: Rng): RhythmEvent[] {
+  const bars = splitIntoBars(pass, ts);
+  const able = bars.flatMap((bar, i) => {
+    const before = bars[i - 1];
+    return before && !bar[0].rest && !before[before.length - 1].rest ? [i] : [];
+  });
+  const always = pickFrom(able, rng);
+  return bars.flatMap((bar, i) =>
+    able.includes(i) && (i === always || rng() < 0.5) ? [{ ...bar[0], tie: true }, ...bar.slice(1)] : bar
+  );
 }
 
 function drawPass(level: TapLevel, rng: Rng): RhythmEvent[] {
   const events: RhythmEvent[] = [];
   let previous: RhythmEvent[] | undefined;
   for (let i = 0; i < level.structure.bars; i++) {
-    const bar = generateBar(level.vocabulary, level.timeSignature, rng, previous);
+    const bar = generateBar(level.vocabulary, level.timeSignature, rng, previous, level.cells);
     events.push(...bar);
     previous = bar;
   }

@@ -7,7 +7,7 @@
 import type { LineNote } from "./bass-line";
 import type { Chord } from "./chord";
 import { pitchClassOf } from "./note-utils";
-import { beatsPerBar, type TimeSignature } from "./rhythm-engine";
+import { beatsPerBar, pulseBeats, type TimeSignature } from "./rhythm-engine";
 import type { ChartSection } from "./song-chart";
 
 export type BackingEvent =
@@ -101,7 +101,7 @@ export function buildBacking(
 
 /** Segundos por semínima. Em 6/8 o BPM conta a semínima pontuada, que é o pulso. */
 export const secondsPerBeat = (bpm: number, ts: TimeSignature) =>
-  60 / bpm / (ts.unit === 8 ? 1.5 : 1);
+  60 / bpm / pulseBeats(ts);
 
 /** Cliques da contagem: um compasso, na unidade da fórmula (6/8 conta seis). */
 export const countInBeats = (ts: TimeSignature) =>

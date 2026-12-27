@@ -18,10 +18,14 @@ quando ele responder. Marque o item ao conferir.
 - [ ] **Improviso:** a nota sai na hora em que você aperta, ou parece atrasada?
 - [ ] **Improviso:** dá para tocar bem pelo teclado do computador, ou o mouse no braço é melhor?
 - [ ] **Cerco:** as duas colcheias antes da troca soam bem nas suas músicas?
+- [ ] **Tap:** nas semicolcheias e na tercina, o acerto parece justo? A margem é a mesma das outras figuras.
+- [ ] **6/8:** os cliques fracos entre os dois pulsos ajudam ou atrapalham?
 
 ## Gosto
+- [ ] **Leitura:** responder no braço vale em qualquer lugar com aquela altura. Prefere que só valha na região escolhida?
+- [ ] **Níveis do Tap:** a ordem nova (ligadura, síncope, 6/8, semicolcheias, tercina) está boa?
 - [ ] **Sessão guiada:** 4 blocos de 5 minutos servem? A ordem (braço, ritmo, ouvido, música) está boa?
-- [ ] **Mapa:** os textos curtos estão claros? Os 26 novos esperam sua revisão na Central de Conteúdo.
+- [ ] **Mapa:** os textos curtos estão claros? Os 28 novos esperam sua revisão na Central de Conteúdo.
 - [ ] **Exercícios no braço:** o número de perguntas (5 a 10) está bom?
 - [ ] **Ouvido:** 20 perguntas é um bom tamanho? A tônica deve mudar mais ou menos vezes?
 - [ ] **Linha:** escrever clicando no braço é rápido o bastante?
@@ -38,7 +42,10 @@ quando ele responder. Marque o item ao conferir.
 | Fechar o app com música não salva deve perguntar antes? | Não pergunta: o que não foi salvo se perde |
 | Sair do Ouvido ou de um exercício no braço no meio deve perguntar antes? | Não pergunta: a rodada se perde, mas as confusões do Ouvido ficam |
 | Voltar a uma música aberta deve abrir no modo em que você estava? | Não: abre em Conferir |
-| As músicas usam muito 6/8? | A base toca 6/8; a leitura fica na etapa 8 |
+| As músicas usam muito 6/8? | A base toca 6/8, e o Tap tem um nível de 6/8 |
+| F# e Gb valem como a mesma resposta na leitura? | Não: vale o nome escrito, e o retorno avisa que o som é o mesmo |
+| Rodada do Cronometrado em uma corda só entra no Progresso? | Não: são poucas notas para comparar |
+| O nível de 6/8 deve abrir antes, sem passar por ligadura e síncope? | Não no Tap; no Ditado todos já abrem |
 | Quando um tópico vira "Dominado"? | 90% em todos os exercícios dele e 3 tentativas em cada um |
 | O app deve sugerir quanto subir o BPM? | Sim: 4 BPM para cima ou para baixo, conforme a última nota |
 | A sessão guiada deve trocar de bloco sozinha? | Não: só avisa que o tempo acabou |

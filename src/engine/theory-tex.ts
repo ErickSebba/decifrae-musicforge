@@ -11,7 +11,16 @@
  * "expandir primeiro, derivar depois", como no restante do sistema rítmico.
  */
 
-import { CLEF_TOKEN, msPerBeat, texBeat, type Clef } from "./rhythm-engine";
+import {
+  beatsPerBar,
+  CLEF_TOKEN,
+  msPerBeat,
+  snapBeats,
+  splitBeats,
+  texBeat,
+  type Clef,
+  type TimeSignature,
+} from "./rhythm-engine";
 import { FIGURES, type FigureId } from "./rhythm-generator";
 import { spell, spelledName, spelledPitchClass } from "./theory-engine";
 import { midiToNoteName, noteToMidi, parseNote, pitchClassName } from "./note-utils";
@@ -162,12 +171,55 @@ export interface PhraseStep {
    * Ausente → digitação automática como fallback.
    */
   position?: FretPosition;
+  /** Continua o passo anterior (ligadura); só vale se ele tiver a mesma nota. */
+  tie?: true;
+}
+
+/** O passo continua o anterior em vez de ser atacado? */
+export function isTied(steps: readonly PhraseStep[], index: number): boolean {
+  const step = steps[index];
+  const before = steps[index - 1];
+  return !!step?.tie && !!before && !isSilentStep(step) && !isSilentStep(before) && step.note === before.note;
 }
 
 /** Passo que não soa: pausa explícita OU passo de nota ainda sem nota escolhida. */
 function isSilentStep(step: PhraseStep): boolean {
   return Boolean(FIGURES[step.duration].rest) || step.note === null;
 }
+
+/**
+ * Passos da frase em alphaTex, com as barras da fórmula. O que passa da barra sai em duas figuras
+ * ligadas (pausa, em duas pausas). `write` devolve o conteúdo do passo; null = silêncio.
+ */
+function phraseBody(
+  steps: PhraseStep[],
+  ts: TimeSignature | undefined,
+  write: (step: PhraseStep, tied: boolean) => string | null
+): string {
+  const barLen = ts ? beatsPerBar(ts) : Infinity;
+  const tokens: string[] = [];
+  let at = 0; // dentro do compasso
+  steps.forEach((step, i) => {
+    let left = FIGURES[step.duration].beats;
+    let tied = isTied(steps, i);
+    while (left > 0) {
+      if (at === barLen) {
+        tokens.push("|");
+        at = 0;
+      }
+      const piece = Math.min(left, snapBeats(barLen - at));
+      for (const beats of splitBeats(piece)) {
+        tokens.push(texBeat(beats, (isSilentStep(step) ? null : write(step, tied)) ?? "r"));
+        tied = true;
+      }
+      at = snapBeats(at + piece);
+      left = snapBeats(left - piece);
+    }
+  });
+  return tokens.join(" ");
+}
+
+const signature = (ts?: TimeSignature) => (ts ? `\\ts ${ts.count} ${ts.unit}\n` : "");
 
 /**
  * alphaTex da frase. `\tempo` SEMPRE presente (esta pauta é tocada com cursor —
@@ -177,16 +229,14 @@ function isSilentStep(step: PhraseStep): boolean {
  * (difere do throw do scaleToTex de propósito: frase em construção é estado normal;
  * a UI nem monta a pauta nesse caso).
  */
-export function phraseToTex(steps: PhraseStep[], clef: Clef, tempo: number): string {
+export function phraseToTex(steps: PhraseStep[], clef: Clef, tempo: number, ts?: TimeSignature): string {
   const clefShift = clef === "G" ? 1 : 0;
-  const tokens = steps.map((step) => {
-    const { beats } = FIGURES[step.duration];
-    if (isSilentStep(step)) return texBeat(beats, "r");
+  const body = phraseBody(steps, ts, (step, tied) => {
     const name = pitchClassName(step.note!).toLowerCase();
     const writtenOctave = parseNote(step.note!).octave + 1 + clefShift;
-    return texBeat(beats, `${name}${writtenOctave}`);
+    return `${name}${writtenOctave}${tied ? "{t}" : ""}`;
   });
-  return `\\tempo ${tempo}\n\\clef ${CLEF_TOKEN[clef]}\n.\n${tokens.join(" ")}`;
+  return `\\tempo ${tempo}\n${signature(ts)}\\clef ${CLEF_TOKEN[clef]}\n.\n${body}`;
 }
 
 /**
@@ -232,13 +282,13 @@ export function fretPositionFor(soundingMidi: number, tuning: string[]): FretPos
 }
 
 /** Header comum dos tex fretted: tempo + afinação (aguda→grave) + transposição de escrita + clave. */
-function frettedHeader(clef: Clef, tempo: number, tuning: string[]): string {
+function frettedHeader(clef: Clef, tempo: number, tuning: string[], ts?: TimeSignature): string {
   const tuningTokens = [...tuning]
     .reverse()
     .map((n) => n.toLowerCase())
     .join(" ");
   const displayTranspose = clef === "G" ? 24 : 12;
-  return `\\tempo ${tempo}\n\\tuning ${tuningTokens}\n\\displaytranspose ${displayTranspose}\n\\clef ${CLEF_TOKEN[clef]}\n.\n`;
+  return `\\tempo ${tempo}\n\\tuning ${tuningTokens}\n\\displaytranspose ${displayTranspose}\n${signature(ts)}\\clef ${CLEF_TOKEN[clef]}\n.\n`;
 }
 
 /** Token fretted: alphaTex conta cordas da mais aguda (1) pra mais grave. */
@@ -278,25 +328,31 @@ export function phraseToFrettedTex(
   steps: PhraseStep[],
   clef: Clef,
   tempo: number,
-  tuning: string[]
+  tuning: string[],
+  ts?: TimeSignature
 ): string {
-  const tokens = steps.map((step) => {
-    const { beats } = FIGURES[step.duration];
-    if (isSilentStep(step)) return texBeat(beats, "r");
-    const position = step.position ?? fretPositionFor(noteToMidi(step.note!), tuning);
-    if (!position) return texBeat(beats, "r"); // inalcançável no instrumento: silencioso, defensivo
-    return frettedToken(position, beats, tuning.length);
+  const place = (step: PhraseStep) => step.position ?? fretPositionFor(noteToMidi(step.note!), tuning);
+  let last: FretPosition | null = null;
+  const body = phraseBody(steps, ts, (step, tied) => {
+    // Ligada fica na casa em que a nota começou, mesmo que o passo tenha outra posição.
+    const position: FretPosition | null = tied && last ? last : place(step);
+    last = position;
+    if (!position) return null; // inalcançável no instrumento: silencioso, defensivo
+    return `${tied ? "-" : position.fret}.${tuning.length - position.stringIndex}`;
   });
-  return frettedHeader(clef, tempo, tuning) + tokens.join(" ");
+  return frettedHeader(clef, tempo, tuning, ts) + body;
 }
 
 export function phrasePlaybackSchedule(steps: PhraseStep[], bpm: number): ScalePlaybackSchedule {
   const mpb = msPerBeat(bpm);
   const notes: ScheduledScaleNote[] = [];
-  let t = 0;
-  for (const step of steps) {
+  let beat = 0;
+  steps.forEach((step, i) => {
+    const t = beat * mpb;
     const durationMs = FIGURES[step.duration].beats * mpb;
-    if (!isSilentStep(step)) {
+    if (isTied(steps, i)) {
+      notes[notes.length - 1].durationMs += durationMs;
+    } else if (!isSilentStep(step)) {
       notes.push({
         name: pitchClassName(step.note!),
         writtenOctave: parseNote(step.note!).octave + 1,
@@ -304,7 +360,7 @@ export function phrasePlaybackSchedule(steps: PhraseStep[], bpm: number): ScaleP
         durationMs,
       });
     }
-    t += durationMs;
-  }
-  return { notes, totalMs: t };
+    beat = snapBeats(beat + FIGURES[step.duration].beats);
+  });
+  return { notes, totalMs: beat * mpb };
 }

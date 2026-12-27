@@ -3,6 +3,8 @@ import { audioContextTime, playClick } from "../engine/audio-engine";
 import {
   DEFAULT_WINDOWS,
   classifyTap,
+  clickBeats,
+  isStrongClick,
   metronomeClickTimes,
   msPerBeat,
   type RhythmPattern,
@@ -30,7 +32,7 @@ export interface TapRunStartArgs {
   /** Alvos (ms) já expandidos — expectedTapTimes do padrão. */
   targets: number[];
   durationMs: number;
-  /** Cliques de count-in (1 compasso na fórmula do nível). */
+  /** Cliques de count-in (1 compasso, na unidade da fórmula). */
   countInBeats: number;
   metronome: boolean;
 }
@@ -94,21 +96,22 @@ export function useTapRun(callbacks: TapRunCallbacks = {}) {
     targetsRef.current = args.targets;
     durationMsRef.current = args.durationMs;
 
-    const mpb = msPerBeat(args.pattern.tempo);
+    const { timeSignature: ts } = args.pattern;
+    const clickMs = msPerBeat(args.pattern.tempo) * clickBeats(ts);
     const countInStart = audioContextTime() + LEAD_SEC;
-    const t0 = countInStart + (args.countInBeats * mpb) / 1000;
+    const t0 = countInStart + (args.countInBeats * clickMs) / 1000;
     t0Ref.current = t0;
 
     // Count-in: sempre audível (independe do toggle do metrônomo).
     scheduledRef.current = [];
     for (let i = 0; i < args.countInBeats; i++) {
-      scheduledRef.current.push(playClick(countInStart + (i * mpb) / 1000));
+      scheduledRef.current.push(playClick(countInStart + (i * clickMs) / 1000, isStrongClick(i, ts)));
     }
     // Pulso do exercício: só se o metrônomo estiver ligado.
     if (args.metronome) {
-      for (const ct of metronomeClickTimes(args.pattern)) {
-        scheduledRef.current.push(playClick(t0 + ct / 1000));
-      }
+      metronomeClickTimes(args.pattern).forEach((ct, i) => {
+        scheduledRef.current.push(playClick(t0 + ct / 1000, isStrongClick(i, ts)));
+      });
     }
 
     setPhase("countin");

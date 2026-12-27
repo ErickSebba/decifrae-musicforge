@@ -16,7 +16,7 @@ beforeEach(() => {
   });
   audio = installFakeAudio();
   vi.spyOn(Math, "random").mockReturnValue(0); // sorteia sempre a 1ª nota do pool: E2
-  useAppStore.setState({ clef: "F" });
+  useAppStore.setState(useAppStore.getInitialState(), true);
 });
 afterEach(() => {
   uninstallFakeAudio();
@@ -84,6 +84,25 @@ describe("rodada de 10 notas", () => {
     answer("E");
     expect(audio.tones()).toHaveLength(1);
     expect(audio.tones()[0].frequency).toBeCloseTo(41.203, 3);
+  });
+
+  it("em uma corda só, a rodada não vai para o Progresso", () => {
+    render(<TimedNoteMode />);
+    fireEvent.change(screen.getByRole("combobox", { name: "Corda" }), { target: { value: "0" } });
+    expect(screen.getByText(/não entra no Progresso/)).toBeInTheDocument();
+    press("Iniciar");
+    for (let i = 0; i < 10; i++) answer("E");
+    expect(screen.getByText(/100% de acerto/)).toBeInTheDocument();
+    expect(saveExerciseResult).not.toHaveBeenCalled();
+  });
+
+  it("no braço, a casa certa vale e só ela soa", () => {
+    render(<TimedNoteMode />);
+    fireEvent.change(screen.getByRole("combobox", { name: "Responder" }), { target: { value: "fret" } });
+    press("Iniciar");
+    press("E1 traste 0");
+    expect(screen.getByText("Certo!")).toBeInTheDocument();
+    expect(audio.tones()).toHaveLength(1);
   });
 
   it("depois de respondida, a nota não aceita outra resposta", () => {

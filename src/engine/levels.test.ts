@@ -8,6 +8,7 @@ import {
   levelToTex,
   type ProgressRecord,
 } from "./levels";
+import { FIGURES, type FigureId } from "./rhythm-generator";
 import {
   expectedTapTimes,
   patternDurationMs,
@@ -23,9 +24,10 @@ const w: RhythmEvent = { beats: 4 };
 const rq: RhythmEvent = { beats: 1, rest: true };
 
 describe("perfis curados — configuração", () => {
-  it("há 8 perfis: l6 em 3/4 e os outros em 4/4, thresholds válidos", () => {
-    expect(CURATED_LEVELS).toHaveLength(8);
-    for (const lv of CURATED_LEVELS.filter((_, i) => i !== 5)) {
+  it("há 16 perfis: l6 em 3/4, l11 em 6/8 e os outros em 4/4, thresholds válidos", () => {
+    expect(CURATED_LEVELS).toHaveLength(16);
+    expect(CURATED_LEVELS[10].timeSignature).toEqual({ count: 6, unit: 8 });
+    for (const lv of CURATED_LEVELS.filter((_, i) => i !== 5 && i !== 10)) {
       expect(lv.timeSignature).toEqual({ count: 4, unit: 4 });
     }
     expect(CURATED_LEVELS[5].timeSignature).toEqual({ count: 3, unit: 4 });
@@ -34,6 +36,15 @@ describe("perfis curados — configuração", () => {
       expect(lv.passThreshold).toBeLessThanOrEqual(1);
       expect(lv.vocabulary.length).toBeGreaterThan(0);
     }
+  });
+
+  it("toda figura do catálogo está em algum nível", () => {
+    const taught = new Set(CURATED_LEVELS.flatMap((lv) => lv.vocabulary));
+    expect((Object.keys(FIGURES) as FigureId[]).filter((f) => !taught.has(f))).toEqual([]);
+  });
+
+  it("em 6/8 o BPM conta a semínima pontuada", () => {
+    expect(levelToPattern(CURATED_LEVELS[10], [], 60).tempo).toBe(90);
   });
 
   it("o perfil 3/4 não inclui semibreve (não cabe em 3 batidas)", () => {

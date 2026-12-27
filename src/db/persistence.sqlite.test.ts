@@ -277,7 +277,7 @@ describe.skipIf(!createSqlite)("persistência em SQLite real", () => {
     restartApp();
 
     const entries = await getContentEntries();
-    expect(entries).toHaveLength(38);
+    expect(entries).toHaveLength(40);
     expect(entries.find((e) => e.id === "theory-dorian")).toMatchObject({
       reviewStatus: "contem_erro",
       note: "rever a 6ª",

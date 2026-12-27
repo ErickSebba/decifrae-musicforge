@@ -1,7 +1,9 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { Notation } from "./Notation";
-import { AnswerKeys } from "./AnswerKeys";
+import { NoteAnswer } from "./NoteAnswer";
+import { NoteSettings } from "./NoteSettings";
 import { Button, Deck, Icon, Segmented } from "./ui";
+import { BASS_4_STRING } from "../config/instrument";
 import { useAppStore } from "../store/useAppStore";
 import { saveExerciseResult } from "../db/exercise-progress";
 import { ignoreDbError } from "../db/failure";
@@ -10,8 +12,10 @@ import { pitchClassName } from "../engine/note-utils";
 import {
   applyOutcome,
   createTimedRound,
+  describeMiss,
   DIFFICULTY_LABELS,
-  isCorrectAnswer,
+  isRightReply,
+  notePool,
   noteToBassTex,
   pickRandomNote,
   roundAccuracy,
@@ -20,6 +24,7 @@ import {
   timeLimitForDifficulty,
   type AnswerOutcome,
   type Difficulty,
+  type NoteReply,
   type RoundFormat,
   type TimedRoundState,
 } from "../engine/reading-engine";
@@ -40,10 +45,15 @@ type NoteStatus = "waiting" | "correct" | "wrong" | "timeout";
  * Modo Cronometrado (1.6a): identificação de notas do modo Livre + tempo limite por nota.
  * TODA resposta (certa, errada ou timeout) auto-avança após FEEDBACK_MS — sem botão
  * "Próxima": a cadência uniforme é a alma do modo. Timeout conta separado de erro no
- * resumo (velocidade vs leitura). Só a rodada de 10 notas vai para o Progresso.
+ * resumo (velocidade vs leitura). Só a rodada de 10 notas vai para o Progresso, e só com todas as
+ * cordas: em uma corda são poucas notas, e o resultado não se compara com os outros.
  */
 export function TimedNoteMode({ initialDifficulty }: { initialDifficulty?: string }) {
   const clef = useAppStore((s) => s.clef);
+  const range = useAppStore((s) => s.noteRange);
+  const answerOn = useAppStore((s) => s.noteAnswer);
+  const pool = useMemo(() => notePool(range, BASS_4_STRING), [range]);
+  const [reply, setReply] = useState<NoteReply | null>(null);
   const [phase, setPhase] = useState<UiPhase>("config");
   const [difficulty, setDifficulty] = useState<Difficulty>(
     DIFFICULTIES.find((d) => d.id === initialDifficulty)?.id ?? "facil"
@@ -100,7 +110,8 @@ export function TimedNoteMode({ initialDifficulty }: { initialDifficulty?: strin
       setPhase("done");
       return;
     }
-    setNote(pickRandomNote());
+    setNote(pickRandomNote(pool, Math.random, note));
+    setReply(null);
     setNoteStatus("waiting");
     armTimer();
   };
@@ -119,7 +130,7 @@ export function TimedNoteMode({ initialDifficulty }: { initialDifficulty?: strin
     setRound(next);
     if (next.format.kind === "continuous") {
       setSessionRecord((rec) => Math.max(rec, next.bestStreak));
-    } else if (next.finished) {
+    } else if (next.finished && range.string === null) {
       const ratio = roundAccuracy(next);
       saveExerciseResult("timed", difficulty, ratio, ratio >= TIMED_PASS).catch(ignoreDbError);
     }
@@ -134,7 +145,8 @@ export function TimedNoteMode({ initialDifficulty }: { initialDifficulty?: strin
     roundRef.current = fresh;
     setRound(fresh);
     setPhase("playing");
-    setNote(pickRandomNote());
+    setNote(pickRandomNote(pool));
+    setReply(null);
     setNoteStatus("waiting");
     armTimer();
   };
@@ -145,10 +157,12 @@ export function TimedNoteMode({ initialDifficulty }: { initialDifficulty?: strin
     setPhase("done");
   };
 
-  const answer = (letter: string) => {
+  const answer = (given: NoteReply) => {
     if (statusRef.current !== "waiting") return;
-    if (isCorrectAnswer(note, letter)) {
-      playNoteByName(correctLetter, soundingOctave(note)); // baixo soa 8ª abaixo do escrito
+    setReply(given);
+    if (isRightReply(note, given)) {
+      // O baixo soa uma 8ª abaixo do escrito. No braço, a casa tocada já soou.
+      if ("name" in given) playNoteByName(correctLetter, soundingOctave(note));
       resolveNote("correct");
     } else {
       resolveNote("wrong");
@@ -161,11 +175,19 @@ export function TimedNoteMode({ initialDifficulty }: { initialDifficulty?: strin
       <>
         <div className="flex flex-col gap-6 pb-6">
           <h3 className="text-lg font-bold">
-            Diga o nome da nota antes do tempo acabar
+            Leia a nota e responda antes do tempo acabar
             <span className="block text-sm font-normal text-fg-soft">
               A próxima nota entra sozinha depois de cada resposta.
             </span>
           </h3>
+
+          <div className="flex flex-col items-start gap-2">
+            <span className="text-sm text-fg-soft">Notas</span>
+            <NoteSettings />
+            {range.string !== null && (
+              <span className="text-sm text-fg-soft">Com uma corda só, a rodada não entra no Progresso.</span>
+            )}
+          </div>
 
           <div className="flex flex-wrap gap-x-10 gap-y-6">
             <div className="flex flex-col items-start gap-2">
@@ -260,7 +282,7 @@ export function TimedNoteMode({ initialDifficulty }: { initialDifficulty?: strin
           <h3 className="text-2xl font-semibold" role="status">
             {status === "waiting" && <span className="text-fg">Que nota é esta?</span>}
             {status === "correct" && <span className="text-good">Certo!</span>}
-            {status === "wrong" && <span className="text-bad">Era {correctLetter}.</span>}
+            {status === "wrong" && <span className="text-bad">{describeMiss(note, reply)}</span>}
             {status === "timeout" && (
               <span className="text-bad">Tempo esgotado: era {correctLetter}.</span>
             )}
@@ -299,10 +321,13 @@ export function TimedNoteMode({ initialDifficulty }: { initialDifficulty?: strin
       </div>
 
       <Deck label="Resposta">
-        <AnswerKeys
+        <NoteAnswer
+          note={note}
+          on={answerOn}
+          accidentals={range.accidentals}
+          reply={reply}
           answered={status !== "waiting"}
-          correct={correctLetter}
-          onAnswer={answer}
+          onReply={answer}
         />
         {isContinuous && (
           <Button size="play" onClick={stopRound}>

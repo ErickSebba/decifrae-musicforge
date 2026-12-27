@@ -293,3 +293,29 @@ describe("scaleToHighlight", () => {
     expect(scaleToHighlight(["Bbb"])).toEqual(["A"]);
   });
 });
+
+describe("frase com compasso, ligadura e figuras rápidas (etapa 8)", () => {
+  const FOUR = { count: 4, unit: 4 };
+  const body = (tex: string) => tex.split("\n.\n")[1];
+  const at = (duration: PhraseStep["duration"], note: string | null = "A1", tie?: true): PhraseStep => ({ duration, note, tie });
+
+  it("nota que passa da barra sai em duas, ligadas; pausa, em duas pausas", () => {
+    expect(body(phraseToTex([at("minima-pontuada"), at("minima")], "F", 90, FOUR))).toBe(":2 a2 {d} :4 a2 | :4 a2{t}");
+    expect(body(phraseToFrettedTex([at("minima-pontuada"), at("minima")], "F", 90, ["E1", "A1"], FOUR))).toBe(
+      ":2 0.1 {d} :4 0.1 | :4 -.1"
+    );
+    expect(body(phraseToTex([at("seminima"), at("semibreve", null)], "F", 90, FOUR))).toBe(":4 a2 :2 r {d} | :4 r");
+  });
+  it("6/8 muda a fórmula e as barras", () => {
+    const tex = phraseToTex([at("seminima-pontuada"), at("seminima-pontuada"), at("colcheia")], "F", 90, { count: 6, unit: 8 });
+    expect(tex).toContain("\\ts 6 8");
+    expect(body(tex)).toBe(":4 a2 {d} :4 a2 {d} | :8 a2");
+  });
+  it("ligada não é tocada de novo; em nota diferente a marca não vale", () => {
+    const steps = [at("minima"), at("colcheia", "A1", true), at("colcheia", "B1", true)];
+    expect(phrasePlaybackSchedule(steps, 60).notes.map((n) => [n.name, n.timeMs, n.durationMs])).toEqual([
+      ["A", 0, 2500], ["B", 2500, 500],
+    ]);
+    expect(body(phraseToTex(steps, "F", 60, FOUR))).toBe(":2 a2 :8 a2{t} :8 b2");
+  });
+});

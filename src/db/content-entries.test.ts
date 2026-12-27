@@ -59,12 +59,12 @@ describe("seed idempotente", () => {
       .filter(([sql]) => String(sql).includes("INSERT OR IGNORE INTO content_entries"))
       .map(([, params]) => params as string[]);
 
-  it("tabela vazia: 12 escalas confirmadas e 26 textos do mapa por revisar", async () => {
+  it("tabela vazia: 12 escalas confirmadas e 28 textos do mapa por revisar", async () => {
     mockRows([]);
     await getContentEntries();
 
     const params = inserts();
-    expect(params).toHaveLength(38);
+    expect(params).toHaveLength(40);
     const scales = params.filter(([id]) => id.startsWith("theory-"));
     expect(scales).toHaveLength(12);
     for (const [id, topic, title, body, reviewStatus] of scales) {
@@ -74,7 +74,7 @@ describe("seed idempotente", () => {
       expect(reviewStatus).toBe("confirmado");
     }
     const lessons = params.filter(([id]) => id.startsWith("map-"));
-    expect(lessons).toHaveLength(26);
+    expect(lessons).toHaveLength(28);
     expect(lessons.every(([, , , body, status]) => body !== "" && status === "nao_revisado")).toBe(true);
   });
 
@@ -82,7 +82,7 @@ describe("seed idempotente", () => {
     mockRows(ALL_IDS.filter((id) => id.startsWith("theory-")));
     await getContentEntries();
 
-    expect(inserts()).toHaveLength(26);
+    expect(inserts()).toHaveLength(28);
     expect(inserts().every(([id]) => id.startsWith("map-"))).toBe(true);
   });
 
@@ -159,7 +159,7 @@ describe("fallback em memória (SQLite indisponível)", () => {
 
   it("semeia em memória, resolve por topic e avisa UMA vez só", async () => {
     const entries = await getContentEntries();
-    expect(entries).toHaveLength(38);
+    expect(entries).toHaveLength(40);
 
     const dorian = await getContentEntryByTopic("dorian");
     expect(dorian?.title).toBe("Modo Dórico");

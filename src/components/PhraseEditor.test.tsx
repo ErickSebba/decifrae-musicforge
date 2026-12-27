@@ -204,6 +204,48 @@ describe("PhraseEditor — visualização (2.6)", () => {
   });
 });
 
+describe("PhraseEditor — compasso, ligadura e figuras rápidas (etapa 8)", () => {
+  const press = (name: string) => fireEvent.click(screen.getByRole("button", { name }));
+  const tex = () => screen.getByTestId("staff").textContent;
+
+  it("6/8 muda a fórmula, as barras e o andamento mostrado", () => {
+    render(<PhraseEditor />);
+    press("6/8");
+    addStep();
+    press("mínima pontuada");
+    clickFret("E1 traste 5 — A1");
+    clickFret("E1 traste 5 — A1");
+    expect(tex()).toContain("\\ts 6 8");
+    expect(tex()).toContain(":2 a2 {d} | :2 a2 {d}");
+    expect(screen.getByText("60 BPM")).toBeInTheDocument();
+  });
+
+  it("ligar no passo vazio repete a nota anterior sem novo ataque, e desfaz", () => {
+    render(<PhraseEditor />);
+    addStep();
+    clickFret("E1 traste 5 — A1");
+    press("Ligar à anterior");
+    expect(tex()).toContain(":4 a2 :4 a2{t} :4 r");
+    press("Tocar");
+    expect(playTone).toHaveBeenCalledTimes(1);
+    press("Passo 2");
+    press("Ligar à anterior");
+    expect(tex()).toContain(":4 a2 :4 a2 :4 r");
+  });
+
+  it("cada figura nova entra na pauta", () => {
+    render(<PhraseEditor />);
+    addStep();
+    for (const [figure, token] of [
+      ["semicolcheia", ":16 a2"], ["colcheia pontuada", ":8 a2 {d}"], ["colcheia de tercina", ":8 a2 {tu 3}"],
+    ]) {
+      press(figure);
+      clickFret("E1 traste 5 — A1");
+      expect(tex()).toContain(token);
+    }
+  });
+});
+
 describe("PhraseEditor — playback", () => {
   it("Tocar agenda tom só pros passos com nota (pausa em silêncio) e vira Parar", () => {
     render(<PhraseEditor />);

@@ -38,7 +38,7 @@ beforeEach(() => {
   vi.mocked(initDb).mockRejectedValue(new Error("sem tauri"));
   vi.spyOn(console, "warn").mockImplementation(() => {});
   _resetLevelProgressFallback();
-  useAppStore.setState({ clef: "F", readingTarget: null });
+  useAppStore.setState(useAppStore.getInitialState(), true);
 });
 afterEach(() => {
   uninstallFakeAudio();
@@ -224,12 +224,68 @@ describe("modo Livre", () => {
     expect(screen.getByRole("button", { name: "E" })).toBeDisabled();
     expect(audio.tones()).toHaveLength(0);
 
-    random.mockReturnValue(0.999); // última do pool: A3
+    random.mockReturnValue(0.999); // última da região: B3
     press("Próxima");
     expect(screen.queryByText("Era E.")).not.toBeInTheDocument();
-    press("A");
+    press("B");
     expect(screen.getByText("Certo!")).toBeInTheDocument();
-    expect(audio.tones()[0].frequency).toBeCloseTo(110, 3); // A3 escrito soa A2
+    expect(audio.tones()[0].frequency).toBeCloseTo(123.471, 2); // B3 escrito soa B2
+  });
+
+  const choose = (label: string, value: string) =>
+    fireEvent.change(screen.getByRole("combobox", { name: label }), { target: { value } });
+
+  it("com acidentes, responde-se o acidente e depois a letra", async () => {
+    const random = vi.spyOn(Math, "random").mockReturnValue(0);
+    await openPage(null);
+    expect(screen.queryByRole("group", { name: "Acidente" })).not.toBeInTheDocument();
+    random.mockReturnValue(0.125); // E2 F2 F#2 Gb2...: a 4ª de 28
+    choose("Acidentes", "sim");
+    press("♯");
+    press("F");
+    expect(screen.getByText("Mesmo som, mas está escrita como Gb.")).toBeInTheDocument();
+    press("Próxima");
+    press("♭");
+    press("G");
+    expect(screen.getByText("Certo!")).toBeInTheDocument();
+  });
+
+  it("no braço: os nomes ficam escondidos até responder, e o lugar certo aparece", async () => {
+    vi.spyOn(Math, "random").mockReturnValue(0.3); // A2 escrito
+    await openPage(null);
+    choose("Responder", "fret");
+    expect(screen.queryByRole("button", { name: /traste 5 — A1/ })).not.toBeInTheDocument();
+    press("D2 traste 7"); // A2 soante: uma oitava acima
+    expect(screen.getByText("É A, mas em outra oitava.")).toBeInTheDocument();
+    press("Próxima");
+    press("E1 traste 5");
+    expect(screen.getByText("Certo!")).toBeInTheDocument();
+  });
+});
+
+describe("Tap nos níveis novos", () => {
+  const start = async (levelId: string) => {
+    for (const l of CURATED_LEVELS) await saveLevelResult(l.id, 1, true);
+    useAppStore.setState({ readingTarget: { mode: "tap", levelId } });
+    await openPage(null);
+    audio.sounds.length = 0;
+    press("Iniciar");
+  };
+
+  it("6/8: contagem de seis colcheias, no andamento da semínima pontuada", async () => {
+    await start("l11-compasso-6-8"); // 50 BPM: 1,2 s por pulso, 0,4 s por colcheia
+    const clicks = audio.clicks().map((c) => c.startsAt - audio.clicks()[0].startsAt);
+    expect(clicks).toHaveLength(6 + 24); // contagem + 4 compassos
+    expect(clicks[1]).toBeCloseTo(0.4, 6);
+    expect(clicks[6]).toBeCloseTo(2.4, 6);
+  });
+
+  it("ligadura: a nota ligada está na pauta, mas não conta como alvo", async () => {
+    await start("l9-ligadura");
+    await act(async () => audio.advanceTo(40));
+    const attacked = tex().match(/ c3(?!\{t\})/g)!.length;
+    expect(tex()).toContain("c3{t}");
+    expect(screen.getByText(new RegExp(`^0 de ${attacked} notas`))).toBeInTheDocument();
   });
 });
 

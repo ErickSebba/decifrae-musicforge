@@ -119,8 +119,9 @@ export function fitToGrid(notes: readonly PlayedNote[], total: number, barLen: n
   return { notes: kept, merged };
 }
 
+/** O improviso é lido em colcheias: figuras menores não entram. */
 const SOUNDING = (Object.keys(FIGURES) as FigureId[])
-  .filter((f) => !FIGURES[f].rest)
+  .filter((f) => !FIGURES[f].rest && FIGURES[f].beats % GRID === 0)
   .sort((a, b) => FIGURES[b].beats - FIGURES[a].beats);
 
 /**
@@ -146,7 +147,10 @@ export function notesToBars(notes: readonly PlacedNote[], ts: TimeSignature, cou
     const end = note.beat + note.beats;
     for (let first = true; at < end && (first || ties); first = false) {
       const room = Math.min(end - at, barLen - (at % barLen));
-      const figure = SOUNDING.find((f) => FIGURES[f].beats <= room)!;
+      const figure = SOUNDING.find((f) => {
+        const { beats } = FIGURES[f];
+        return beats <= room && (beats < 3 || Number.isInteger(at)); // longa no contratempo é ruim de ler
+      })!;
       push(figure, { midi: note.midi, string: note.stringIndex, ...(first ? {} : { tie: true as const }) });
     }
   }

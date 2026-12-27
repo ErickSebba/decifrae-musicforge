@@ -4,7 +4,7 @@
  */
 
 import { bassMidi } from "./backing";
-import { fittingFigure, linePosition, lineRange, type LineBar, type LineStep } from "./bass-line";
+import { fittingFigure, linePosition, lineRange, tiedTo, type LineBar, type LineStep } from "./bass-line";
 import type { Chord } from "./chord";
 import {
   landmarkReach,
@@ -206,7 +206,7 @@ export function applyGroove(groove: Groove, context: GrooveContext): LineBar[] {
 
   return Array.from({ length: count }, (_, b) => {
     const bar: LineStep[] = [];
-    const kept = keep?.[b]?.filter((s) => s.midi !== null) ?? [];
+    const kept = keep?.[b]?.filter((s, i) => s.midi !== null && !tiedTo(keep, { bar: b, step: i }, ts)) ?? [];
     let used = 0;
     let at = b * barLen;
     for (const [figure, role] of groove.steps) {

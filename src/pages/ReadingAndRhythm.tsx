@@ -5,7 +5,9 @@ import { Notation } from "../components/Notation";
 import { TapMode } from "../components/TapMode";
 import { TimedNoteMode } from "../components/TimedNoteMode";
 import { DictationMode } from "../components/DictationMode";
-import { AnswerKeys } from "../components/AnswerKeys";
+import { NoteAnswer } from "../components/NoteAnswer";
+import { NoteSettings } from "../components/NoteSettings";
+import { BASS_4_STRING } from "../config/instrument";
 import { LevelPath } from "../components/LevelPath";
 import { Button, Deck, Segmented } from "../components/ui";
 import {
@@ -24,10 +26,13 @@ import { ignoreDbError } from "../db/failure";
 import { playNoteByName } from "../engine/audio-engine";
 import { pitchClassName } from "../engine/note-utils";
 import {
-  isCorrectAnswer,
+  describeMiss,
+  isRightReply,
+  notePool,
   noteToBassTex,
   pickRandomNote,
   soundingOctave,
+  type NoteReply,
 } from "../engine/reading-engine";
 
 const MODES = [
@@ -194,29 +199,32 @@ type Status = "idle" | "correct" | "wrong";
 
 function FreeNoteMode() {
   const clef = useAppStore((s) => s.clef);
-  const [note, setNote] = useState(() => pickRandomNote());
-  const [status, setStatus] = useState<Status>("idle");
-  const [selected, setSelected] = useState<string | null>(null);
+  const range = useAppStore((s) => s.noteRange);
+  const answerOn = useAppStore((s) => s.noteAnswer);
+  const pool = useMemo(() => notePool(range, BASS_4_STRING), [range]);
+  const [note, setNote] = useState(() => pickRandomNote(pool));
+  const [reply, setReply] = useState<NoteReply | null>(null);
 
-  const correctLetter = pitchClassName(note);
+  const status: Status = !reply ? "idle" : isRightReply(note, reply) ? "correct" : "wrong";
 
-  const answer = (letter: string) => {
-    if (status !== "idle") return; // trava após responder até "Próxima"
-    setSelected(letter);
-    if (isCorrectAnswer(note, letter)) {
-      setStatus("correct");
-      // O baixo soa uma 8ª abaixo do escrito.
-      playNoteByName(correctLetter, soundingOctave(note));
-    } else {
-      setStatus("wrong");
-    }
+  const answer = (given: NoteReply) => {
+    if (reply) return; // trava após responder até "Próxima"
+    setReply(given);
+    // O baixo soa uma 8ª abaixo do escrito. No braço, a casa tocada já soou.
+    if ("name" in given && isRightReply(note, given)) playNoteByName(pitchClassName(note), soundingOctave(note));
   };
 
   const next = () => {
-    setNote(pickRandomNote());
-    setStatus("idle");
-    setSelected(null);
+    setNote(pickRandomNote(pool, Math.random, note));
+    setReply(null);
   };
+
+  // Mudou o que treinar: a nota na tela pode nem existir mais na região escolhida.
+  const [poolShown, setPoolShown] = useState(pool);
+  if (poolShown !== pool) {
+    setPoolShown(pool);
+    next();
+  }
 
   return (
     <>
@@ -225,19 +233,22 @@ function FreeNoteMode() {
           <p className="text-2xl font-semibold" role="status">
             {status === "idle" && "Que nota é esta?"}
             {status === "correct" && <span className="text-good">Certo!</span>}
-            {status === "wrong" && <span className="text-bad">Era {correctLetter}.</span>}
+            {status === "wrong" && <span className="text-bad">{describeMiss(note, reply)}</span>}
           </p>
           <h3 className="text-sm text-fg-soft">Identificação de Notas, sem tempo marcado</h3>
         </div>
+        <NoteSettings />
         <Notation tex={noteToBassTex(note, clef)} singleNote />
       </div>
 
       <Deck label="Resposta">
-        <AnswerKeys
-          answered={status !== "idle"}
-          correct={correctLetter}
-          picked={selected}
-          onAnswer={answer}
+        <NoteAnswer
+          note={note}
+          on={answerOn}
+          accidentals={range.accidentals}
+          reply={reply}
+          answered={reply !== null}
+          onReply={answer}
         />
         <Button look={status === "idle" ? "line" : "primary"} size="play" onClick={next}>
           Próxima

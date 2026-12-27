@@ -10,6 +10,7 @@ import {
   changeFigure,
   changePitch,
   chooseVersion,
+  figureFits,
   fitBars,
   isEmptyLine,
   isRest,
@@ -21,6 +22,8 @@ import {
   roomAt,
   rootLine,
   stepBeats,
+  tiedTo,
+  toggleTie,
   writePair,
   writeStep,
   type BassLine,
@@ -42,7 +45,7 @@ import {
 } from "../engine/line-analysis";
 import { noteToMidi } from "../engine/note-utils";
 import { beatsPerBar } from "../engine/rhythm-engine";
-import { FIGURE_LABELS, FIGURES, type FigureId } from "../engine/rhythm-generator";
+import { FIGURE_LABELS, type FigureId } from "../engine/rhythm-generator";
 import type { SongDraft } from "../engine/song-draft";
 import { useBackingPlayer } from "../hooks/useBackingPlayer";
 import { sectionBeatsOf, studyBpm, useSongChart } from "../hooks/useSongChart";
@@ -63,6 +66,15 @@ const LINE_FIGURES: [FigureId, string][] = [
   ["colcheia", "colcheia"],
   ["pausa-seminima", "pausa"],
   ["pausa-colcheia", "½ pausa"],
+];
+/** As menos usadas ficam em uma lista, para a barra caber em janela pequena. */
+const MORE_FIGURES: FigureId[] = [
+  "minima-pontuada",
+  "colcheia-pontuada",
+  "semicolcheia",
+  "tercina",
+  "pausa-semicolcheia",
+  "pausa-tercina",
 ];
 /** O que fica fixo enquanto se escreve: nada, o ritmo (só mudam as notas) ou as notas. */
 type Lock = "none" | "rhythm" | "notes";
@@ -203,7 +215,7 @@ export function SongLine({ draft, onLines }: { draft: SongDraft; onLines: (lines
   const play = (note: { midi: number; string: number }) => {
     if (player.playing || lock === "notes") return;
     if (lock === "none") return write(inputFigure, note);
-    const result = changePitch(bars, at, note, count);
+    const result = changePitch(bars, at, note, count, ts);
     if (!result) return;
     store(result.bars);
     setCursor(result.cursor);
@@ -216,6 +228,10 @@ export function SongLine({ draft, onLines }: { draft: SongDraft; onLines: (lines
       if (changed) store(changed);
     }
   };
+  const figureBlocked = (f: FigureId) =>
+    player.playing || lock === "rhythm" || !figureFits(f, room) || (lock === "notes" && isRest(f));
+  // Ligar muda o ritmo e escreve notas: só com a linha livre.
+  const tied = lock === "none" && !player.playing ? toggleTie(bars, at, inputFigure, ts, count) : null;
   const pickStep = (to: LineCursor) => {
     setCursor(to);
     const step = bars[to.bar]?.[to.step];
@@ -427,7 +443,8 @@ export function SongLine({ draft, onLines }: { draft: SongDraft; onLines: (lines
                       ? noteRole(note, !!chords.find((c) => note.beat >= c.start && note.beat < c.end)?.chord)
                       : "";
                     const leadsTo = note && prepares(note) && note.degree !== "T" ? note.approachTo : null;
-                    const name = note?.name ?? (step.midi === null ? "pausa" : "além do fim");
+                    const joined = tiedTo(bars, { bar: b, step: s }, ts);
+                    const name = note?.name ?? (step.midi === null ? "pausa" : joined ? "ligada" : "além do fim");
                     return (
                       <button
                         key={s}
@@ -549,6 +566,17 @@ export function SongLine({ draft, onLines }: { draft: SongDraft; onLines: (lines
           >
             <Icon name="trash" />
           </Button>
+          <Button
+            size="small"
+            aria-pressed={!!tiedTo(bars, at, ts)}
+            disabled={!tied}
+            onClick={() => {
+              store(tied!.bars);
+              setCursor(tied!.cursor);
+            }}
+          >
+            Ligar à anterior
+          </Button>
           <Button size="small" disabled={player.playing || past.length === 0} onClick={undo}>
             Desfazer
           </Button>
@@ -572,13 +600,29 @@ export function SongLine({ draft, onLines }: { draft: SongDraft; onLines: (lines
               type="button"
               aria-label={FIGURE_LABELS[f]}
               aria-pressed={f === inputFigure}
-              disabled={player.playing || lock === "rhythm" || FIGURES[f].beats > room || (lock === "notes" && isRest(f))}
+              disabled={figureBlocked(f)}
               onClick={() => pickFigure(f)}
             >
               {short}
             </button>
           ))}
         </div>
+        <select
+          className="field w-24 text-sm lg:w-auto"
+          aria-label="Mais figuras"
+          disabled={player.playing || lock === "rhythm"}
+          value={MORE_FIGURES.includes(inputFigure) ? inputFigure : ""}
+          onChange={(e) => pickFigure(e.target.value as FigureId)}
+        >
+          <option value="" disabled>
+            Mais…
+          </option>
+          {MORE_FIGURES.map((f) => (
+            <option key={f} value={f} disabled={figureBlocked(f)}>
+              {FIGURE_LABELS[f]}
+            </option>
+          ))}
+        </select>
         {suggested.length > 0 && !player.playing && (
           <div className="flex w-full flex-wrap items-center gap-2 text-sm" role="group" aria-label="Sugestões">
             <span>Para {targetSymbol}:</span>

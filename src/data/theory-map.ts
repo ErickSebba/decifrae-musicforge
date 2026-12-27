@@ -130,9 +130,25 @@ export const THEORY_MAP: MapTopic[] = [
   },
   { id: "blues", title: "Escala blues", round: 3, requires: ["pentatonicas"], exercises: [drill("blues")], scales: ["blues"] },
   {
-    id: "sincope", title: "Ligadura e síncope", round: 3, requires: ["pausa-e-pontuada"], exercises: [],
+    id: "sincope", title: "Ligadura e síncope", round: 3, requires: ["pausa-e-pontuada"],
+    exercises: [tap("l9-ligadura"), tap("l10-sincope")],
     lesson:
       "Ligadura soma a duração de duas notas da mesma altura: ataca-se só a primeira. É como uma nota atravessa a barra de compasso.\n\nHá síncope quando a nota começa em tempo fraco e continua sobre o tempo forte seguinte. O acento sai do lugar esperado, e a música parece puxar para a frente.\n\nComo o tempo forte passa sem ataque, conte em voz alta enquanto toca.",
+  },
+  {
+    id: "compasso-composto", title: "Compasso 6/8", round: 3, requires: ["pausa-e-pontuada"],
+    exercises: [tap("l11-compasso-6-8")],
+    lesson:
+      "Em 6/8 cabem seis colcheias, sentidas em dois grupos de três. São dois pulsos por compasso, e cada um vale uma semínima pontuada.\n\nÉ diferente de 3/4, que também soma seis colcheias, mas em três grupos de duas.\n\nConte 1-2-3-4-5-6 com peso no 1 e no 4. No baixo, a tônica no 1 e outra nota do acorde no 4 já sustentam a levada.",
+  },
+  {
+    id: "subdivisoes", title: "Semicolcheias e tercinas", round: 3, requires: ["sincope"],
+    exercises: [
+      tap("l12-semicolcheias"), tap("l13-colcheia-pontuada"), tap("l14-pausa-semicolcheia"),
+      tap("l15-tercina"), tap("l16-tercina-pausa"),
+    ],
+    lesson:
+      "O tempo pode ser dividido em quatro partes iguais (semicolcheias) ou em três (tercina).\n\nA colcheia pontuada ocupa três das quatro partes; a semicolcheia que vem depois completa o tempo.\n\nNa tercina, três notas ocupam o espaço de duas colcheias. Sem tocar a do meio, aparece o balanço do shuffle.\n\nMantenha o pulso no pé e mude só a divisão: o tempo não acelera.",
   },
   {
     id: "campo-setimas", title: "Campo com sétimas", round: 3, requires: ["campo-triades", "setimas"], exercises: [drill("campo-setimas")],

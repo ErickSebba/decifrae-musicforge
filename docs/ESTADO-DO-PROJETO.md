@@ -223,6 +223,6 @@ ideias novas: linha de baixo a partir de cifra, improviso e treino de ouvido.
   fora do repo (`SintetizadorTeste/`, gitignorado).
 - **6/8 no gerador de ritmo** (3c-2); BPM ajustável nos playbacks; teoria além da 2.1
   (sétimas, inversões, campo harmônico modal, escalas menores harmônica/melódica);
-  acidentes no pool de leitura; consolidar os geradores de tex num só; persistir
+  consolidar os geradores de tex num só; persistir
   `staveDisplay` entre sessões.
 

@@ -1,11 +1,12 @@
 import {
   patternToTex,
+  pulseBeats,
   type Clef,
   type RhythmEvent,
   type RhythmPattern,
   type TimeSignature,
 } from "./rhythm-engine";
-import type { FigureId } from "./rhythm-generator";
+import type { FigureId, RhythmCell } from "./rhythm-generator";
 
 /**
  * Modelo de nível do modo Tap. Desde a 3c-1 o nível é um PERFIL de gerador (vocabulário +
@@ -25,8 +26,14 @@ export interface TapLevel {
   vocabulary: FigureId[];
   /** Figura que o nível ensina: aparece em todo trecho sorteado. */
   focus?: FigureId;
-  /** Compassos simples por enquanto (4/4, 3/4); compostos ficam pra 3c-2. */
+  /** Grupos com que o compasso é montado; o primeiro é o que o nível ensina e sempre aparece. */
+  cells?: readonly RhythmCell[];
+  /** Liga notas por cima da barra de compasso. */
+  ties?: boolean;
+  /** Uma frase sobre o que há de novo. */
+  hint?: string;
   timeSignature: TimeSignature;
+  /** Pulsos por minuto: em 6/8, semínimas pontuadas. */
   suggestedBpm: number;
   structure: LevelStructure;
   /** Fração de Perfeito+Bom sobre o total de alvos necessária pra passar (0–1). */
@@ -52,7 +59,8 @@ export function levelToPattern(
   const repeats = levelRepeats(level);
   const events: RhythmEvent[] = [];
   for (let i = 0; i < repeats; i++) events.push(...passEvents);
-  return { tempo: bpm ?? level.suggestedBpm, events };
+  const { timeSignature } = level;
+  return { tempo: (bpm ?? level.suggestedBpm) * pulseBeats(timeSignature), events, timeSignature };
 }
 
 /** alphaTex do nível expandido, com compassos separados pela fórmula e clave dadas. */
@@ -116,13 +124,33 @@ export function deriveUnlockedLevels(
 
 const TS_4_4: TimeSignature = { count: 4, unit: 4 };
 const TS_3_4: TimeSignature = { count: 3, unit: 4 };
+const TS_6_8: TimeSignature = { count: 6, unit: 8 };
+
+/** Nível montado com grupos de figuras; o primeiro grupo é o assunto dele. */
+const cellLevel = (
+  level: Pick<TapLevel, "id" | "name" | "suggestedBpm" | "hint">,
+  cells: readonly RhythmCell[],
+  timeSignature = TS_4_4
+): TapLevel => ({
+  ...level,
+  cells,
+  vocabulary: [...new Set(cells.flat())],
+  timeSignature,
+  structure: { type: "loop", bars: 2, repeats: 2 },
+  passThreshold: 0.8,
+});
+
+const FOUR_SIXTEENTHS: RhythmCell = ["semicolcheia", "semicolcheia", "semicolcheia", "semicolcheia"];
+const TWO_EIGHTHS: RhythmCell = ["colcheia", "colcheia"];
+const TRIPLET: RhythmCell = ["tercina", "tercina", "tercina"];
 
 /**
  * Perfis de nível, na ordem didática dos métodos de baixo. l1–l5 completam o arco de
  * FIGURAS em 4/4 (semínima → mínima → semibreve → pausas → colcheias); o l6 introduz o
  * compasso 3/4 com figuras já conhecidas — uma variável nova por vez. l7 e l8 trazem as figuras
- * das levadas (pausa de colcheia e semínima pontuada). O padrão de cada
- * tentativa nasce de generateLevelPass (rhythm-generator.ts) a partir destes perfis.
+ * das levadas (pausa de colcheia e semínima pontuada). l9 a l16 completam a leitura: ligadura,
+ * síncope, 6/8, semicolcheias e tercinas. Nível novo entra no fim: a ordem é o desbloqueio.
+ * O padrão de cada tentativa nasce de generateLevelPass (rhythm-generator.ts) a partir destes perfis.
  */
 export const CURATED_LEVELS: TapLevel[] = [
   {
@@ -202,4 +230,59 @@ export const CURATED_LEVELS: TapLevel[] = [
     structure: { type: "loop", bars: 2, repeats: 2 },
     passThreshold: 0.8,
   },
+  {
+    id: "l9-ligadura",
+    name: "Ligadura",
+    vocabulary: ["seminima", "minima", "colcheia"],
+    ties: true,
+    hint: "Toque só a primeira das notas ligadas: a segunda continua o som.",
+    timeSignature: TS_4_4,
+    suggestedBpm: 60,
+    structure: { type: "through", bars: 4 },
+    passThreshold: 0.8,
+  },
+  cellLevel(
+    {
+      id: "l10-sincope", name: "Síncope", suggestedBpm: 60,
+      hint: "A semínima entra no contratempo e passa por cima do tempo seguinte.",
+    },
+    [["colcheia", "seminima", "colcheia"], ["seminima"], TWO_EIGHTHS]
+  ),
+  cellLevel(
+    {
+      id: "l11-compasso-6-8", name: "Compasso 6/8", suggestedBpm: 50,
+      hint: "São dois pulsos de três colcheias. O BPM conta a semínima pontuada.",
+    },
+    [["seminima", "colcheia"], ["colcheia", "colcheia", "colcheia"], ["seminima-pontuada"], ["minima-pontuada"]],
+    TS_6_8
+  ),
+  cellLevel(
+    { id: "l12-semicolcheias", name: "Semicolcheias", suggestedBpm: 50, hint: "Quatro semicolcheias enchem um tempo." },
+    [FOUR_SIXTEENTHS, ["colcheia", "semicolcheia", "semicolcheia"], ["semicolcheia", "semicolcheia", "colcheia"], ["seminima"], TWO_EIGHTHS]
+  ),
+  cellLevel(
+    {
+      id: "l13-colcheia-pontuada", name: "Colcheia pontuada", suggestedBpm: 50,
+      hint: "A colcheia pontuada vale três semicolcheias; a que vem depois completa o tempo.",
+    },
+    [["colcheia-pontuada", "semicolcheia"], FOUR_SIXTEENTHS, ["seminima"], TWO_EIGHTHS]
+  ),
+  cellLevel(
+    {
+      id: "l14-pausa-semicolcheia", name: "Pausa de semicolcheia", suggestedBpm: 50,
+      hint: "Quando a pausa vem primeiro, o tempo passa em silêncio e você entra logo depois.",
+    },
+    [["pausa-semicolcheia", "semicolcheia", "colcheia"], ["colcheia", "pausa-semicolcheia", "semicolcheia"], FOUR_SIXTEENTHS, ["seminima"]]
+  ),
+  cellLevel(
+    { id: "l15-tercina", name: "Tercina", suggestedBpm: 60, hint: "Três notas iguais no espaço de um tempo." },
+    [TRIPLET, ["seminima"], TWO_EIGHTHS]
+  ),
+  cellLevel(
+    {
+      id: "l16-tercina-pausa", name: "Tercina com pausa", suggestedBpm: 60,
+      hint: "Sem a nota do meio, a tercina vira o balanço do shuffle.",
+    },
+    [["tercina", "pausa-tercina", "tercina"], TRIPLET, ["seminima"]]
+  ),
 ];

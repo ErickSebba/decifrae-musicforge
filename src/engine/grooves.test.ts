@@ -101,10 +101,10 @@ describe("ritmo travado e versões", () => {
     { figure: "seminima", midi: 31, string: 0 }, { figure: "pausa-seminima", midi: null, string: null }, { figure: "minima", midi: 31, string: 0 },
   ]];
   it("troca só a altura e pula a pausa", () => {
-    const first = changePitch(bars, { bar: 0, step: 0 }, { midi: 38, string: 1 }, 1)!;
+    const first = changePitch(bars, { bar: 0, step: 0 }, { midi: 38, string: 1 }, 1, FOUR)!;
     expect(first.cursor).toEqual({ bar: 0, step: 2 });
     expect(shape(first.bars[0])).toBe("seminima:38 pausa-seminima minima:31");
-    expect(changePitch(bars, { bar: 0, step: 3 }, { midi: 38, string: 1 }, 1)).toBeNull();
+    expect(changePitch(bars, { bar: 0, step: 3 }, { midi: 38, string: 1 }, 1, FOUR)).toBeNull();
   });
   it("nova versão copia e passa a tocar; dá para voltar", () => {
     const line = { id: "a", section: 0, name: "Versão 1", transpose: 0, bars, active: true };

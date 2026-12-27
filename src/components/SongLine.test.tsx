@@ -186,6 +186,35 @@ describe("editor da linha", () => {
     expect(screen.getByRole("status", { name: "Situação no desafio" })).toHaveTextContent("Dentro do limite");
   });
 
+  it("semicolcheias e tercina pela lista; a tercina aberta só aceita outra tercina", async () => {
+    await open();
+    const more = () => screen.getByRole("combobox", { name: "Mais figuras" });
+    const option = (name: string) => within(more()).getByRole("option", { name });
+    fireEvent.change(more(), { target: { value: "semicolcheia" } });
+    for (let i = 0; i < 4; i++) fret("E1", 3);
+    fireEvent.change(more(), { target: { value: "tercina" } });
+    fret("E1", 3);
+    expect(button("semínima")).toBeDisabled();
+    expect(option("semicolcheia")).toBeDisabled();
+    fret("E1", 3);
+    fret("E1", 3);
+    expect(button("semínima")).toBeEnabled();
+    expect(screen.getByTestId("tex").textContent).toContain(":16 3.4 :16 3.4 :16 3.4 :8 3.4 {tu 3}");
+  });
+
+  it("ligar à anterior continua a nota no compasso seguinte, sem novo ataque", async () => {
+    await open();
+    expect(button("Ligar à anterior")).toBeDisabled();
+    click("semibreve");
+    fret("E1", 3);
+    click("mínima");
+    click("Ligar à anterior");
+    expect(labels(2)[0]).toBe("ligada, mínima");
+    expect(screen.getByTestId("tex").textContent).toContain("| :2 -.4");
+    click("Desfazer");
+    expect(labels(2)[0]).toBe("Escrever no compasso 2");
+  });
+
   it("nível diz o que falta, sem dar nota", async () => {
     await open();
     click("Preencher com a tônica");

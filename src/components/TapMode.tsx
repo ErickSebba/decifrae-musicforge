@@ -3,7 +3,7 @@ import { RhythmStaff, type RhythmStaffHandle } from "./RhythmStaff";
 import { BpmStepper } from "./BpmStepper";
 import { BeatDots, Button, Deck, Dot, Icon, TapFeedback } from "./ui";
 import {
-  beatsPerBar,
+  clickBeats,
   expectedTapTimes,
   msPerBeat,
   patternDurationMs,
@@ -46,8 +46,8 @@ export function TapMode({ level, onNextLevel, onFinished, onRunningChange }: Tap
   // Repetir são tentativas novas, logo padrões novos.
   const [passEvents, setPassEvents] = useState(() => generateLevelPass(level));
 
-  // Count-in de 1 compasso na fórmula do nível (4 cliques em 4/4, 3 em 3/4).
-  const countInBeats = beatsPerBar(level.timeSignature);
+  // Count-in de 1 compasso na fórmula do nível (4 cliques em 4/4, 3 em 3/4, 6 em 6/8).
+  const countInBeats = level.timeSignature.count;
 
   // Tudo derivado do MESMO nível+passada+bpm, sobre o padrão JÁ EXPANDIDO (loop×repeats) —
   // tex, alvos, duração e metrônomo cobrem todas as repetições de forma coerente.
@@ -64,7 +64,7 @@ export function TapMode({ level, onNextLevel, onFinished, onRunningChange }: Tap
   // validada manualmente: count-in sem drift, linha/retângulo sincronizados, 1º compasso conta.)
   const run = useTapRun({
     onFrame: (elapsed) => {
-      const beatIndex = Math.floor(elapsed / msPerBeat(bpm));
+      const beatIndex = Math.floor(elapsed / (msPerBeat(pattern.tempo) * clickBeats(level.timeSignature)));
       const shown = beatIndex < -countInBeats ? 0 : ((beatIndex + countInBeats) % countInBeats) + 1;
       if (shown !== lastBeatRef.current) {
         lastBeatRef.current = shown;
@@ -189,6 +189,7 @@ export function TapMode({ level, onNextLevel, onFinished, onRunningChange }: Tap
                     {level.structure.type === "loop" &&
                       `. O trecho repete ${level.structure.repeats} vezes`}
                   </span>
+                  {level.hint && <span className="block text-sm font-normal">{level.hint}</span>}
                 </h3>
               )}
               {phase === "countin" && <span className="text-3xl font-semibold">Contagem…</span>}

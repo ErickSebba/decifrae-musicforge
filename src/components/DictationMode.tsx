@@ -9,9 +9,10 @@ import {
   playTone,
 } from "../engine/audio-engine";
 import {
-  beatsPerBar,
+  clickBeats,
   dictationSchedule,
   expectedTapTimes,
+  isStrongClick,
   msPerBeat,
   patternDurationMs,
   totalBeats,
@@ -23,21 +24,22 @@ import { useAppStore } from "../store/useAppStore";
 
 const LEAD_SEC = 0.15; // offset pra não agendar sons no passado
 
-// Onset de NOTA do ritmo: senoide grave (~C3) e mais longa — contraste em timbre, altura e
+// NOTA do ritmo: senoide grave (~C3), com a duração escrita até um limite — contraste em timbre, altura e
 // duração com o pulso (playClick: square 1500Hz, 50ms). "Nota" soa instrumento; "pulso" relógio.
 const NOTE_FREQ_HZ = noteToFrequency("C", 3);
-const NOTE_DURATION_SEC = 0.3;
+const NOTE_MAX_SEC = 1.2;
 
 // No Ditado o padrão é propositalmente CURTO e repetido: memorizar 4 compassos corridos
 // mede memória, não leitura de ouvido. Estrutura própria do modo (ignora a do Tap):
-// 1 compasso gerado com o vocabulário do nível, tocado/reproduzido 2×.
-const DICTATION_BARS = 1;
+// 1 compasso gerado com o vocabulário do nível, tocado/reproduzido 2×. A ligadura passa por cima
+// da barra, então precisa de 2.
+const dictationBars = (level: TapLevel) => (level.ties ? 2 : 1);
 const DICTATION_REPEATS = 2;
 
 function toDictationLevel(level: TapLevel): TapLevel {
   return {
     ...level,
-    structure: { type: "loop", bars: DICTATION_BARS, repeats: DICTATION_REPEATS },
+    structure: { type: "loop", bars: dictationBars(level), repeats: DICTATION_REPEATS },
   };
 }
 
@@ -64,7 +66,7 @@ const STAGES: { id: Stage; label: string }[] = [
  */
 export function DictationMode({ level, onFinished, onRunningChange }: DictationModeProps) {
   const [bpm, setBpm] = useState(level.suggestedBpm);
-  const countInBeats = beatsPerBar(level.timeSignature);
+  const countInBeats = level.timeSignature.count;
 
   // Perfil do nível com a estrutura curta do Ditado (1 compasso × 2).
   const dictLevel = useMemo(() => toDictationLevel(level), [level]);
@@ -88,8 +90,10 @@ export function DictationMode({ level, onFinished, onRunningChange }: DictationM
   );
   const targets = useMemo(() => expectedTapTimes(pattern), [pattern]);
   const durationMs = useMemo(() => patternDurationMs(pattern), [pattern]);
-  const beatsTotal = Math.round(totalBeats(pattern));
-  const mpb = msPerBeat(bpm);
+  const click = clickBeats(level.timeSignature);
+  const beatsTotal = Math.round(totalBeats(pattern) / click);
+  const clickMs = msPerBeat(pattern.tempo) * click;
+  const bars = dictationBars(level);
 
   // Playback da fase Ouvir: osciladores agendados + timer do indicador "tocando…".
   const listenOscsRef = useRef<OscillatorNode[]>([]);
@@ -118,20 +122,22 @@ export function DictationMode({ level, onFinished, onRunningChange }: DictationM
     const schedule = dictationSchedule(pattern, countInBeats);
     const t0 = audioContextTime() + LEAD_SEC;
     listenOscsRef.current = [
-      ...schedule.pulseTimesMs.map((ms) => playClick(t0 + ms / 1000)),
-      ...schedule.noteTimesMs.map((ms) => playTone(NOTE_FREQ_HZ, NOTE_DURATION_SEC, t0 + ms / 1000)),
+      ...schedule.pulseTimesMs.map((ms, i) => playClick(t0 + ms / 1000, isStrongClick(i, level.timeSignature))),
+      ...schedule.noteTimesMs.map((ms, i) =>
+        playTone(NOTE_FREQ_HZ, Math.min(NOTE_MAX_SEC, schedule.noteDurationsMs[i] / 1000), t0 + ms / 1000)
+      ),
     ];
     setListening(true);
     listenTimerRef.current = window.setTimeout(
       () => setListening(false),
-      (LEAD_SEC + NOTE_DURATION_SEC) * 1000 + schedule.totalMs
+      LEAD_SEC * 1000 + schedule.totalMs
     );
   };
 
   const run = useTapRun({
     onFrame: (elapsed) => {
       // Indicador neutro de batida (sem notação): atualiza o estado só quando muda.
-      const b = elapsed >= 0 ? Math.min(Math.floor(elapsed / mpb) + 1, beatsTotal) : 0;
+      const b = elapsed >= 0 ? Math.min(Math.floor(elapsed / clickMs) + 1, beatsTotal) : 0;
       if (b !== lastBeatRef.current) {
         lastBeatRef.current = b;
         setBeat(b);
@@ -184,7 +190,7 @@ export function DictationMode({ level, onFinished, onRunningChange }: DictationM
           <h3 className="text-lg font-bold">
             Ditado Rítmico · {level.name}
             <span className="block text-sm font-normal text-fg-soft">
-              {bpm} BPM, {DICTATION_BARS} compasso tocado {DICTATION_REPEATS} vezes
+              {bpm} BPM, {bars === 1 ? "1 compasso tocado" : `${bars} compassos tocados`} {DICTATION_REPEATS} vezes
             </span>
           </h3>
           <ol className="flex gap-4 text-sm font-bold">

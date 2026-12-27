@@ -3,6 +3,25 @@
 O que foi feito em cada etapa, da mais nova para a mais antiga. Começa em 2026-12-26, com o fluxo
 contínuo; antes disso, veja os commits.
 
+## 8. Leitura completa (2026-12-26)
+**Plano**
+- **8a:** Livre e Cronometrado ganham região do braço, corda e acidentes. Responde-se pelo nome
+  (letra com ♭, ♮ ou ♯) ou no braço, na altura certa.
+- **8b:** ligadura (nível 9) e síncope (nível 10) no Tap e no Ditado. A nota ligada não pede toque.
+- **8c:** 6/8 no Tap (nível 11), com o BPM na semínima pontuada, como na base. O editor de frases
+  ganha compasso; nota que passa da barra sai ligada.
+- **8d:** semicolcheia, colcheia pontuada, pausa de semicolcheia e tercina, uma por nível (12 a 16).
+  As figuras entram no editor de frases e na linha das músicas.
+
+**Escolhas**
+- No nome, vale o que está escrito: F# e Gb são respostas diferentes. No braço, vale a altura.
+- Tercina começa em um tempo e só aceita outra tercina até fechar o grupo.
+- "Ligar à anterior" na linha e nas frases. Trocar a altura leva as ligadas junto.
+- O "♩ = 80" saiu de cima das pautas: a tela já mostra o BPM, e em 6/8 os dois números não batiam.
+- No Ditado, cada nota agora soa pelo tempo escrito; antes todas duravam 0,3 s.
+- O mapa ganhou "Compasso 6/8" e "Semicolcheias e tercinas", e a síncope ganhou exercícios.
+- **Banco:** nada mudou.
+
 ## 7. Improviso (2026-12-26)
 **Plano**
 - **7a:** níveis 8 (cerco), 9 (começar na 3ª ou na 5ª) e 10 (marcos próximos) na leitura da linha;

@@ -250,7 +250,7 @@ O exercício no braço diz a nota pedida; "Mostrar" revela os lugares certos.
 |---|---|---|
 | M1 | Leitura, Cronometrado: rodada de 10 notas até o fim; abrir Progresso, Exercícios | O resultado aparece com nome legível; formato contínuo não entra |
 | M2 | Leitura, Ditado: mudar o BPM, ouvir e responder; ouvir o mesmo ritmo de novo | O ritmo toca no BPM escolhido; só a primeira reprodução de cada ritmo conta |
-| M3 | Banco vazio, Progresso, "Mapa de teoria" | 31 tópicos em 4 voltas; "Notas no braço" é o próximo; o texto explica praticado e dominado |
+| M3 | Banco vazio, Progresso, "Mapa de teoria" | 33 tópicos em 4 voltas; "Notas no braço" é o próximo; o texto explica praticado e dominado |
 | M4 | Abrir "Tríades" e clicar em "Intervalos", no que vem antes | O painel abre logo abaixo da volta e vai para o outro tópico; nada fica trancado |
 | M5 | Praticar "Tríades" até o fim, com tudo certo; "Ver no mapa" | 100%; o mapa abre em Tríades, agora "Praticado", com melhor % e tentativas |
 | M6 | Em uma rodada: errar uma pergunta e usar "Mostrar" em outra | Cada uma diz que não conta; as duas aparecem em "Para rever", com a resposta certa |
@@ -304,6 +304,31 @@ app; não há microfone. Teclas: fila do Z = corda E, A = corda A, Q = corda D, 
 | N22 | Gravar 2 voltas tocando só na primeira | Só a volta 1 pode virar linha |
 | N23 | Depois do N18, soltar o banco e usar "Tentar gravar de novo" | O aviso some; o improviso continua lá depois de reabrir |
 | N21 | Música ainda não salva, Improviso | Pede para salvar antes |
+
+### O. Leitura completa (etapa 8)
+
+| # | Fazer | Esperado |
+|---|---|---|
+| O1 | Livre: trocar região, corda e acidentes | A nota muda e sempre existe na região e na corda escolhidas |
+| O2 | Livre "Com ♯ e ♭": responder certo, com o acidente errado e com o outro nome da mesma nota | Só o nome escrito vale; o retorno diz qual era ou que o som é o mesmo |
+| O3 | Livre "Responder no braço": lugar certo, outra oitava, nota errada; conferir também na clave de Sol | Os nomes ficam escondidos até responder; vale qualquer lugar com aquela altura; depois os lugares certos acendem |
+| O4 | Cronometrado com acidentes, por nome e no braço, até o fim | 10 notas; o tempo por nota e o resumo estão certos; o resultado entra no Progresso |
+| O5 | Cronometrado em uma corda só | Avisa e não entra no Progresso |
+| O6 | Passar das opções do Livre para o Cronometrado e voltar | As escolhas são as mesmas nos dois |
+| O7 | Tap e Ditado: ver os 16 níveis (no Ditado todos abrem) | Nomes legíveis; cada nível mostra a figura que o nome promete e uma frase de ajuda no Tap |
+| O8 | Nível 9, Ligadura, no Tap e no Ditado: tocar só as notas atacadas | A ligada não pede toque; tocar todas as atacadas dá 100%; no Ditado são 2 compassos, 2 vezes |
+| O9 | Nível 10, Síncope | Aparece colcheia, semínima, colcheia a partir do tempo 1 ou do 3 |
+| O10 | Nível 11, 6/8 | Contagem de 6; cliques mais fortes no 1 e no 4; a 50 BPM cada pulso dura 1,2 s; o cursor acompanha até o fim |
+| O11 | Níveis 12 a 16: tocar nos tempos certos | Compassos fechados; cursor e cliques juntos; 100% é possível |
+| O12 | Quem já tinha passado do nível 8 | O nível 9 abre; o progresso antigo continua; Início mostra "de 16 níveis" |
+| O13 | Editor de frases: todas as figuras, em 4/4, 3/4 e 6/8, nas três visões | Barras certas; nota que passa da barra sai ligada; o som e o cursor acompanham |
+| O14 | Editor de frases: "Ligar à anterior" em passo vazio, em passo igual e em passo diferente | Continua a nota sem novo ataque; desfaz; em nota diferente fica desligado |
+| O15 | Linha: escrever com "Mais figuras" | Tercina aberta só aceita outra até fechar o grupo; o compasso soma certo; a pauta mostra as figuras |
+| O16 | Linha: "Ligar à anterior" atravessando o compasso; tocar; trocar a altura da primeira; "Desfazer"; salvar e reabrir com `--manter` | Um ataque só; as ligadas acompanham a altura; tudo volta igual |
+| O17 | Linha em 6/8 e troca de compasso com figuras rápidas | Nada estoura o compasso |
+| O18 | Mapa: "Ligadura e síncope", "Compasso 6/8" e "Semicolcheias e tercinas" | Texto e exercícios; cada exercício abre o nível certo ou diz que está trancado |
+| O19 | Todas as telas acima em 800×600 | Nada cortado nem sobreposto; na Linha, a grade continua visível sobre o braço |
+| O20 | Trocar de modo ou de módulo com o Tap, o Ditado e as frases tocando | O som para; nenhum erro |
 
 ## Registro das verificações
 

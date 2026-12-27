@@ -3,6 +3,7 @@ import type { Clef } from "../engine/rhythm-engine";
 import type { SongDraft } from "../engine/song-draft";
 import type { GuidedSession } from "../engine/guided-session";
 import type { TheoryTopicId } from "../data/theory-content-seed";
+import { DEFAULT_NOTE_RANGE, type NoteRange } from "../engine/reading-engine";
 import type { StaveDisplayMode } from "../components/RhythmStaff";
 
 export type ModuleId = "home" | "reading" | "ear" | "theory" | "progress" | "library" | "practice";
@@ -22,6 +23,11 @@ interface AppState {
   /** Clave de escrita do Módulo 1 (global aos 4 modos). Só notação — alturas não mudam. */
   clef: Clef;
   setClef: (clef: Clef) => void;
+  /** Notas treinadas no Livre e no Cronometrado, e onde responder. Não persiste. */
+  noteRange: NoteRange;
+  setNoteRange: (range: NoteRange) => void;
+  noteAnswer: "name" | "fret";
+  setNoteAnswer: (on: "name" | "fret") => void;
   /**
    * Exibição da pauta no Módulo 2 (2.6): partitura, tablatura ou ambas. Compartilhado
    * entre Explorar escalas e Editor de frases; NÃO persiste entre sessões (decisão).
@@ -66,6 +72,10 @@ export const useAppStore = create<AppState>((set) => ({
   setActiveModule: (module) => set({ activeModule: module }),
   clef: "F",
   setClef: (clef) => set({ clef }),
+  noteRange: DEFAULT_NOTE_RANGE,
+  setNoteRange: (noteRange) => set({ noteRange }),
+  noteAnswer: "name",
+  setNoteAnswer: (noteAnswer) => set({ noteAnswer }),
   staveDisplay: "score",
   setStaveDisplay: (staveDisplay) => set({ staveDisplay }),
 

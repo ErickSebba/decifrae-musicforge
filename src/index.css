@@ -342,8 +342,13 @@
   }
 
   .seg-tight > button {
-    padding-inline: 0.625rem;
+    padding-inline: 0.4rem;
     font-size: var(--text-sm);
+  }
+  .seg-glyph > button {
+    min-height: var(--spacing-control);
+    padding-inline: 0.75rem;
+    font-size: var(--text-2xl);
   }
   .seg-wide > button {
     flex: 1 1 auto;
@@ -356,8 +361,14 @@
   /* Trilha de níveis: pontos sobre uma corda. */
   .path {
     display: grid;
-    grid-auto-flow: column;
-    grid-auto-columns: 1fr;
+    grid-template-columns: repeat(8, 1fr);
+  }
+  @media (min-width: 1800px) {
+    .path {
+      grid-template-columns: none;
+      grid-auto-flow: column;
+      grid-auto-columns: 1fr;
+    }
   }
   .path > button {
     position: relative;
