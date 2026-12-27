@@ -70,7 +70,7 @@ Só no Windows, na raiz do projeto, com `npm install` já feito.
 | ID | Fazer | Esperado |
 |---|---|---|
 | C1 | Tap, nível 1: tocar todas as notas com ESPAÇO no tempo certo | Cerca de 100%, "Passou!", e o resultado aparece no nível |
-| C2 | Tap: iniciar e não tocar nada | 0%, todas "não tocadas", não passa |
+| C2 | Tap: iniciar e não tocar nada | 0%, todas "sem toque", não passa |
 | C3 | Tap: iniciar e clicar em Parar no meio | Para na hora; nada é gravado |
 | C4 | Cronometrado: responder uma certa e uma errada | Retorno correto nas duas; a certa é mostrada no erro |
 | C5 | Ditado: ouvir e repetir com ESPAÇO | A pauta não aparece antes da resposta; o resultado aparece no fim |
@@ -335,6 +335,8 @@ app; não há microfone. Teclas: fila do Z = corda E, A = corda A, Q = corda D, 
 | O24 | Improviso: segurar uma nota por cima da barra e guardar a volta como linha | A nota sai ligada e soa inteira |
 | O25 | Tap e Ditado: segurar ESPAÇO durante a rodada | Conta um toque só; a página não rola |
 | O26 | Tap com fone sem fio, tocando junto do que se ouve | Os acertos não saem atrasados; o cursor anda com o som ouvido; a última nota ainda conta |
+| O27 | Tap e Ditado: bater ESPAÇO sem parar; tocar o dobro das notas | Não passa; aparece "Toque a mais" e o resumo conta essas notas |
+| O28 | Tap: tocar tudo certo, com um toque a mais no meio e outro em uma pausa | Cada toque a mais tira uma nota; o resto vale; os números do resumo somam o total |
 
 ## Registro das verificações
 

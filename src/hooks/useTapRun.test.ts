@@ -64,35 +64,44 @@ describe("avaliação dos toques", () => {
     expect(result.current.feedback).toBe("Bom");
     tapAt(3150);
     expect(result.current.feedback).toBe("Errou");
-    expect(result.current.counts).toEqual({ perfect: 1, good: 1, miss: 1 });
+    expect(result.current.counts).toEqual({ perfect: 1, good: 1, miss: 1, extra: 0 });
   });
 
-  it("um alvo só vale uma vez: tocar de novo em cima dele é erro", () => {
+  it("tocar de novo na vez da nota anula o acerto, e a tela avisa", () => {
     const { result, tapAt } = startRun();
     tapAt(10);
+    expect(result.current.counts.perfect).toBe(1);
     tapAt(30);
-    expect(result.current.counts).toEqual({ perfect: 1, good: 0, miss: 1 });
+    expect(result.current.counts).toEqual({ perfect: 0, good: 0, miss: 0, extra: 1 });
+    expect(result.current.feedback).toBe("Toque a mais");
+  });
+
+  it("toque depois do fim do trecho não estraga a última nota", () => {
+    const { result, tapAt } = startRun();
+    tapAt(3000);
+    tapAt(4100);
+    expect(result.current.counts).toEqual({ perfect: 1, good: 0, miss: 0, extra: 0 });
   });
 
   it("tocar na pausa é erro", () => {
     const { result, tapAt } = startRun();
     tapAt(1000);
-    expect(result.current.counts).toEqual({ perfect: 0, good: 0, miss: 1 });
+    expect(result.current.counts).toEqual({ perfect: 0, good: 0, miss: 1, extra: 0 });
   });
 
   it("primeira nota um pouco adiantada, ainda na contagem, vale", () => {
     const { result, tapAt } = startRun();
     tapAt(-30);
-    expect(result.current.counts).toEqual({ perfect: 1, good: 0, miss: 0 });
+    expect(result.current.counts).toEqual({ perfect: 1, good: 0, miss: 0, extra: 0 });
     tapAt(20); // o alvo já foi usado
-    expect(result.current.counts.miss).toBe(1);
+    expect(result.current.counts.extra).toBe(1);
   });
 
   it("toque durante a contagem não conta", () => {
     const { result, tapAt } = startRun();
     tapAt(-2000);
     expect(result.current.phase).toBe("countin");
-    expect(result.current.counts).toEqual({ perfect: 0, good: 0, miss: 0 });
+    expect(result.current.counts).toEqual({ perfect: 0, good: 0, miss: 0, extra: 0 });
   });
 });
 
@@ -105,7 +114,7 @@ describe("tecla segurada", () => {
       // fireEvent devolve false quando o padrão do navegador foi cancelado.
       expect(fireEvent.keyDown(window, { code: "Space", repeat: true })).toBe(false);
     }
-    expect(result.current.counts).toEqual({ perfect: 1, good: 0, miss: 0 });
+    expect(result.current.counts).toEqual({ perfect: 1, good: 0, miss: 0, extra: 0 });
     tapAt(2010); // soltou e apertou de novo
     expect(result.current.counts.perfect).toBe(2);
   });
@@ -117,7 +126,7 @@ describe("atraso da saída de som (fone sem fio)", () => {
     const { result, tapAt, advanceTo } = startRun();
     const targets = expectedTapTimes(startArgs(false).pattern);
     for (const ms of targets) tapAt(ms + 350);
-    expect(result.current.counts).toEqual({ perfect: targets.length, good: 0, miss: 0 });
+    expect(result.current.counts).toEqual({ perfect: targets.length, good: 0, miss: 0, extra: 0 });
     advanceTo(4000 + 300 + 340);
     expect(result.current.phase).toBe("playing"); // o fim espera o som terminar
     advanceTo(4000 + 300 + 370);
@@ -184,6 +193,6 @@ describe("ciclo de vida", () => {
       result.current.stop("idle");
       result.current.start(startArgs(false));
     });
-    expect(result.current.counts).toEqual({ perfect: 0, good: 0, miss: 0 });
+    expect(result.current.counts).toEqual({ perfect: 0, good: 0, miss: 0, extra: 0 });
   });
 });

@@ -2,19 +2,21 @@ import { useEffect, useRef, useState } from "react";
 import { audioContextTime, heardTime, playClick } from "../engine/audio-engine";
 import {
   DEFAULT_WINDOWS,
-  classifyTap,
   clickBeats,
+  countTaps,
   isStrongClick,
+  judgeTap,
   metronomeClickTimes,
   msPerBeat,
   type RhythmPattern,
+  type TapCounts,
   type TapResult,
 } from "../engine/rhythm-engine";
 
 /**
  * Mecânica compartilhada de execução rítmica (Tap e Ditado), extraída 1:1 do TapMode:
  * count-in de cliques sempre audível, t0 no clock do AudioContext (fonte de verdade),
- * metrônomo opcional, loop de RAF, tap classificado por classifyTap com alvos consumíveis,
+ * metrônomo opcional, loop de RAF, um único toque por nota (judgeTap),
  * auto-stop em durationMs + 300. Sons são agendados no relógio do áudio; cursor, toques e fim da
  * rodada seguem o que já se ouve (heardTime), para o atraso de um fone não virar erro. O chamador pluga o que é dele via callbacks: cursor da
  * partitura e logs de diagnóstico (Tap) entram por onFrame/onDiscardedTap/onTapResult.
@@ -26,6 +28,12 @@ import {
 
 export type TapRunPhase = "idle" | "countin" | "playing" | "done";
 
+const FEEDBACK: Record<TapResult, string> = {
+  perfect: "Perfeito!",
+  good: "Bom",
+  miss: "Errou",
+  extra: "Toque a mais",
+};
 const LEAD_SEC = 0.15; // pequeno offset para não agendar cliques no passado
 
 export interface TapRunStartArgs {
@@ -54,17 +62,13 @@ export function useTapRun(callbacks: TapRunCallbacks = {}) {
   cbRef.current = callbacks;
 
   const [phase, setPhaseState] = useState<TapRunPhase>("idle");
-  const [counts, setCounts] = useState<Record<TapResult, number>>({
-    perfect: 0,
-    good: 0,
-    miss: 0,
-  });
+  const [counts, setCounts] = useState<TapCounts>(() => countTaps(new Map()));
   const [feedback, setFeedback] = useState("");
 
   const phaseRef = useRef<TapRunPhase>("idle");
   const rafRef = useRef<number | null>(null);
   const t0Ref = useRef(0); // tempo (s) do contexto onde o padrão começa (após count-in)
-  const consumedRef = useRef<Set<number>>(new Set());
+  const judgedRef = useRef<Map<number, TapResult>>(new Map());
   const scheduledRef = useRef<OscillatorNode[]>([]);
   const targetsRef = useRef<number[]>([]);
   const durationMsRef = useRef(0);
@@ -91,8 +95,8 @@ export function useTapRun(callbacks: TapRunCallbacks = {}) {
 
   /** Arma count-in + clock + loop. Retorna countInStart/t0 (s) pro log do chamador. */
   const start = (args: TapRunStartArgs): { countInStart: number; t0: number } => {
-    consumedRef.current = new Set();
-    setCounts({ perfect: 0, good: 0, miss: 0 });
+    judgedRef.current = new Map();
+    setCounts(countTaps(judgedRef.current));
     setFeedback("");
     targetsRef.current = args.targets;
     durationMsRef.current = args.durationMs;
@@ -138,20 +142,18 @@ export function useTapRun(callbacks: TapRunCallbacks = {}) {
     // A margem do acerto vale também para quem adianta a primeira nota, ainda na contagem.
     const tapMs = (heardTime() - t0Ref.current) * 1000;
     const firstNote = phaseRef.current === "countin" && tapMs >= -DEFAULT_WINDOWS.goodMs && targetsRef.current[0] === 0;
-    if (phaseRef.current !== "playing" && !firstNote) {
+    // Depois do fim ainda se espera a última nota atrasada; o que passa disso já não é do trecho.
+    const targets = targetsRef.current;
+    const lastMs = Math.max(durationMsRef.current, targets[targets.length - 1] + DEFAULT_WINDOWS.goodMs);
+    if ((phaseRef.current !== "playing" && !firstNote) || tapMs > lastMs) {
       cbRef.current.onDiscardedTap?.(tapMs);
       return;
     }
-    const { result, index } = classifyTap(
-      tapMs,
-      targetsRef.current,
-      DEFAULT_WINDOWS,
-      consumedRef.current
-    );
+    const { result, index } = judgeTap(tapMs, targets, judgedRef.current);
     cbRef.current.onTapResult?.(tapMs, result, index);
-    if (index >= 0) consumedRef.current.add(index);
-    setCounts((c) => ({ ...c, [result]: c[result] + 1 }));
-    setFeedback(result === "perfect" ? "Perfeito!" : result === "good" ? "Bom" : "Errou");
+    judgedRef.current.set(index, result);
+    setCounts(countTaps(judgedRef.current));
+    setFeedback(FEEDBACK[result]);
   };
 
   const tapRef = useRef(tap);

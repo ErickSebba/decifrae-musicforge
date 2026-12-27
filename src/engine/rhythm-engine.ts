@@ -84,7 +84,8 @@ export interface TapWindows {
   goodMs: number;
 }
 
-export type TapResult = "perfect" | "good" | "miss";
+/** "miss" = tocada fora de hora; "extra" = mais de um toque na vez da nota. */
+export type TapResult = "perfect" | "good" | "miss" | "extra";
 
 export const DEFAULT_WINDOWS: TapWindows = { perfectMs: 50, goodMs: 120 };
 
@@ -148,30 +149,44 @@ export function dictationSchedule(pattern: RhythmPattern, leadInClicks: number):
   };
 }
 
+/** Nota de quem é a vez: de meio caminho da anterior (incluído) até meio caminho da seguinte. */
+function turnAt(tapMs: number, targets: readonly number[]): number {
+  let turn = 0;
+  while (turn + 1 < targets.length && tapMs >= (targets[turn] + targets[turn + 1]) / 2) turn++;
+  return turn;
+}
+
 /**
- * Classifica um tap contra os alvos, ignorando os já consumidos. Retorna o alvo casado
- * (index) para o chamador marcá-lo como consumido. Sem alvo dentro de `goodMs` → miss.
+ * Avalia um toque: a nota só vale com um único toque na vez dela, dentro de `goodMs`. O segundo
+ * toque anula a nota ("extra"), mesmo que o primeiro tenha acertado: bater sem parar não passa.
+ * `judged` traz o resultado das notas que já receberam toque.
  */
-export function classifyTap(
+export function judgeTap(
   tapMs: number,
-  targets: number[],
-  windows: TapWindows = DEFAULT_WINDOWS,
-  consumed: Set<number> = new Set()
+  targets: readonly number[],
+  judged: ReadonlyMap<number, TapResult> = new Map(),
+  windows: TapWindows = DEFAULT_WINDOWS
 ): { result: TapResult; index: number } {
-  let bestIndex = -1;
-  let bestDiff = Infinity;
-  for (let i = 0; i < targets.length; i++) {
-    if (consumed.has(i)) continue;
-    const diff = Math.abs(tapMs - targets[i]);
-    if (diff < bestDiff) {
-      bestDiff = diff;
-      bestIndex = i;
-    }
-  }
-  if (bestIndex === -1 || bestDiff > windows.goodMs) {
-    return { result: "miss", index: -1 };
-  }
-  return { result: bestDiff <= windows.perfectMs ? "perfect" : "good", index: bestIndex };
+  const index = turnAt(tapMs, targets);
+  if (judged.has(index)) return { result: "extra", index };
+  const diff = Math.abs(tapMs - targets[index]);
+  return { result: diff <= windows.perfectMs ? "perfect" : diff <= windows.goodMs ? "good" : "miss", index };
+}
+
+export type TapCounts = Record<TapResult, number>;
+
+/** Quantas notas há em cada resultado. As que não aparecem não foram tocadas. */
+export function countTaps(judged: ReadonlyMap<number, TapResult>): TapCounts {
+  const counts: TapCounts = { perfect: 0, good: 0, miss: 0, extra: 0 };
+  for (const result of judged.values()) counts[result]++;
+  return counts;
+}
+
+/** Resumo por extenso: toda nota do trecho aparece em um grupo só. */
+export function describeTaps(counts: TapCounts, total: number): string {
+  const { perfect, good, miss, extra } = counts;
+  const untouched = total - perfect - good - miss - extra;
+  return `${perfect + good} de ${total} notas (${perfect} perfeitas, ${good} boas). Perdidas: ${miss} fora de hora, ${extra} com toque a mais, ${untouched} sem toque.`;
 }
 
 const DURATION_TOKEN: Record<number, string> = { 4: "1", 2: "2", 1: "4", 0.5: "8", 0.25: "16", 0.125: "32" };

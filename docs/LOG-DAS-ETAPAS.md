@@ -7,7 +7,9 @@ contínuo; antes disso, veja os commits.
 - ESPAÇO segurado conta um toque só.
 - Toques, cursor e fim da rodada seguem o som que já saiu na caixa: fone sem fio não atrasa mais os
   acertos. Depende de o sistema informar o atraso do aparelho.
-- Nenhum progresso salvo mudou. Toque a mais ainda não desconta: a regra espera decisão.
+- **Um único toque por nota** (decisão do usuário): a vez da nota vai de meio caminho da anterior até
+  meio caminho da seguinte. Com dois toques, ela não vale. Bater sem parar não passa mais.
+- Nenhum progresso salvo mudou.
 
 ## 8. Leitura completa (2026-12-26)
 **Plano**

@@ -1,8 +1,10 @@
 import { describe, it, expect } from "vitest";
 import {
-  classifyTap,
+  countTaps,
+  describeTaps,
   dictationSchedule,
   expectedTapTimes,
+  judgeTap,
   metronomeClickTimes,
   patternDurationMs,
   patternToTex,
@@ -10,6 +12,7 @@ import {
   splitIntoBars,
   texBeat,
   type RhythmPattern,
+  type TapResult,
 } from "./rhythm-engine";
 
 const FOUR_QUARTERS: RhythmPattern = {
@@ -91,31 +94,42 @@ describe("patternDurationMs", () => {
   });
 });
 
-describe("classifyTap", () => {
-  const targets = [0, 1000, 2000, 3000];
+describe("judgeTap — um único toque por nota", () => {
+  const targets = [0, 1000, 2000];
+  const play = (taps: number[], notes = targets) => {
+    const judged = new Map<number, TapResult>();
+    for (const t of taps) {
+      const { result, index } = judgeTap(t, notes, judged);
+      judged.set(index, result);
+    }
+    return countTaps(judged);
+  };
 
-  it("dentro de perfectMs → perfect", () => {
-    expect(classifyTap(1030, targets).result).toBe("perfect");
+  it("margens de 50 e 120 ms, incluídas, para os dois lados", () => {
+    expect([950, 1050, 880, 1120, 879, 1121].map((t) => judgeTap(t, targets).result)).toEqual([
+      "perfect", "perfect", "good", "good", "miss", "miss",
+    ]);
   });
-
-  it("entre perfectMs e goodMs → good", () => {
-    expect(classifyTap(1100, targets).result).toBe("good");
+  it("a vez muda no meio do caminho, e o empate é da nota seguinte", () => {
+    expect([-80, 499, 500, 1499, 5000].map((t) => judgeTap(t, targets).index)).toEqual([0, 0, 1, 1, 2]);
   });
-
-  it("fora de goodMs → miss (index -1)", () => {
-    const r = classifyTap(1500, targets);
-    expect(r.result).toBe("miss");
-    expect(r.index).toBe(-1);
+  it("o segundo toque anula a nota, tenha vindo antes ou depois do certo", () => {
+    expect(play([0, 200, 1000, 2000])).toEqual({ perfect: 2, good: 0, miss: 0, extra: 1 });
+    expect(play([0, 700, 1000, 2000])).toEqual({ perfect: 2, good: 0, miss: 0, extra: 1 });
   });
-
-  it("não casa um alvo já consumido", () => {
-    const consumed = new Set<number>([1]);
-    // 1000 está consumido; o mais próximo livre é 0 ou 2000 (1000 de distância) → miss.
-    expect(classifyTap(1000, targets, undefined, consumed).result).toBe("miss");
+  it("bater sem parar não acerta nada", () => {
+    const hammer = Array.from({ length: 30 }, (_, i) => i * 100);
+    expect(play(hammer)).toEqual({ perfect: 0, good: 0, miss: 0, extra: 3 });
   });
-
-  it("retorna o index do alvo casado para consumo", () => {
-    expect(classifyTap(2010, targets).index).toBe(2);
+  it("semicolcheias a 50 BPM: tocar certo dá tudo certo; o dobro, nada", () => {
+    const notes = Array.from({ length: 16 }, (_, i) => i * 300);
+    expect(play(notes.map((t) => t + 60), notes).good).toBe(16);
+    expect(play(notes.flatMap((t) => [t, t + 140]), notes).extra).toBe(16);
+  });
+  it("o resumo põe cada nota em um grupo só", () => {
+    expect(describeTaps(play([0, 200, 1300]), 3)).toBe(
+      "0 de 3 notas (0 perfeitas, 0 boas). Perdidas: 1 fora de hora, 1 com toque a mais, 1 sem toque."
+    );
   });
 });
 

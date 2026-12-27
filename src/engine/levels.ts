@@ -84,7 +84,7 @@ export interface LevelSummary {
 
 /**
  * Aprovação: Perfeito+Bom sobre o TOTAL de alvos. Alvos não tocados contam contra (ficam
- * fora de `hits`); taps extras aparecem como erro na UI mas não inflam o denominador.
+ * fora de `hits`), e nota com mais de um toque também: quem anula é o judgeTap.
  */
 export function computeSummary(
   counts: { perfect: number; good: number },

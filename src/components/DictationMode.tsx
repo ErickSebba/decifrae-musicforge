@@ -10,6 +10,7 @@ import {
 } from "../engine/audio-engine";
 import {
   clickBeats,
+  describeTaps,
   dictationSchedule,
   expectedTapTimes,
   isStrongClick,
@@ -180,7 +181,6 @@ export function DictationMode({ level, onFinished, onRunningChange }: DictationM
 
   const summary =
     stage === "done" ? computeSummary(run.counts, targets.length, level.passThreshold) : null;
-  const missedTargets = targets.length - (run.counts.perfect + run.counts.good);
   const stageIndex = STAGES.findIndex((s) => s.id === stage);
 
   return (
@@ -263,11 +263,7 @@ export function DictationMode({ level, onFinished, onRunningChange }: DictationM
               </p>
               <div className="min-w-60 flex-1 text-sm text-fg-soft">
                 <p>Referência do nível: {Math.round(level.passThreshold * 100)}%</p>
-                <p>
-                  {summary.hits} de {targets.length} notas ({run.counts.perfect} perfeitas,{" "}
-                  {run.counts.good} boas), {missedTargets} não tocadas e {run.counts.miss} taps fora
-                  de hora
-                </p>
+                <p>{describeTaps(run.counts, targets.length)}</p>
               </div>
             </div>
             {/* Revelação: o padrão real que foi tocado/reproduzido. */}

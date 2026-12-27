@@ -4,6 +4,7 @@ import { BpmStepper } from "./BpmStepper";
 import { BeatDots, Button, Deck, Dot, Icon, TapFeedback } from "./ui";
 import {
   clickBeats,
+  describeTaps,
   expectedTapTimes,
   msPerBeat,
   patternDurationMs,
@@ -123,8 +124,6 @@ export function TapMode({ level, onNextLevel, onFinished, onRunningChange }: Tap
     return () => onRunningChange?.(false);
   }, [running, onRunningChange]);
 
-  // Alvo consumido <=> tap perfect/good, então "não tocadas" deriva das contagens.
-  const missedTargets = targets.length - (counts.perfect + counts.good);
   const summary =
     phase === "done" ? computeSummary(counts, targets.length, level.passThreshold) : null;
 
@@ -161,10 +160,7 @@ export function TapMode({ level, onNextLevel, onFinished, onRunningChange }: Tap
             </p>
             <div className="min-w-60 flex-1 text-sm text-fg-soft">
               <p>Mínimo para passar: {Math.round(level.passThreshold * 100)}%</p>
-              <p>
-                {summary.hits} de {targets.length} notas ({counts.perfect} perfeitas, {counts.good}{" "}
-                boas), {missedTargets} não tocadas e {counts.miss} taps fora de hora
-              </p>
+              <p>{describeTaps(counts, targets.length)}</p>
             </div>
             <div className="flex gap-2">
               <Button look="line" releaseFocus onClick={start}>
@@ -200,7 +196,7 @@ export function TapMode({ level, onNextLevel, onFinished, onRunningChange }: Tap
                 [
                   { label: "Perfeito", value: counts.perfect, dot: "full", color: "text-good" },
                   { label: "Bom", value: counts.good, dot: "half", color: "text-fg" },
-                  { label: "Errou", value: counts.miss, dot: "empty", color: "text-bad" },
+                  { label: "Errou", value: counts.miss + counts.extra, dot: "empty", color: "text-bad" },
                 ] as const
               ).map((item) => (
                 <div key={item.label}>
