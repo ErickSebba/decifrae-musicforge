@@ -480,7 +480,8 @@ export function lineToTex(
 ): string {
   const { ts, count, clef, tempo, key, tuning } = opts;
   const header = [
-    `\\tempo ${Math.round(tempo)}`,
+    // Sem arredondar para inteiro: em 6/8 o andamento pode ser quebrado, e o cursor se afastaria do som.
+    `\\tempo ${Number(tempo.toFixed(3))}`,
     `\\tuning ${[...tuning].reverse().map((n) => n.toLowerCase()).join(" ")}`,
     `\\displaytranspose ${clef === "G" ? 24 : 12}`,
     `\\ts ${ts.count} ${ts.unit}`,

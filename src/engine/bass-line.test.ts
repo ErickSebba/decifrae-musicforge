@@ -213,3 +213,8 @@ describe("figuras rápidas e ligadura (etapa 8)", () => {
     expect(read[2][0].notes[0].isTieDestination).toBe(true);
   });
 });
+
+it("andamento quebrado (55 BPM em 6/8) vai exato para a pauta", () => {
+  const tex = lineToTex([], { ts: SIX, count: 1, clef: "F", tempo: 82.50000001, key: null, tuning: BASS_4_STRING, chords: [] });
+  expect(tex).toContain("\\tempo 82.5\n");
+});
