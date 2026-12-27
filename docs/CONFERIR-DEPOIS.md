@@ -46,6 +46,7 @@ quando ele responder. Marque o item ao conferir.
 | O improviso pode ter notas mais rápidas que a colcheia? | Tocam como foram, mas a pauta e a descrição vão até a colcheia |
 
 ## Limites conhecidos
+- Nota segurada de uma volta do improviso para a outra fica só na primeira ao virar linha.
 - Sair do Improviso no meio de uma gravação perde o que foi tocado nela.
 - O improviso guarda as notas, não o áudio: tocar com o baixo de verdade fica para o Módulo 6.
 - Fechar o app no meio da sessão guiada encerra a sessão sem registrar.

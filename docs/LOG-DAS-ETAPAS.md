@@ -26,6 +26,7 @@ contínuo; antes disso, veja os commits.
   gravou agora avisa e deixa tentar de novo; desafio repetia a mesma frase.
 - **2ª verificação (agente):** 8 de 9. Em "Ambas", a rolagem atrasava um compasso.
 - **Corrigido:** a tela segue a posição do destaque, e não a conta do compasso.
+- **3ª verificação (agente):** 3 de 3. Aprovada.
 
 ## 6. Estudo guiado (2026-12-26)
 **Plano**
