@@ -22,6 +22,8 @@ export interface FakeAudio {
   clicks: () => FakeSound[];
   tones: () => FakeSound[];
   now: () => number;
+  /** Atraso entre o relógio do áudio e o que sai na caixa (fone sem fio). */
+  setLatency: (sec: number) => void;
   /** Avança o relógio até `sec`, disparando um quadro de animação a cada 10 ms. */
   advanceTo: (sec: number) => void;
   pendingFrames: () => number;
@@ -32,6 +34,7 @@ const STEP_SEC = 0.01;
 export function installFakeAudio(): FakeAudio {
   resetAudioContext();
   let now = 0;
+  let latency = 0;
   const sounds: FakeSound[] = [];
   const frames = new Map<number, FrameRequestCallback>();
   let nextFrameId = 1;
@@ -88,6 +91,9 @@ export function installFakeAudio(): FakeAudio {
     get currentTime() {
       return now;
     }
+    get outputLatency() {
+      return latency;
+    }
     resume() {
       return Promise.resolve();
     }
@@ -132,6 +138,7 @@ export function installFakeAudio(): FakeAudio {
     clicks: () => sounds.filter((s) => s.kind === "click"),
     tones: () => sounds.filter((s) => s.kind === "tone"),
     now: () => now,
+    setLatency: (sec) => (latency = sec),
     advanceTo(sec) {
       while (now < sec) {
         now = Math.min(sec, now + STEP_SEC);

@@ -20,6 +20,7 @@ quando ele responder. Marque o item ao conferir.
 - [ ] **Cerco:** as duas colcheias antes da troca soam bem nas suas músicas?
 - [ ] **Tap:** nas semicolcheias e na tercina, o acerto parece justo? A margem é a mesma das outras figuras.
 - [ ] **6/8:** os cliques fracos entre os dois pulsos ajudam ou atrapalham?
+- [ ] **Tap com fone sem fio:** tocando junto do que você ouve, os acertos saem no tempo?
 
 ## Gosto
 - [ ] **Leitura:** responder no braço vale em qualquer lugar com aquela altura. Prefere que só valha na região escolhida?
@@ -32,6 +33,21 @@ quando ele responder. Marque o item ao conferir.
 - [ ] **Improviso:** a descrição do que você tocou ajuda? Falta ou sobra alguma coisa?
 - [ ] **Desafios:** os 6 limites são úteis?
 - [ ] **Músicas:** o traço que liga sílabas separadas por um acorde ("n—a rua") está bom de ler?
+
+## Lições novas (etapa 12)
+Só dá para conferir quando as lições estiverem no app. O texto delas está em `docs/conteudo/licoes/`.
+- [ ] **Grave na caixa de som:** a corda E solta (E1) e pares como F1 e F♯1 se ouvem bem? Se não, os exemplos sobem uma oitava.
+- [ ] **Palavras:** "fino" e "grosso" soam naturais para apresentar agudo e grave?
+- [ ] **Contagem das semicolcheias:** "1, i, e, a" serve, ou você aprendeu outra?
+- [ ] **Oitava ou 7ª menor:** no começo de `tonica-oitava`, G e F graves e agudos soam diferentes o bastante?
+- [ ] **Aproximação e levada:** a diferença entre as duas versões é clara no cartão 1 de cada uma?
+- [ ] **Sensações:** o 7º grau "puxa", a diminuta "fica no ar" e o acorde com 7 "quer seguir". É o que você sente?
+- [ ] **Repouso em Em:** dá para ouvir que a música chegou, só pela ordem dos acordes?
+- [ ] **Notas tiradas da pentatônica:** C e F♯ chocam mesmo sobre o acorde G?
+- [ ] **Nota longa:** a tônica de seis tempos ainda soa no fim?
+- [ ] **9ª:** ela aparece com clareza em D7(9)?
+- [ ] **Andamento:** 60 a 90 BPM é confortável para clicar no braço? E 60 para bater semicolcheias?
+- [ ] **Dois sons no Ouvido:** o baixo e o teclado da base são diferentes o bastante para alternar?
 
 ## Decisões
 | Pergunta | O que está valendo |

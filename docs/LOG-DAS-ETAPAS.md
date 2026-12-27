@@ -3,6 +3,12 @@
 O que foi feito em cada etapa, da mais nova para a mais antiga. Começa em 2026-12-26, com o fluxo
 contínuo; antes disso, veja os commits.
 
+## Toques do Tap e do Ditado (2026-12-27)
+- ESPAÇO segurado conta um toque só.
+- Toques, cursor e fim da rodada seguem o som que já saiu na caixa: fone sem fio não atrasa mais os
+  acertos. Depende de o sistema informar o atraso do aparelho.
+- Nenhum progresso salvo mudou. Toque a mais ainda não desconta: a regra espera decisão.
+
 ## 8. Leitura completa (2026-12-26)
 **Plano**
 - **8a:** Livre e Cronometrado ganham região do braço, corda e acidentes. Responde-se pelo nome

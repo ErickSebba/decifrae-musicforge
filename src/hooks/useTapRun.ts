@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { audioContextTime, playClick } from "../engine/audio-engine";
+import { audioContextTime, heardTime, playClick } from "../engine/audio-engine";
 import {
   DEFAULT_WINDOWS,
   classifyTap,
@@ -15,7 +15,8 @@ import {
  * Mecânica compartilhada de execução rítmica (Tap e Ditado), extraída 1:1 do TapMode:
  * count-in de cliques sempre audível, t0 no clock do AudioContext (fonte de verdade),
  * metrônomo opcional, loop de RAF, tap classificado por classifyTap com alvos consumíveis,
- * auto-stop em durationMs + 300. O chamador pluga o que é dele via callbacks: cursor da
+ * auto-stop em durationMs + 300. Sons são agendados no relógio do áudio; cursor, toques e fim da
+ * rodada seguem o que já se ouve (heardTime), para o atraso de um fone não virar erro. O chamador pluga o que é dele via callbacks: cursor da
  * partitura e logs de diagnóstico (Tap) entram por onFrame/onDiscardedTap/onTapResult.
  *
  * IMPORTANTE (sincronia do cursor): o hook NÃO chama api.play() em lugar nenhum — o player
@@ -117,7 +118,7 @@ export function useTapRun(callbacks: TapRunCallbacks = {}) {
     setPhase("countin");
 
     const loop = () => {
-      const elapsed = (audioContextTime() - t0Ref.current) * 1000;
+      const elapsed = (heardTime() - t0Ref.current) * 1000;
       cbRef.current.onFrame?.(elapsed);
       if (elapsed >= 0) {
         if (phaseRef.current !== "playing") setPhase("playing");
@@ -135,13 +136,12 @@ export function useTapRun(callbacks: TapRunCallbacks = {}) {
 
   const tap = () => {
     // A margem do acerto vale também para quem adianta a primeira nota, ainda na contagem.
-    const early = (audioContextTime() - t0Ref.current) * 1000;
-    const firstNote = phaseRef.current === "countin" && early >= -DEFAULT_WINDOWS.goodMs && targetsRef.current[0] === 0;
+    const tapMs = (heardTime() - t0Ref.current) * 1000;
+    const firstNote = phaseRef.current === "countin" && tapMs >= -DEFAULT_WINDOWS.goodMs && targetsRef.current[0] === 0;
     if (phaseRef.current !== "playing" && !firstNote) {
-      cbRef.current.onDiscardedTap?.((audioContextTime() - t0Ref.current) * 1000);
+      cbRef.current.onDiscardedTap?.(tapMs);
       return;
     }
-    const tapMs = (audioContextTime() - t0Ref.current) * 1000;
     const { result, index } = classifyTap(
       tapMs,
       targetsRef.current,
@@ -162,7 +162,7 @@ export function useTapRun(callbacks: TapRunCallbacks = {}) {
     const handler = (e: KeyboardEvent) => {
       if (e.code === "Space") {
         e.preventDefault();
-        tapRef.current();
+        if (!e.repeat) tapRef.current(); // tecla segurada é um toque só
       }
     };
     window.addEventListener("keydown", handler);

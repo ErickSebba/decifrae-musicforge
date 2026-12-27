@@ -96,6 +96,45 @@ describe("avaliação dos toques", () => {
   });
 });
 
+describe("tecla segurada", () => {
+  it("conta um toque só e continua sem rolar a página", () => {
+    const { result, tapAt, advanceTo } = startRun();
+    tapAt(10);
+    for (const ms of [200, 1000, 2000]) {
+      advanceTo(ms);
+      // fireEvent devolve false quando o padrão do navegador foi cancelado.
+      expect(fireEvent.keyDown(window, { code: "Space", repeat: true })).toBe(false);
+    }
+    expect(result.current.counts).toEqual({ perfect: 1, good: 0, miss: 0 });
+    tapAt(2010); // soltou e apertou de novo
+    expect(result.current.counts.perfect).toBe(2);
+  });
+});
+
+describe("atraso da saída de som (fone sem fio)", () => {
+  it("quem toca junto do que ouve acerta, da primeira à última nota", () => {
+    audio.setLatency(0.35);
+    const { result, tapAt, advanceTo } = startRun();
+    const targets = expectedTapTimes(startArgs(false).pattern);
+    for (const ms of targets) tapAt(ms + 350);
+    expect(result.current.counts).toEqual({ perfect: targets.length, good: 0, miss: 0 });
+    advanceTo(4000 + 300 + 340);
+    expect(result.current.phase).toBe("playing"); // o fim espera o som terminar
+    advanceTo(4000 + 300 + 370);
+    expect(result.current.phase).toBe("done");
+  });
+
+  it("o cursor e os toques descartados usam o mesmo tempo", () => {
+    audio.setLatency(0.2);
+    let elapsed = NaN;
+    const onDiscardedTap = vi.fn();
+    const { tapAt } = startRun(false, { onFrame: (ms) => (elapsed = ms), onDiscardedTap });
+    tapAt(-1000);
+    expect(elapsed).toBeCloseTo(-1200, 6);
+    expect(onDiscardedTap.mock.calls[0][0]).toBeCloseTo(-1200, 6);
+  });
+});
+
 describe("ciclo de vida", () => {
   it("contagem → tocando → concluído sozinho, só depois do fim do ritmo", () => {
     const onStop = vi.fn();

@@ -333,6 +333,8 @@ app; não há microfone. Teclas: fila do Z = corda E, A = corda A, Q = corda D, 
 | O22 | Frases: mudar a duração de um passo ligado | Continua ligado |
 | O23 | Tap: tocar a primeira nota até 0,1 s antes do tempo, com ESPAÇO | Conta como acerto |
 | O24 | Improviso: segurar uma nota por cima da barra e guardar a volta como linha | A nota sai ligada e soa inteira |
+| O25 | Tap e Ditado: segurar ESPAÇO durante a rodada | Conta um toque só; a página não rola |
+| O26 | Tap com fone sem fio, tocando junto do que se ouve | Os acertos não saem atrasados; o cursor anda com o som ouvido; a última nota ainda conta |
 
 ## Registro das verificações
 

@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { audioContext } from "../engine/audio-engine";
+import { audioContext, heardTime } from "../engine/audio-engine";
 import { createBand, type Band, type BandPart } from "../engine/band";
 import { countInBeats, type Backing } from "../engine/backing";
 import type { TimeSignature } from "../engine/rhythm-engine";
@@ -193,8 +193,7 @@ export function useBackingPlayer(onFrame?: (beat: number | null) => void) {
   const heardBeat = (): number | null => {
     const r = run.current;
     if (!r) return null;
-    const ctx = audioContext();
-    return (ctx.currentTime - (ctx.outputLatency || 0) - r.origin) / r.secPerBeat;
+    return (heardTime() - r.origin) / r.secPerBeat;
   };
 
   useEffect(() => silence, []);

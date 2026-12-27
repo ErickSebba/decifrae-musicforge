@@ -82,9 +82,18 @@ export function resetAudioContext(): void {
 /** O contexto da app, para quem monta os próprios sons (band.ts). */
 export const audioContext = (): AudioContext => getContext();
 
-/** Relógio do AudioContext (segundos), fonte de verdade para timing do modo Tap. */
+/** Relógio do AudioContext (segundos), fonte de verdade para agendar sons. */
 export function audioContextTime(): number {
   return getContext().currentTime;
+}
+
+/**
+ * Instante que está saindo na caixa agora, no mesmo relógio. Em fone sem fio fica bem atrás do
+ * agendado, e quem toca segue o que ouve: é este o tempo para julgar toques.
+ */
+export function heardTime(): number {
+  const ctx = getContext();
+  return ctx.currentTime - (ctx.outputLatency || 0);
 }
 
 /**
