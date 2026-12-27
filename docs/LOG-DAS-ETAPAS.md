@@ -24,6 +24,8 @@ contínuo; antes disso, veja os commits.
 - **Corrigido:** ouvindo, a tela voltava ao cursor depois de o usuário rolar pela barra ou pelo
   teclado; volta sem nota virava linha vazia; anel aceso durante a pausa; improviso que o banco não
   gravou agora avisa e deixa tentar de novo; desafio repetia a mesma frase.
+- **2ª verificação (agente):** 8 de 9. Em "Ambas", a rolagem atrasava um compasso.
+- **Corrigido:** a tela segue a posição do destaque, e não a conta do compasso.
 
 ## 6. Estudo guiado (2026-12-26)
 **Plano**

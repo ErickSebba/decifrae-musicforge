@@ -183,14 +183,19 @@ describe("improviso", () => {
     document.getElementById("improv-staff")!.append(cursor);
     const scroll = vi.fn();
     cursor.scrollIntoView = scroll;
+    let top = 0;
+    cursor.getBoundingClientRect = () => ({ top: top - page.scrollTop }) as DOMRect;
     const from = audio.now();
     click("Ouvir");
-    to(from + 4.3);
     to(from + 4.5);
+    expect(scroll).not.toHaveBeenCalled(); // o destaque ainda não mudou de linha
+    top = 200;
+    to(from + 5);
     expect(scroll).toHaveBeenCalledTimes(1);
     page.scrollTop = 300;
     fireEvent.scroll(page);
-    for (const sec of [8.3, 8.5, 12.3, 12.5]) to(from + sec);
+    top = 400;
+    to(from + 9);
     expect(scroll).toHaveBeenCalledTimes(1);
     page.remove();
   });

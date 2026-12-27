@@ -141,6 +141,16 @@ export function SongImprov({ draft, onLines }: { draft: SongDraft; onLines: (lin
     target?.scrollIntoView?.({ block });
     scrolledTo.current = target?.closest("main")?.scrollTop ?? 0;
   };
+  /** Altura do destaque do compasso na página; null = ainda não vista nesta escuta. */
+  const cursorTop = useRef<number | null>(null);
+  /** O AlphaTab move o destaque quando quer: rola quando ele de fato mudou de linha. */
+  const followCursor = () => {
+    const cursor = document.querySelector("#improv-staff .at-cursor-bar");
+    if (!follow.current || !cursor) return;
+    const top = Math.round(cursor.getBoundingClientRect().top + (cursor.closest("main")?.scrollTop ?? 0));
+    if (cursorTop.current !== null && Math.abs(top - cursorTop.current) > 2) scrollTo(cursor, "nearest");
+    cursorTop.current = top;
+  };
   /** Traz a parte pedida para o alto da tela, depois que ela for desenhada. */
   const reveal = (id: string) => requestAnimationFrame(() => scrollTo(document.getElementById(id), "start"));
 
@@ -186,6 +196,7 @@ export function SongImprov({ draft, onLines }: { draft: SongDraft; onLines: (lin
     }
     if (!take || !shown) return;
     staff.current?.updatePosition(now * secondsPerBeat(take.bpm, take.timeSignature) * 1000);
+    followCursor();
     setBeat(Math.max(0, ...[...shown.chords.map((c) => c.start), ...shown.notes.flatMap((n) => [n.beat, n.beat + n.beats])].filter((s) => s <= now)));
   });
   useEffect(() => {
@@ -284,11 +295,11 @@ export function SongImprov({ draft, onLines }: { draft: SongDraft; onLines: (lin
 
   const recording = player.playing && mode === "record";
   const listening = player.playing && mode === "play";
-  const bar = listening && beat !== null && shown ? Math.floor(beat / shown.barLen) : null;
   useEffect(() => {
     const page = document.getElementById("improv-staff")?.closest("main");
     if (!listening || !page) return;
     follow.current = true;
+    cursorTop.current = null;
     scrolledTo.current = page.scrollTop;
     const onScroll = () => {
       if (Math.abs(page.scrollTop - scrolledTo.current) > 2) follow.current = false;
@@ -296,13 +307,6 @@ export function SongImprov({ draft, onLines }: { draft: SongDraft; onLines: (lin
     page.addEventListener("scroll", onScroll);
     return () => page.removeEventListener("scroll", onScroll);
   }, [listening]);
-  useEffect(() => {
-    if (!bar) return; // no primeiro compasso, a pauta já veio para o alto
-    const frame = requestAnimationFrame(() => {
-      if (follow.current) scrollTo(document.querySelector("#improv-staff .at-cursor-bar"), "nearest");
-    });
-    return () => cancelAnimationFrame(frame);
-  }, [bar]);
 
   if (!stored) {
     return (
@@ -340,6 +344,7 @@ export function SongImprov({ draft, onLines }: { draft: SongDraft; onLines: (lin
     setConfirming(false);
     deleteTake(take.id)
       .then(() => {
+        if (unsaved.includes(take.id)) clearDbFailure(); // o aviso era deste improviso
         setTakes(rest);
         setShownId(rest[0]?.id ?? null);
       })
