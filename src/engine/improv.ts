@@ -125,10 +125,10 @@ const SOUNDING = (Object.keys(FIGURES) as FigureId[])
   .sort((a, b) => FIGURES[b].beats - FIGURES[a].beats);
 
 /**
- * Compassos escritos a partir das notas. Com `ties`, a nota que não cabe em uma figura ou passa do
- * compasso continua ligada (só para a pauta); sem elas, vale a maior figura e o resto é silêncio.
+ * Compassos escritos a partir das notas. A que não cabe em uma figura ou passa do compasso continua
+ * ligada.
  */
-export function notesToBars(notes: readonly PlacedNote[], ts: TimeSignature, count: number, ties: boolean): LineBar[] {
+export function notesToBars(notes: readonly PlacedNote[], ts: TimeSignature, count: number): LineBar[] {
   const barLen = beatsPerBar(ts);
   const bars: LineBar[] = Array.from({ length: count }, () => []);
   let at = 0;
@@ -145,7 +145,7 @@ export function notesToBars(notes: readonly PlacedNote[], ts: TimeSignature, cou
   for (const note of notes) {
     restUntil(note.beat);
     const end = note.beat + note.beats;
-    for (let first = true; at < end && (first || ties); first = false) {
+    for (let first = true; at < end; first = false) {
       const room = Math.min(end - at, barLen - (at % barLen));
       const figure = SOUNDING.find((f) => {
         const { beats } = FIGURES[f];
@@ -164,7 +164,7 @@ export function lapBars(notes: readonly PlacedNote[], take: Take, lap: number): 
   const inside = notes
     .filter((n) => n.beat >= from && n.beat < from + take.lapBeats)
     .map((n) => ({ ...n, beat: n.beat - from, beats: Math.min(n.beats, from + take.lapBeats - n.beat) }));
-  return notesToBars(inside, take.timeSignature, barCount(take.lapBeats, take.timeSignature), false);
+  return notesToBars(inside, take.timeSignature, barCount(take.lapBeats, take.timeSignature));
 }
 
 /** Voltas tocadas até o fim ou em parte. */

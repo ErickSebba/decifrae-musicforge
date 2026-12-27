@@ -329,6 +329,10 @@ app; não há microfone. Teclas: fila do Z = corda E, A = corda A, Q = corda D, 
 | O18 | Mapa: "Ligadura e síncope", "Compasso 6/8" e "Semicolcheias e tercinas" | Texto e exercícios; cada exercício abre o nível certo ou diz que está trancado |
 | O19 | Todas as telas acima em 800×600 | Nada cortado nem sobreposto; na Linha, a grade continua visível sobre o braço |
 | O20 | Trocar de modo ou de módulo com o Tap, o Ditado e as frases tocando | O som para; nenhum erro |
+| O21 | Livre: escolher ♯, voltar para "Só naturais" e responder | O acidente escolhido antes não vale |
+| O22 | Frases: mudar a duração de um passo ligado | Continua ligado |
+| O23 | Tap: tocar a primeira nota até 0,1 s antes do tempo, com ESPAÇO | Conta como acerto |
+| O24 | Improviso: segurar uma nota por cima da barra e guardar a volta como linha | A nota sai ligada e soa inteira |
 
 ## Registro das verificações
 
@@ -347,3 +351,4 @@ O verificador acrescenta uma linha por rodada.
 | 2026-12-26 | 24f936a | 7 | N1–N21, I1–I20, K1, K3–K11, K15, H1–H12, G1–G6, G12, C4, M8 e uso livre | 72 de 73 passaram. N20 falhou: rolar pela barra ou pelo teclado não impede a tela de voltar ao cursor. Uso livre: volta sem nota vira versão vazia da linha. Não aprovada |
 | 2026-12-26 | ae42605 | 7 (rodada 2) | N5, N6, N8, N12, N18, N20, N22, N23, I9 e uso livre | 8 de 9 passaram. F1 e F2 da rodada 1 corrigidas. N20 falhou só em "Ambas": no começo de cada linha da pauta a tablatura do compasso fica atrás do braço. Não aprovada |
 | 2026-12-26 | 74014c1 | 7 (rodada 3) | N20 (três visões, 800×600 e 1366×768), N8, apagar improviso não gravado e uso livre | 3 de 3 passaram. A tela acompanha o compasso em "Ambas" e o aviso some ao apagar. Aprovada |
+| 2026-12-26 | 160ca42 | 8 (rodada 1) | O1–O20, C1–C6, D1–D3, I1–I20, K1, K3–K8, L14, M3, M8, N6, N7, N12, H3, H4, A1, A2, B1 e uso livre | 65 de 67 passaram. O2: acidente fica preso ao voltar para "Só naturais" e resposta certa conta como erro. O19: "Mais figuras" cortado a 800×600. Uso livre: mudar a duração no editor de frases apaga a ligadura. Não aprovada |

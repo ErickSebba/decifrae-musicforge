@@ -21,6 +21,11 @@ contínuo; antes disso, veja os commits.
 - No Ditado, cada nota agora soa pelo tempo escrito; antes todas duravam 0,3 s.
 - O mapa ganhou "Compasso 6/8" e "Semicolcheias e tercinas", e a síncope ganhou exercícios.
 - **Banco:** nada mudou.
+- **1ª verificação (agente):** 65 de 67. Não aprovada.
+- **Corrigido:** acidente escolhido continuava valendo depois de voltar a "Só naturais"; nome cortado
+  em "Mais figuras"; mudar a duração desfazia a ligadura nas frases; primeira nota um pouco
+  adiantada era descartada no Tap e no Ditado; nota longa do improviso era cortada ao virar linha.
+- **Limite:** apagar ou mover notas no meio de uma tercina deixa o grupo incompleto na pauta.
 
 ## 7. Improviso (2026-12-26)
 **Plano**

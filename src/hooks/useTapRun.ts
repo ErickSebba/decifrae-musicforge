@@ -134,7 +134,10 @@ export function useTapRun(callbacks: TapRunCallbacks = {}) {
   };
 
   const tap = () => {
-    if (phaseRef.current !== "playing") {
+    // A margem do acerto vale também para quem adianta a primeira nota, ainda na contagem.
+    const early = (audioContextTime() - t0Ref.current) * 1000;
+    const firstNote = phaseRef.current === "countin" && early >= -DEFAULT_WINDOWS.goodMs && targetsRef.current[0] === 0;
+    if (phaseRef.current !== "playing" && !firstNote) {
       cbRef.current.onDiscardedTap?.((audioContextTime() - t0Ref.current) * 1000);
       return;
     }

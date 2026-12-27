@@ -24,7 +24,9 @@ export function AnswerKeys({
   accidentals?: boolean;
   onAnswer: (name: string) => void;
 }) {
-  const [accidental, setAccidental] = useState("");
+  const [chosen, setAccidental] = useState("");
+  // Sem o controle na tela, um acidente escolhido antes não pode valer.
+  const accidental = accidentals ? chosen : "";
   return (
     <>
       {accidentals && (

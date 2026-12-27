@@ -250,6 +250,16 @@ describe("modo Livre", () => {
     expect(screen.getByText("Certo!")).toBeInTheDocument();
   });
 
+  it("acidente escolhido não vale depois de voltar a só naturais", async () => {
+    vi.spyOn(Math, "random").mockReturnValue(0);
+    await openPage(null);
+    choose("Acidentes", "sim");
+    press("♯");
+    choose("Acidentes", "nao");
+    press("E");
+    expect(screen.getByText("Certo!")).toBeInTheDocument();
+  });
+
   it("no braço: os nomes ficam escondidos até responder, e o lugar certo aparece", async () => {
     vi.spyOn(Math, "random").mockReturnValue(0.3); // A2 escrito
     await openPage(null);

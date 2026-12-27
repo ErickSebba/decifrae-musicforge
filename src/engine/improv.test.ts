@@ -33,24 +33,18 @@ describe("ajuste à divisão de colcheia", () => {
 describe("escrita", () => {
   const { notes } = fitToGrid(played([0.5, 5, 0, 3], [6, 1, 1, 5]), 8, 4);
   it("na pauta, a nota longa continua ligada no compasso seguinte", () => {
-    const tex = lineToTex(notesToBars(notes, TS, 2, true), { ts: TS, count: 2, clef: "F", tempo: 60, key: "G", tuning: TUNING, chords: [] });
+    const tex = lineToTex(notesToBars(notes, TS, 2), { ts: TS, count: 2, clef: "F", tempo: 60, key: "G", tuning: TUNING, chords: [] });
     expect(tex.split("\n.\n")[1]).toBe(":8 r :2 3.4 :4 {d} -.4 | :4 {d} -.4 :8 r :4 5.3 :4 r".replace(/:4 \{d\} -\.4/g, ":4 -.4 {d}"));
   });
   it("o AlphaTab lê a nota ligada", () => {
     const importer = new alphaTab.importer.AlphaTexImporter();
     importer.initFromString(
-      lineToTex(notesToBars(notes, TS, 2, true), { ts: TS, count: 2, clef: "F", tempo: 60, key: "G", tuning: TUNING, chords: takeChords({ chords: section.chords }) }),
+      lineToTex(notesToBars(notes, TS, 2), { ts: TS, count: 2, clef: "F", tempo: 60, key: "G", tuning: TUNING, chords: takeChords({ chords: section.chords }) }),
       new alphaTab.Settings()
     );
     const beats = importer.readScore().tracks[0].staves[0].bars.map((b) => b.voices[0].beats);
     expect(beats[0].map((b) => b.notes[0]?.isTieDestination ?? null)).toEqual([null, false, true]);
     expect(beats[1][0].notes[0]).toMatchObject({ isTieDestination: true, realValue: 31 });
-  });
-  it("como linha, sem ligadura: a maior figura e o resto em pausa", () => {
-    expect(notesToBars(notes, TS, 2, false).map((b) => b.map((s) => s.figure))).toEqual([
-      ["pausa-colcheia", "minima", "pausa-seminima", "pausa-colcheia"],
-      ["pausa-seminima", "pausa-seminima", "seminima"],
-    ]);
   });
   it("cada volta vira uma linha própria, sem ligadura", () => {
     const t = take(played([0, 4, 0, 3], [8, 4, 0, 5], [12, 4, 1, 5]));

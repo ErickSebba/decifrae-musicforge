@@ -80,6 +80,14 @@ describe("avaliação dos toques", () => {
     expect(result.current.counts).toEqual({ perfect: 0, good: 0, miss: 1 });
   });
 
+  it("primeira nota um pouco adiantada, ainda na contagem, vale", () => {
+    const { result, tapAt } = startRun();
+    tapAt(-30);
+    expect(result.current.counts).toEqual({ perfect: 1, good: 0, miss: 0 });
+    tapAt(20); // o alvo já foi usado
+    expect(result.current.counts.miss).toBe(1);
+  });
+
   it("toque durante a contagem não conta", () => {
     const { result, tapAt } = startRun();
     tapAt(-2000);

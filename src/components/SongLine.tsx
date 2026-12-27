@@ -65,16 +65,16 @@ const LINE_FIGURES: [FigureId, string][] = [
   ["seminima", "semínima"],
   ["colcheia", "colcheia"],
   ["pausa-seminima", "pausa"],
-  ["pausa-colcheia", "½ pausa"],
 ];
 /** As menos usadas ficam em uma lista, para a barra caber em janela pequena. */
-const MORE_FIGURES: FigureId[] = [
-  "minima-pontuada",
-  "colcheia-pontuada",
-  "semicolcheia",
-  "tercina",
-  "pausa-semicolcheia",
-  "pausa-tercina",
+const MORE_FIGURES: [FigureId, string][] = [
+  ["pausa-colcheia", "½ pausa"],
+  ["semicolcheia", "semicolcheia"],
+  ["tercina", "tercina"],
+  ["minima-pontuada", "mínima pont."],
+  ["colcheia-pontuada", "colcheia pont."],
+  ["pausa-semicolcheia", "¼ pausa"],
+  ["pausa-tercina", "pausa tercina"],
 ];
 /** O que fica fixo enquanto se escreve: nada, o ritmo (só mudam as notas) ou as notas. */
 type Lock = "none" | "rhythm" | "notes";
@@ -608,18 +608,18 @@ export function SongLine({ draft, onLines }: { draft: SongDraft; onLines: (lines
           ))}
         </div>
         <select
-          className="field w-24 text-sm lg:w-auto"
+          className="field w-36 text-sm"
           aria-label="Mais figuras"
           disabled={player.playing || lock === "rhythm"}
-          value={MORE_FIGURES.includes(inputFigure) ? inputFigure : ""}
+          value={MORE_FIGURES.some(([f]) => f === inputFigure) ? inputFigure : ""}
           onChange={(e) => pickFigure(e.target.value as FigureId)}
         >
           <option value="" disabled>
             Mais…
           </option>
-          {MORE_FIGURES.map((f) => (
+          {MORE_FIGURES.map(([f, short]) => (
             <option key={f} value={f} disabled={figureBlocked(f)}>
-              {FIGURE_LABELS[f]}
+              {short}
             </option>
           ))}
         </select>

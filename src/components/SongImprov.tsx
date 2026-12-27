@@ -118,7 +118,7 @@ export function SongImprov({ draft, onLines }: { draft: SongDraft; onLines: (lin
   const tex = useMemo(() => {
     if (!take || !shown) return "";
     const count = Math.ceil(shown.total / shown.barLen);
-    return lineToTex(notesToBars(shown.notes, take.timeSignature, count, true), {
+    return lineToTex(notesToBars(shown.notes, take.timeSignature, count), {
       ts: take.timeSignature,
       count,
       clef,

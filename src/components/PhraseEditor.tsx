@@ -122,7 +122,7 @@ export function PhraseEditor() {
     if (!isRest) lastNoteFigureRef.current = figure;
 
     const updated = steps.map((step, i) =>
-      i === selected ? { duration: figure, note: isRest ? null : step.note } : step
+      i !== selected ? step : isRest ? { duration: figure, note: null } : { ...step, duration: figure }
     );
     if (!isRest) {
       setSteps(updated);

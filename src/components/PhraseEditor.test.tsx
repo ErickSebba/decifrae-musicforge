@@ -229,6 +229,9 @@ describe("PhraseEditor — compasso, ligadura e figuras rápidas (etapa 8)", () 
     press("Tocar");
     expect(playTone).toHaveBeenCalledTimes(1);
     press("Passo 2");
+    press("colcheia");
+    expect(tex()).toContain(":4 a2 :8 a2{t}"); // mudar a duração mantém a ligadura
+    press("semínima");
     press("Ligar à anterior");
     expect(tex()).toContain(":4 a2 :4 a2 :4 r");
   });
