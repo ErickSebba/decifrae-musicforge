@@ -10,6 +10,9 @@ contínuo; antes disso, veja os commits.
 - **Um único toque por nota** (decisão do usuário): a vez da nota vai de meio caminho da anterior até
   meio caminho da seguinte. Com dois toques, ela não vale. Bater sem parar não passa mais.
 - Nenhum progresso salvo mudou.
+- **Verificação (agente):** 16 de 16, com o atraso do fone simulado. Aprovada.
+- **Limite:** em notas muito rápidas (semicolcheias a 120 BPM), quem atrasa mais que meio caminho cai na
+  vez da nota seguinte.
 
 ## 8. Leitura completa (2026-12-26)
 **Plano**
